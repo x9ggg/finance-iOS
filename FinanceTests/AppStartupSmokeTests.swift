@@ -1,0 +1,23 @@
+import SwiftUI
+import XCTest
+@testable import Finance
+
+@MainActor
+final class AppStartupSmokeTests: XCTestCase {
+    func testRootApplicationViewCanBeHosted() {
+        let startedAt = ContinuousClock.now
+        let root = RootTabView()
+            .environmentObject(AppSettings())
+            .environmentObject(WatchlistStore())
+
+        let host = UIHostingController(rootView: root)
+        host.loadViewIfNeeded()
+
+        XCTAssertNotNil(host.view, "The application root should construct without crashing")
+        XCTAssertLessThan(
+            startedAt.duration(to: .now),
+            .seconds(1),
+            "The interactive shell must not wait for market data"
+        )
+    }
+}

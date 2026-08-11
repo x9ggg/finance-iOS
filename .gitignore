@@ -1,0 +1,24 @@
+.DS_Store
+DerivedData/
+build/
+*.xcresult
+*.xccovreport
+*.xccovarchive
+*.xcuserstate
+xcuserdata/
+*.moved-aside
+
+# Local captures, diagnostics, and user data must never be committed.
+captures/
+diagnostics/
+UserData/
+*.har
+*.pcap
+*.pcapng
+
+# Credentials and local environment overrides.
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision

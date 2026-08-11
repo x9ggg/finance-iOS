@@ -1,0 +1,26 @@
+{
+  "rows": [
+    {
+      "SECURITY_CODE": "113050",
+      "SECURITY_NAME_ABBR": "Sample CB",
+      "CONVERT_STOCK_CODE": "600000",
+      "SECURITY_SHORT_NAME": "Sample Bank",
+      "TRANSFER_PRICE": 10.0,
+      "LISTING_DATE": "2024-01-15 00:00:00",
+      "CURRENT_BOND_PRICE": 120.0,
+      "BOND_CHANGE_RATE": 0.5,
+      "CONVERT_STOCK_PRICE": 12.0,
+      "TRANSFER_VALUE": 120.0,
+      "TRANSFER_PREMIUM_RATIO": 0.0
+    },
+    {
+      "SECURITY_CODE": "127000",
+      "SECURITY_NAME_ABBR": "Local Calc CB",
+      "CONVERT_STOCK_CODE": "000001",
+      "SECURITY_SHORT_NAME": "Sample SZ",
+      "TRANSFER_PRICE": 8.0,
+      "CURRENT_BOND_PRICE": 110.0,
+      "CONVERT_STOCK_PRICE": 10.0
+    }
+  ]
+}

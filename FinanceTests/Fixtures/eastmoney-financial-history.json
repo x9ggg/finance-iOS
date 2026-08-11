@@ -1,0 +1,28 @@
+{
+  "rows": [
+    {
+      "REPORT_DATE_NAME": "2024年报",
+      "REPORT_DATE": "2024-12-31 00:00:00",
+      "EPSJB": 1.2345,
+      "BPS": 12.5,
+      "ROEJQ": 10.5,
+      "TOTALOPERATEREVE": 1000000000,
+      "TOTALOPERATEREVETZ": 8.2,
+      "PARENTNETPROFIT": 120000000,
+      "PARENTNETPROFITTZ": 5.1,
+      "XSMLL": 35.0,
+      "ZCFZL": 55.0
+    },
+    {
+      "REPORT_DATE_NAME": "2024三季报",
+      "EPSJB": 0.9,
+      "ROEJQ": 7.5,
+      "TOTALOPERATEREVE": 700000000,
+      "PARENTNETPROFIT": null
+    },
+    {
+      "REPORT_DATE_NAME": "2024中报",
+      "EPSJB": 0.6
+    }
+  ]
+}

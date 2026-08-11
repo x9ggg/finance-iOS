@@ -1,0 +1,798 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 55;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F81100000000000000000001 /* eastmoney-fund-flow.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000002 /* eastmoney-fund-flow.json */; };
+		F81100000000000000000003 /* eastmoney-convertible-bond.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000004 /* eastmoney-convertible-bond.json */; };
+		F81100000000000000000005 /* eastmoney-ah-pair.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000006 /* eastmoney-ah-pair.json */; };
+		F81100000000000000000007 /* eastmoney-financial-history.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000008 /* eastmoney-financial-history.json */; };
+		E9A100000000000000000005 /* CapitalFundamentals.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9A100000000000000000006 /* CapitalFundamentals.swift */; };
+		F81000000000000000000001 /* CapitalFundamentalsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81000000000000000000002 /* CapitalFundamentalsTests.swift */; };
+		D9B100000000000000000003 /* EastmoneyDiscoverySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B100000000000000000004 /* EastmoneyDiscoverySupport.swift */; };
+		D9B100000000000000000001 /* DiscoveryLoaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B100000000000000000002 /* DiscoveryLoaders.swift */; };
+		D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */; };
+		D900000000000000000000101 /* UnsupportedCapabilityCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D900000000000000000000102 /* UnsupportedCapabilityCatalog.swift */; };
+		D900000000000000000000091 /* PrivacyDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D900000000000000000000092 /* PrivacyDiagnostics.swift */; };
+		D900000000000000000000011 /* AShareToolkitParsers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D900000000000000000000012 /* AShareToolkitParsers.swift */; };
+		35EEDC533CA017DFC44DD305 /* FinanceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E797A1F5995B307B2FF3A3E5 /* FinanceApp.swift */; };
+		B7E9110CB98F94A7EAC06C1A /* KLineChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23ED1DD963AAD4854E55EB02 /* KLineChartView.swift */; };
+		CCCCF69405031DD247A79108 /* MinuteChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C99F9F8F0B9246FE9BE85B0 /* MinuteChartView.swift */; };
+		0744ED3BDFF6F2AFF1111B80 /* SharedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A541177B58B86850C21047 /* SharedViews.swift */; };
+		A01000000000000000000001 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01000000000000000000002 /* DesignSystem.swift */; };
+		A02000000000000000000001 /* AppChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02000000000000000000002 /* AppChrome.swift */; };
+		A02000000000000000000003 /* PaperTradingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02000000000000000000004 /* PaperTradingView.swift */; };
+		BEC8A6EEF8F34CE17A772A4C /* EastmoneyProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1343FA0495346CA2AA9D2351 /* EastmoneyProvider.swift */; };
+		194E4EFEC0BF19C5DD3BF8A5 /* MarketDataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B809B448E53934EF82FFDA /* MarketDataProvider.swift */; };
+		6419E90ACF9C1D335AA644C4 /* TencentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2B60A64E91B53E0EB9E98F3 /* TencentProvider.swift */; };
+		B8C5B119E19836933451CBF1 /* YahooFinanceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19303C48BFE0149A502C1C40 /* YahooFinanceProvider.swift */; };
+		71AA435C3881E344E7DECFF8 /* MarketContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 904129DB900D0E83080E5728 /* MarketContent.swift */; };
+		191413B6B7184874739DD909 /* Quote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E27F76F9DDAB14CA1D6ED5 /* Quote.swift */; };
+		BB28FE4B62F0A5A923D15E66 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC3D7A7579A156388FEAD4D /* AppSettings.swift */; };
+		822A38FD6F0E94D631D7DD5F /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = 917439B9B8027F30CCD47D43 /* Format.swift */; };
+		0AD6B2585D407732EAD23AC8 /* Indicators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A678A52913749BA6D968E2C /* Indicators.swift */; };
+		9604BA35BE8C9D4475DCFCC8 /* ResponseCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAFBB1983512BFF72B7D01B /* ResponseCache.swift */; };
+		1BFD9C3EC7339C8468D74662 /* WatchlistStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1A246F6C573E8F57E22401 /* WatchlistStore.swift */; };
+		357D9CED0AE0DD6AB6B15EB9 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8981DFE1E5C11BAD8B3FE2D7 /* HomeView.swift */; };
+		FA5C35CBAFF53F1EBC116EDB /* IPOAndLimitUpViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED0AEFE588FAB1F3DEA4E94 /* IPOAndLimitUpViews.swift */; };
+		5D4F175A1A04A4800DBB84C4 /* MarketDataViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0CDB25177568E8782643EE /* MarketDataViews.swift */; };
+		7AB9DA08D8F1F6A6EE2DC9D3 /* MarketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434ED083432636B4AD8D642E /* MarketView.swift */; };
+		DACE675E87E3619567A99113 /* MeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51B4E6F00FE523E8472D5993 /* MeView.swift */; };
+		9518CE13497AABD67D00D55D /* NewsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02A9195DB27FB958A768258 /* NewsView.swift */; };
+		9E33739267CD82CE8A28BAC1 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44DAC7783CE65C5D5328B79E /* SearchView.swift */; };
+		0B2EA644144A72DF08A9182B /* StockDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B866B6E0E6C7BFA6061F301 /* StockDetailView.swift */; };
+		AB82E2E36AFF4A2582DD3B35 /* WatchlistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020F496DC4BC8107F96F1987 /* WatchlistView.swift */; };
+		A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* AppStartupSmokeTests.swift */; };
+		A10000000000000000000006 /* FinanceLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* FinanceLaunchUITests.swift */; };
+		B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */; };
+		B20000000000000000000002 /* tencent-a-share-quote.txt in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* tencent-a-share-quote.txt */; };
+		B20000000000000000000006 /* MarketDataRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000007 /* MarketDataRoutingTests.swift */; };
+		B20000000000000000000008 /* AppPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000009 /* AppPreferencesTests.swift */; };
+		B20000000000000000000010 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000011 /* Localizable.xcstrings */; };
+		C30000000000000000000001 /* MarketCoreAndResilienceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000002 /* MarketCoreAndResilienceTests.swift */; };
+E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70000000000000000000002 /* AShareMarketToolkitTests.swift */; };
+		E50000000000000000000001 /* ChartDomain.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50000000000000000000002 /* ChartDomain.swift */; };
+		D40000000000000000000001 /* MarketSnapshotRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000002 /* MarketSnapshotRouter.swift */; };
+		D40000000000000000000003 /* ResilientMarketDataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000004 /* ResilientMarketDataProvider.swift */; };
+		D40000000000000000000005 /* UITestMarketProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000006 /* UITestMarketProvider.swift */; };
+		F60000000000000000000003 /* HomeMarketDiscoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000004 /* HomeMarketDiscoveryTests.swift */; };
+		F60000000000000000000001 /* DiscoveryLoaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000002 /* DiscoveryLoaders.swift */; };
+		F62000000000000000000001 /* EastmoneyDiscoverySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F62000000000000000000002 /* EastmoneyDiscoverySupport.swift */; };
+		T10A00000000000000000001 /* LoadPresentationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = T10A00000000000000000002 /* LoadPresentationState.swift */; };
+		T10A00000000000000000003 /* FinalAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = T10A00000000000000000004 /* FinalAcceptanceTests.swift */; };
+		T10A00000000000000000005 /* ChartingContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = T10A00000000000000000006 /* ChartingContractTests.swift */; };
+		P30000000000000000000001 /* PaperTradingAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = P30000000000000000000002 /* PaperTradingAccountTests.swift */; };
+		P30000000000000000000003 /* PaperTradingAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = P30000000000000000000004 /* PaperTradingAccount.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000015 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F57259E95D068CA27564A39D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 42CF63FCBD8640DE0CF8B14C;
+			remoteInfo = Finance;
+		};
+		A10000000000000000000016 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F57259E95D068CA27564A39D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 42CF63FCBD8640DE0CF8B14C;
+			remoteInfo = Finance;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		F81100000000000000000002 /* eastmoney-fund-flow.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-fund-flow.json"; sourceTree = "<group>"; };
+		F81100000000000000000004 /* eastmoney-convertible-bond.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-convertible-bond.json"; sourceTree = "<group>"; };
+		F81100000000000000000006 /* eastmoney-ah-pair.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-ah-pair.json"; sourceTree = "<group>"; };
+		F81100000000000000000008 /* eastmoney-financial-history.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-financial-history.json"; sourceTree = "<group>"; };
+		E9A100000000000000000006 /* CapitalFundamentals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapitalFundamentals.swift; sourceTree = "<group>"; };
+		F81000000000000000000002 /* CapitalFundamentalsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapitalFundamentalsTests.swift; sourceTree = "<group>"; };
+		D9B100000000000000000004 /* EastmoneyDiscoverySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EastmoneyDiscoverySupport.swift; sourceTree = "<group>"; };
+		D9B100000000000000000002 /* DiscoveryLoaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryLoaders.swift; sourceTree = "<group>"; };
+		F60000000000000000000004 /* HomeMarketDiscoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMarketDiscoveryTests.swift; sourceTree = "<group>"; };
+		D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyAndUnsupportedCatalogTests.swift; sourceTree = "<group>"; };
+		D900000000000000000000102 /* UnsupportedCapabilityCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnsupportedCapabilityCatalog.swift; sourceTree = "<group>"; };
+		D900000000000000000000092 /* PrivacyDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyDiagnostics.swift; sourceTree = "<group>"; };
+		D900000000000000000000012 /* AShareToolkitParsers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AShareToolkitParsers.swift; sourceTree = "<group>"; };
+		4A4A93D1C10DB80BE6C03B04 /* Finance.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Finance.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000001 /* FinanceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FinanceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* FinanceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FinanceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000003 /* AppStartupSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStartupSmokeTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000004 /* FinanceLaunchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceLaunchUITests.swift; sourceTree = "<group>"; };
+		B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TencentAshareQuoteContractTests.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* tencent-a-share-quote.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "tencent-a-share-quote.txt"; sourceTree = "<group>"; };
+		B20000000000000000000007 /* MarketDataRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataRoutingTests.swift; sourceTree = "<group>"; };
+		B20000000000000000000009 /* AppPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferencesTests.swift; sourceTree = "<group>"; };
+		B20000000000000000000011 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		C30000000000000000000002 /* MarketCoreAndResilienceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketCoreAndResilienceTests.swift; sourceTree = "<group>"; };
+E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AShareMarketToolkitTests.swift; sourceTree = "<group>"; };
+		E50000000000000000000002 /* ChartDomain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartDomain.swift; sourceTree = "<group>"; };
+		D40000000000000000000002 /* MarketSnapshotRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketSnapshotRouter.swift; sourceTree = "<group>"; };
+		D40000000000000000000004 /* ResilientMarketDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResilientMarketDataProvider.swift; sourceTree = "<group>"; };
+		D40000000000000000000006 /* UITestMarketProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestMarketProvider.swift; sourceTree = "<group>"; };
+		T10A00000000000000000002 /* LoadPresentationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadPresentationState.swift; sourceTree = "<group>"; };
+		T10A00000000000000000004 /* FinalAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinalAcceptanceTests.swift; sourceTree = "<group>"; };
+		T10A00000000000000000006 /* ChartingContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartingContractTests.swift; sourceTree = "<group>"; };
+		P30000000000000000000002 /* PaperTradingAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTradingAccountTests.swift; sourceTree = "<group>"; };
+		P30000000000000000000004 /* PaperTradingAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTradingAccount.swift; sourceTree = "<group>"; };
+		E797A1F5995B307B2FF3A3E5 /* FinanceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceApp.swift; sourceTree = "<group>"; };
+		23ED1DD963AAD4854E55EB02 /* KLineChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KLineChartView.swift; sourceTree = "<group>"; };
+		4C99F9F8F0B9246FE9BE85B0 /* MinuteChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinuteChartView.swift; sourceTree = "<group>"; };
+		16A541177B58B86850C21047 /* SharedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedViews.swift; sourceTree = "<group>"; };
+		A01000000000000000000002 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A02000000000000000000002 /* AppChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppChrome.swift; sourceTree = "<group>"; };
+		A02000000000000000000004 /* PaperTradingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTradingView.swift; sourceTree = "<group>"; };
+		1343FA0495346CA2AA9D2351 /* EastmoneyProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EastmoneyProvider.swift; sourceTree = "<group>"; };
+		25B809B448E53934EF82FFDA /* MarketDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataProvider.swift; sourceTree = "<group>"; };
+		B2B60A64E91B53E0EB9E98F3 /* TencentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TencentProvider.swift; sourceTree = "<group>"; };
+		19303C48BFE0149A502C1C40 /* YahooFinanceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YahooFinanceProvider.swift; sourceTree = "<group>"; };
+		904129DB900D0E83080E5728 /* MarketContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketContent.swift; sourceTree = "<group>"; };
+		B9E27F76F9DDAB14CA1D6ED5 /* Quote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Quote.swift; sourceTree = "<group>"; };
+		0DC3D7A7579A156388FEAD4D /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		917439B9B8027F30CCD47D43 /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
+		4A678A52913749BA6D968E2C /* Indicators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Indicators.swift; sourceTree = "<group>"; };
+		7EAFBB1983512BFF72B7D01B /* ResponseCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponseCache.swift; sourceTree = "<group>"; };
+		CE1A246F6C573E8F57E22401 /* WatchlistStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistStore.swift; sourceTree = "<group>"; };
+		8981DFE1E5C11BAD8B3FE2D7 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		0ED0AEFE588FAB1F3DEA4E94 /* IPOAndLimitUpViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPOAndLimitUpViews.swift; sourceTree = "<group>"; };
+		FB0CDB25177568E8782643EE /* MarketDataViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataViews.swift; sourceTree = "<group>"; };
+		434ED083432636B4AD8D642E /* MarketView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketView.swift; sourceTree = "<group>"; };
+		51B4E6F00FE523E8472D5993 /* MeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeView.swift; sourceTree = "<group>"; };
+		F02A9195DB27FB958A768258 /* NewsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsView.swift; sourceTree = "<group>"; };
+		44DAC7783CE65C5D5328B79E /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		6B866B6E0E6C7BFA6061F301 /* StockDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockDetailView.swift; sourceTree = "<group>"; };
+		020F496DC4BC8107F96F1987 /* WatchlistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistView.swift; sourceTree = "<group>"; };
+		31AA4B303BB456FC500ED9DB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		DE1439ACCFCEB73E6F9981A5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3C3442C5B9F6532FA522C9A7 = {
+			isa = PBXGroup;
+			children = (
+				E7D4F53856FBFE0C031E20FE /* Finance */,
+				A10000000000000000000007 /* FinanceTests */,
+				A10000000000000000000008 /* FinanceUITests */,
+				CC0F68FE2D81F9614883F277 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CC0F68FE2D81F9614883F277 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4A4A93D1C10DB80BE6C03B04 /* Finance.app */,
+				A10000000000000000000001 /* FinanceTests.xctest */,
+				A10000000000000000000002 /* FinanceUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E7D4F53856FBFE0C031E20FE /* Finance */ = {
+			isa = PBXGroup;
+			children = (
+				AD735352E4FE8FE0803C143C /* App */,
+				3762587F633116A444B5A1E5 /* Components */,
+				5B988058F16F50413CCD7EA8 /* DataSources */,
+				F526AAAD9C2FEBCC950ED535 /* Models */,
+				190B7644C20490392A676579 /* Services */,
+				9D627FDA59C3F7CC6A0AC4FA /* Views */,
+				A61D75560680EC1D943B3B94 /* Resources */,
+			);
+			path = Finance;
+			sourceTree = "<group>";
+		};
+		AD735352E4FE8FE0803C143C /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E797A1F5995B307B2FF3A3E5 /* FinanceApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		3762587F633116A444B5A1E5 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				A02000000000000000000002 /* AppChrome.swift */,
+				A01000000000000000000002 /* DesignSystem.swift */,
+				23ED1DD963AAD4854E55EB02 /* KLineChartView.swift */,
+				4C99F9F8F0B9246FE9BE85B0 /* MinuteChartView.swift */,
+				16A541177B58B86850C21047 /* SharedViews.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		5B988058F16F50413CCD7EA8 /* DataSources */ = {
+			isa = PBXGroup;
+			children = (
+				1343FA0495346CA2AA9D2351 /* EastmoneyProvider.swift */,
+				F62000000000000000000002 /* EastmoneyDiscoverySupport.swift */,
+				D900000000000000000000012 /* AShareToolkitParsers.swift */,
+				25B809B448E53934EF82FFDA /* MarketDataProvider.swift */,
+				D9B100000000000000000004 /* EastmoneyDiscoverySupport.swift */,
+				D40000000000000000000002 /* MarketSnapshotRouter.swift */,
+				D40000000000000000000004 /* ResilientMarketDataProvider.swift */,
+				D40000000000000000000006 /* UITestMarketProvider.swift */,
+				B2B60A64E91B53E0EB9E98F3 /* TencentProvider.swift */,
+				19303C48BFE0149A502C1C40 /* YahooFinanceProvider.swift */,
+			);
+			path = DataSources;
+			sourceTree = "<group>";
+		};
+		F526AAAD9C2FEBCC950ED535 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				904129DB900D0E83080E5728 /* MarketContent.swift */,
+				B9E27F76F9DDAB14CA1D6ED5 /* Quote.swift */,
+				P30000000000000000000004 /* PaperTradingAccount.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		190B7644C20490392A676579 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				0DC3D7A7579A156388FEAD4D /* AppSettings.swift */,
+				E9A100000000000000000006 /* CapitalFundamentals.swift */,
+				D9B100000000000000000002 /* DiscoveryLoaders.swift */,
+				T10A00000000000000000002 /* LoadPresentationState.swift */,
+				D900000000000000000000092 /* PrivacyDiagnostics.swift */,
+				D900000000000000000000102 /* UnsupportedCapabilityCatalog.swift */,
+				917439B9B8027F30CCD47D43 /* Format.swift */,
+				E50000000000000000000002 /* ChartDomain.swift */,
+				4A678A52913749BA6D968E2C /* Indicators.swift */,
+				7EAFBB1983512BFF72B7D01B /* ResponseCache.swift */,
+				CE1A246F6C573E8F57E22401 /* WatchlistStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		9D627FDA59C3F7CC6A0AC4FA /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				8981DFE1E5C11BAD8B3FE2D7 /* HomeView.swift */,
+				0ED0AEFE588FAB1F3DEA4E94 /* IPOAndLimitUpViews.swift */,
+				FB0CDB25177568E8782643EE /* MarketDataViews.swift */,
+				434ED083432636B4AD8D642E /* MarketView.swift */,
+				51B4E6F00FE523E8472D5993 /* MeView.swift */,
+				F02A9195DB27FB958A768258 /* NewsView.swift */,
+				A02000000000000000000004 /* PaperTradingView.swift */,
+				44DAC7783CE65C5D5328B79E /* SearchView.swift */,
+				6B866B6E0E6C7BFA6061F301 /* StockDetailView.swift */,
+				020F496DC4BC8107F96F1987 /* WatchlistView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A61D75560680EC1D943B3B94 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				31AA4B303BB456FC500ED9DB /* Info.plist */,
+				B20000000000000000000011 /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000007 /* FinanceTests */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
+				D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */,
+				B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */,
+				B20000000000000000000007 /* MarketDataRoutingTests.swift */,
+				B20000000000000000000009 /* AppPreferencesTests.swift */,
+				C30000000000000000000002 /* MarketCoreAndResilienceTests.swift */,
+				F81000000000000000000002 /* CapitalFundamentalsTests.swift */,
+				F60000000000000000000004 /* HomeMarketDiscoveryTests.swift */,
+				E70000000000000000000002 /* AShareMarketToolkitTests.swift */,
+				T10A00000000000000000006 /* ChartingContractTests.swift */,
+				P30000000000000000000002 /* PaperTradingAccountTests.swift */,
+				T10A00000000000000000004 /* FinalAcceptanceTests.swift */,
+				B20000000000000000000005 /* Fixtures */,
+			);
+			path = FinanceTests;
+			sourceTree = "<group>";
+		};
+		B20000000000000000000005 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				B20000000000000000000004 /* tencent-a-share-quote.txt */,
+				F81100000000000000000002 /* eastmoney-fund-flow.json */,
+				F81100000000000000000004 /* eastmoney-convertible-bond.json */,
+				F81100000000000000000006 /* eastmoney-ah-pair.json */,
+				F81100000000000000000008 /* eastmoney-financial-history.json */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000008 /* FinanceUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000004 /* FinanceLaunchUITests.swift */,
+			);
+			path = FinanceUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42CF63FCBD8640DE0CF8B14C /* Finance */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 74C875FD1C5C02E06FAC0545 /* Build configuration list for PBXNativeTarget "Finance" */;
+			buildPhases = (
+				3B7DFB0747829707F437ED7F /* Sources */,
+				DE1439ACCFCEB73E6F9981A5 /* Frameworks */,
+				3519654520012F56AC9A0E86 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Finance;
+			productName = Finance;
+			productReference = 4A4A93D1C10DB80BE6C03B04 /* Finance.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A1000000000000000000000D /* FinanceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000000F /* Build configuration list for PBXNativeTarget "FinanceTests" */;
+			buildPhases = (
+				A1000000000000000000000B /* Sources */,
+				A10000000000000000000009 /* Frameworks */,
+				A10000000000000000000019 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000017 /* PBXTargetDependency */,
+			);
+			name = FinanceTests;
+			productName = FinanceTests;
+			productReference = A10000000000000000000001 /* FinanceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A1000000000000000000000E /* FinanceUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000010 /* Build configuration list for PBXNativeTarget "FinanceUITests" */;
+			buildPhases = (
+				A1000000000000000000000C /* Sources */,
+				A1000000000000000000000A /* Frameworks */,
+				A1000000000000000000001A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000018 /* PBXTargetDependency */,
+			);
+			name = FinanceUITests;
+			productName = FinanceUITests;
+			productReference = A10000000000000000000002 /* FinanceUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F57259E95D068CA27564A39D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					42CF63FCBD8640DE0CF8B14C = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A1000000000000000000000D = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 42CF63FCBD8640DE0CF8B14C;
+					};
+					A1000000000000000000000E = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 42CF63FCBD8640DE0CF8B14C;
+					};
+				};
+			};
+			buildConfigurationList = DD445E777372328CDC08F332 /* Build configuration list for PBXProject "Finance" */;
+			compatibilityVersion = "Xcode 13.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh_CN,
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = 3C3442C5B9F6532FA522C9A7;
+			productRefGroup = CC0F68FE2D81F9614883F277 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42CF63FCBD8640DE0CF8B14C /* Finance */,
+				A1000000000000000000000D /* FinanceTests */,
+				A1000000000000000000000E /* FinanceUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3519654520012F56AC9A0E86 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000000000000000000010 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000019 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000000000000000000002 /* tencent-a-share-quote.txt in Resources */,
+				F81100000000000000000001 /* eastmoney-fund-flow.json in Resources */,
+				F81100000000000000000003 /* eastmoney-convertible-bond.json in Resources */,
+				F81100000000000000000005 /* eastmoney-ah-pair.json in Resources */,
+				F81100000000000000000007 /* eastmoney-financial-history.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000001A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3B7DFB0747829707F437ED7F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35EEDC533CA017DFC44DD305 /* FinanceApp.swift in Sources */,
+				A02000000000000000000001 /* AppChrome.swift in Sources */,
+				B7E9110CB98F94A7EAC06C1A /* KLineChartView.swift in Sources */,
+				CCCCF69405031DD247A79108 /* MinuteChartView.swift in Sources */,
+				0744ED3BDFF6F2AFF1111B80 /* SharedViews.swift in Sources */,
+				A01000000000000000000001 /* DesignSystem.swift in Sources */,
+				BEC8A6EEF8F34CE17A772A4C /* EastmoneyProvider.swift in Sources */,
+				D9B100000000000000000003 /* EastmoneyDiscoverySupport.swift in Sources */,
+				194E4EFEC0BF19C5DD3BF8A5 /* MarketDataProvider.swift in Sources */,
+				D40000000000000000000001 /* MarketSnapshotRouter.swift in Sources */,
+				D40000000000000000000003 /* ResilientMarketDataProvider.swift in Sources */,
+				D40000000000000000000005 /* UITestMarketProvider.swift in Sources */,
+				6419E90ACF9C1D335AA644C4 /* TencentProvider.swift in Sources */,
+				B8C5B119E19836933451CBF1 /* YahooFinanceProvider.swift in Sources */,
+				71AA435C3881E344E7DECFF8 /* MarketContent.swift in Sources */,
+				191413B6B7184874739DD909 /* Quote.swift in Sources */,
+				P30000000000000000000003 /* PaperTradingAccount.swift in Sources */,
+				BB28FE4B62F0A5A923D15E66 /* AppSettings.swift in Sources */,
+				E9A100000000000000000005 /* CapitalFundamentals.swift in Sources */,
+				D9B100000000000000000001 /* DiscoveryLoaders.swift in Sources */,
+				D900000000000000000000011 /* AShareToolkitParsers.swift in Sources */,
+				D900000000000000000000091 /* PrivacyDiagnostics.swift in Sources */,
+				D900000000000000000000101 /* UnsupportedCapabilityCatalog.swift in Sources */,
+				T10A00000000000000000001 /* LoadPresentationState.swift in Sources */,
+				822A38FD6F0E94D631D7DD5F /* Format.swift in Sources */,
+				E50000000000000000000001 /* ChartDomain.swift in Sources */,
+				0AD6B2585D407732EAD23AC8 /* Indicators.swift in Sources */,
+				9604BA35BE8C9D4475DCFCC8 /* ResponseCache.swift in Sources */,
+				1BFD9C3EC7339C8468D74662 /* WatchlistStore.swift in Sources */,
+				357D9CED0AE0DD6AB6B15EB9 /* HomeView.swift in Sources */,
+				FA5C35CBAFF53F1EBC116EDB /* IPOAndLimitUpViews.swift in Sources */,
+				5D4F175A1A04A4800DBB84C4 /* MarketDataViews.swift in Sources */,
+				7AB9DA08D8F1F6A6EE2DC9D3 /* MarketView.swift in Sources */,
+				DACE675E87E3619567A99113 /* MeView.swift in Sources */,
+				9518CE13497AABD67D00D55D /* NewsView.swift in Sources */,
+				A02000000000000000000003 /* PaperTradingView.swift in Sources */,
+				9E33739267CD82CE8A28BAC1 /* SearchView.swift in Sources */,
+				0B2EA644144A72DF08A9182B /* StockDetailView.swift in Sources */,
+				AB82E2E36AFF4A2582DD3B35 /* WatchlistView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,
+				D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */,
+				B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */,
+				B20000000000000000000006 /* MarketDataRoutingTests.swift in Sources */,
+				B20000000000000000000008 /* AppPreferencesTests.swift in Sources */,
+				C30000000000000000000001 /* MarketCoreAndResilienceTests.swift in Sources */,
+				F81000000000000000000001 /* CapitalFundamentalsTests.swift in Sources */,
+				F60000000000000000000003 /* HomeMarketDiscoveryTests.swift in Sources */,
+				E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */,
+				T10A00000000000000000005 /* ChartingContractTests.swift in Sources */,
+				T10A00000000000000000003 /* FinalAcceptanceTests.swift in Sources */,
+				P30000000000000000000001 /* PaperTradingAccountTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000000C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000006 /* FinanceLaunchUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000017 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 42CF63FCBD8640DE0CF8B14C /* Finance */;
+			targetProxy = A10000000000000000000015 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000018 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 42CF63FCBD8640DE0CF8B14C /* Finance */;
+			targetProxy = A10000000000000000000016 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F6143EE2941E474EB4BAD052 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		36CFC301A717EE35561E9C33 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		6A79C94DB2EB7C79AF3592F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_CFBundleDisplayName = "Nine finance";
+				INFOPLIST_FILE = Finance/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nineofour.finance;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		68AFC219BD8EB07814E31001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_CFBundleDisplayName = "Nine finance";
+				INFOPLIST_FILE = Finance/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nineofour.finance;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		A10000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nineofour.finance.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Finance.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Finance";
+			};
+			name = Debug;
+		};
+		A10000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nineofour.finance.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Finance.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Finance";
+			};
+			name = Release;
+		};
+		A10000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nineofour.finance.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Finance;
+			};
+			name = Debug;
+		};
+		A10000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nineofour.finance.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Finance;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		DD445E777372328CDC08F332 /* Build configuration list for PBXProject "Finance" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6143EE2941E474EB4BAD052 /* Debug */,
+				36CFC301A717EE35561E9C33 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		74C875FD1C5C02E06FAC0545 /* Build configuration list for PBXNativeTarget "Finance" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A79C94DB2EB7C79AF3592F5 /* Debug */,
+				68AFC219BD8EB07814E31001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000000F /* Build configuration list for PBXNativeTarget "FinanceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000011 /* Debug */,
+				A10000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000010 /* Build configuration list for PBXNativeTarget "FinanceUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000013 /* Debug */,
+				A10000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F57259E95D068CA27564A39D /* Project object */;
+}
