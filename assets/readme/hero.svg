@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="430" viewBox="0 0 1200 430"
+     role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">Nine finance：原生 SwiftUI 行情与模拟交易</title>
+  <desc id="hero-desc">展示 Nine finance 如何把东方财富、腾讯财经、Yahoo Finance 和新浪财经的数据，经由统一 Repository 路由到五区应用界面。</desc>
+
+  <defs>
+    <pattern id="hero-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#2A3037" stroke-width="1" opacity="0.36"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="430" rx="28" fill="#0A0B0D"/>
+  <rect x="1" y="1" width="1198" height="428" rx="27" fill="none" stroke="#2A3037"/>
+  <rect x="670" y="28" width="500" height="374" rx="24" fill="url(#hero-grid)" opacity="0.5"/>
+  <path d="M650 48V382" stroke="#2A3037" stroke-width="1"/>
+
+  <g id="hero-copy" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">
+    <text x="64" y="76" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700" letter-spacing="2">NATIVE SWIFTUI · MARKET WORKSTATION</text>
+    <text x="64" y="156" fill="#EDEFF2" font-size="62" font-weight="800" letter-spacing="-2">Nine finance</text>
+    <text x="64" y="216" fill="#EDEFF2" font-size="34" font-weight="700">把多市场行情读成</text>
+    <text x="64" y="258" fill="#EDEFF2" font-size="34" font-weight="700">一条可信链路</text>
+    <text x="64" y="306" fill="#A5ACB5" font-size="20">报价、图表、资讯与本地模拟交易，</text>
+    <text x="64" y="336" fill="#A5ACB5" font-size="20">沿着同一个可追溯的数据边界进入界面。</text>
+
+    <g transform="translate(64 374)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="600">
+      <rect width="104" height="32" rx="16" fill="#182F4A"/>
+      <text x="52" y="22" text-anchor="middle" fill="#4C9BF5">iOS 17+</text>
+      <rect x="116" width="110" height="32" rx="16" fill="#1C1F24"/>
+      <text x="171" y="22" text-anchor="middle" fill="#A5ACB5">SwiftUI</text>
+      <rect x="238" width="182" height="32" rx="16" fill="#1C1F24"/>
+      <text x="329" y="22" text-anchor="middle" fill="#A5ACB5">NO SDK / NO PODS</text>
+    </g>
+  </g>
+
+  <g id="hero-proof" transform="translate(690 42)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">
+    <rect width="460" height="356" rx="22" fill="#131518" stroke="#30353D"/>
+    <text x="28" y="38" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.5">PRODUCT SURFACE / FIVE ROOTS</text>
+
+    <g transform="translate(28 58)" font-size="18" font-weight="600">
+      <rect width="76" height="46" rx="10" fill="#4C9BF5"/>
+      <text x="38" y="29" text-anchor="middle" fill="#06121F">首页</text>
+      <rect x="84" width="76" height="46" rx="10" fill="#1C1F24"/>
+      <text x="122" y="29" text-anchor="middle" fill="#A5ACB5">自选</text>
+      <rect x="168" width="76" height="46" rx="10" fill="#1C1F24"/>
+      <text x="206" y="29" text-anchor="middle" fill="#A5ACB5">市场</text>
+      <rect x="252" width="76" height="46" rx="10" fill="#1C1F24"/>
+      <text x="290" y="29" text-anchor="middle" fill="#A5ACB5">模拟盘</text>
+      <rect x="336" width="68" height="46" rx="10" fill="#1C1F24"/>
+      <text x="370" y="29" text-anchor="middle" fill="#A5ACB5">设置</text>
+    </g>
+
+    <path d="M28 124H432" stroke="#2A3037"/>
+    <text x="28" y="154" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.5">DATA ROUTE</text>
+
+    <g transform="translate(28 170)">
+      <rect width="404" height="82" rx="14" fill="#1C1F24"/>
+      <circle cx="26" cy="28" r="7" fill="#4C9BF5"/>
+      <text x="48" y="36" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="27" font-weight="700">Repository</text>
+      <text x="48" y="64" fill="#A5ACB5" font-size="18">按能力、市场与锁源策略统一取数</text>
+      <text x="376" y="35" text-anchor="end" fill="#E8B341" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17" font-weight="700">TRACEABLE</text>
+    </g>
+
+    <g transform="translate(28 274)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="600">
+      <rect width="88" height="40" rx="20" fill="#182F4A"/>
+      <circle cx="18" cy="20" r="4" fill="#4C9BF5"/>
+      <text x="30" y="26" fill="#A5ACB5">东财</text>
+      <rect x="96" width="88" height="40" rx="20" fill="#1C1F24"/>
+      <circle cx="114" cy="20" r="4" fill="#7A828B"/>
+      <text x="126" y="26" fill="#A5ACB5">腾讯</text>
+      <rect x="192" width="88" height="40" rx="20" fill="#1C1F24"/>
+      <circle cx="210" cy="20" r="4" fill="#7A828B"/>
+      <text x="222" y="26" fill="#A5ACB5">Yahoo</text>
+      <rect x="288" width="88" height="40" rx="20" fill="#2C2617"/>
+      <circle cx="306" cy="20" r="4" fill="#E8B341"/>
+      <text x="318" y="26" fill="#A5ACB5">新浪</text>
+    </g>
+
+    <text x="28" y="342" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">SOURCE  /  TIME  /  STATE</text>
+  </g>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="470" viewBox="0 0 1200 470"
+     role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">Nine finance 数据路由与状态模型</title>
+  <desc id="flow-desc">四个公开数据提供方经过按能力路由的 Repository，输出带来源、观测时间和状态的报价、图表、资讯与本地模拟账户。</desc>
+
+  <defs>
+    <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10" fill="none" stroke="#4C9BF5" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="470" rx="26" fill="#0A0B0D"/>
+  <rect x="1" y="1" width="1198" height="468" rx="25" fill="none" stroke="#2A3037"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">
+    <text x="48" y="54" fill="#EDEFF2" font-size="30" font-weight="750">从来源到界面，每一步都留痕</text>
+    <text x="48" y="86" fill="#A5ACB5" font-size="20">真实数据进入统一边界；不可用能力保留明确状态，而不是补一组看起来合理的数字。</text>
+
+    <g id="flow-sources">
+      <rect x="48" y="116" width="282" height="274" rx="18" fill="#131518" stroke="#30353D"/>
+      <text x="76" y="151" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">PUBLIC SOURCES</text>
+
+      <g transform="translate(76 171)">
+        <circle cx="10" cy="13" r="6" fill="#4C9BF5"/>
+        <text x="28" y="20" fill="#EDEFF2" font-size="21" font-weight="650">东方财富</text>
+        <text x="28" y="43" fill="#7A828B" font-size="18">快照 · 排行 · 图表 · 资讯</text>
+      </g>
+      <path d="M76 229H302" stroke="#2A3037"/>
+      <g transform="translate(76 241)">
+        <circle cx="10" cy="13" r="6" fill="#7A828B"/>
+        <text x="28" y="20" fill="#EDEFF2" font-size="21" font-weight="650">腾讯财经</text>
+        <text x="28" y="43" fill="#7A828B" font-size="18">快照 · 搜索 · 五档</text>
+      </g>
+      <path d="M76 299H302" stroke="#2A3037"/>
+      <g transform="translate(76 311)">
+        <circle cx="10" cy="13" r="6" fill="#7A828B"/>
+        <text x="28" y="20" fill="#EDEFF2" font-size="21" font-weight="650">Yahoo Finance</text>
+        <text x="28" y="43" fill="#7A828B" font-size="18">全球市场 · K 线 · 新闻</text>
+      </g>
+      <text x="76" y="376" fill="#E8B341" font-size="18" font-weight="600">新浪财经 · 窄能力回退</text>
+    </g>
+
+    <g id="flow-router">
+      <rect x="400" y="116" width="328" height="274" rx="18" fill="#182F4A" stroke="#4C9BF5" stroke-opacity="0.6"/>
+      <text x="432" y="151" fill="#A5ACB5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">UNIFIED BOUNDARY</text>
+      <text x="432" y="205" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" font-weight="700">AppSettings</text>
+      <text x="432" y="238" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" font-weight="700">.repository</text>
+      <text x="432" y="278" fill="#A5ACB5" font-size="20">按能力 / 市场 / 锁源路由</text>
+      <path d="M432 298H696" stroke="#4C9BF5" stroke-opacity="0.42"/>
+      <g transform="translate(432 320)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">
+        <rect width="132" height="34" rx="17" fill="#4C9BF5"/>
+        <text x="66" y="23" text-anchor="middle" fill="#06121F">2s / source</text>
+        <rect x="144" width="112" height="34" rx="17" fill="#2C2617"/>
+        <text x="200" y="23" text-anchor="middle" fill="#E8B341">6s / total</text>
+      </g>
+    </g>
+
+    <g id="flow-outputs">
+      <rect x="798" y="116" width="354" height="274" rx="18" fill="#131518" stroke="#30353D"/>
+      <text x="830" y="151" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">PRODUCT SURFACES</text>
+      <g transform="translate(830 174)">
+        <circle cx="9" cy="12" r="5" fill="#4C9BF5"/>
+        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">报价</text>
+        <text x="122" y="19" fill="#A5ACB5" font-size="18">来源 + 观测时间</text>
+      </g>
+      <path d="M830 207H1120" stroke="#2A3037"/>
+      <g transform="translate(830 219)">
+        <circle cx="9" cy="12" r="5" fill="#4C9BF5"/>
+        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">图表</text>
+        <text x="122" y="19" fill="#A5ACB5" font-size="18">分时 + K 线</text>
+      </g>
+      <path d="M830 252H1120" stroke="#2A3037"/>
+      <g transform="translate(830 264)">
+        <circle cx="9" cy="12" r="5" fill="#4C9BF5"/>
+        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">资讯</text>
+        <text x="122" y="19" fill="#A5ACB5" font-size="18">频道 + 原文链接</text>
+      </g>
+      <path d="M830 297H1120" stroke="#2A3037"/>
+      <g transform="translate(830 309)">
+        <circle cx="9" cy="12" r="5" fill="#E8B341"/>
+        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">模拟账户</text>
+        <text x="155" y="19" fill="#A5ACB5" font-size="18">本地委托 + 成交</text>
+      </g>
+      <text x="830" y="354" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">fresh · delayed · cached</text>
+      <text x="830" y="380" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">offline · unsupported</text>
+    </g>
+
+    <path d="M330 170C360 170 365 238 400 238" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M330 244C360 244 365 250 400 250" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M330 318C360 318 365 262 400 262" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M728 238H798" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+
+    <text x="48" y="430" fill="#A5ACB5" font-size="18">自动模式可回退 · 手动锁源不混源 · 没有可靠来源就显示真实空态</text>
+  </g>
+</svg>
