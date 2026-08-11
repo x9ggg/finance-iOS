@@ -21,7 +21,7 @@
 
 ## Answer
 
-提交 `b566795`（`feat: retire AH comparison and HSGT card`）下线了 AH 比价页面、其调试入口，以及涨跌统计中的沪深港通资金卡和请求；设置中的用户可见目录也同步移除了这两项。README 数据源映射和产品能力矩阵已更新为“按新版设计下线”。
+本票下线了 AH 比价页面、其调试入口，以及涨跌统计中的沪深港通资金卡和请求；设置中的用户可见目录也同步移除了这两项。README 数据源映射和产品能力矩阵已更新为“按新版设计下线”。
 
 数据层保持不动：`ahComparison()`、`hsgtSummary()` 和对应的解析/领域契约测试仍保留在 DataSources、Services 与 FinanceTests，未把“表现层下线”错误扩散为能力删除。调度者扫描确认 App/Views 不再含 `AHCompareView`、`ah-comparison`、`case "ah"`、`market-stats.hsgt` 或 `hsgt.northbound` 残留，且 DataSources/Services 在本票范围内无差异。
 

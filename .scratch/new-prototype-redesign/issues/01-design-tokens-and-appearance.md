@@ -41,6 +41,6 @@
 
 ## Answer
 
-提交 `b0e620b`（`feat: add adaptive design tokens and appearance preference`）完成了深浅双套动态设计令牌、私有涨跌基色与既有涨跌约定路由、零值/缺失中性色、外观三态持久化、应用根部即时外观施加、现有设置页临时入口，以及文本/等宽数字体入口；新增 Swift 文件已完整登记进 `project.pbxproj`，新增文案已补齐英文。
+本票完成了深浅双套动态设计令牌、私有涨跌基色与既有涨跌约定路由、零值/缺失中性色、外观三态持久化、应用根部即时外观施加、现有设置页临时入口，以及文本/等宽数字体入口；新增 Swift 文件已完整登记进 `project.pbxproj`，新增文案已补齐英文。
 
-验证：实现子代理在 iPhone 17 Pro / iOS 26.5 上完成 TDD、英文设置页与深色超大字号 UI 冒烟、双轴 code review，并将完整 `Finance` scheme（领域、架构与 UI，排除 `FinanceLiveTests`）跑绿；调度者随后确认 `git log --oneline -1` 指向该提交，逐条核对全部验收清单，并独立执行同目标构建，结果为 `BUILD SUCCEEDED`。提交未改动数据路由/缓存/解析等数据层契约，也未纳入既有未跟踪文件。
+验证：实现子代理在 iPhone 17 Pro / iOS 26.5 上完成 TDD、英文设置页与深色超大字号 UI 冒烟、双轴 code review，并将完整 `Finance` scheme（领域、架构与 UI，排除 `FinanceLiveTests`）跑绿；调度者随后确认交付已落盘，逐条核对全部验收清单，并独立执行同目标构建，结果为 `BUILD SUCCEEDED`。提交未改动数据路由/缓存/解析等数据层契约，也未纳入既有未跟踪文件。

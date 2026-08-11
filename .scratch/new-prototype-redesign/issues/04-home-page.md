@@ -26,8 +26,8 @@
 
 ## Answer
 
-提交 `ecc6b55`（`feat: redesign home market dashboard`）完成了固定上证主指数 hero、观测时间/涨跌/真实当日走势与零轴、深证/创业板副指数、成交额与涨跌家数/比例条、7 个横向工具、自选预览与跨 Tab「查看全部」、要闻与 `7×24 ›`，并建立了可被 05 复用的 `MarketSparklineView` 慢刷新轨道。走势只使用 Repository 返回的 `MinuteChart`，空图进入显式 empty 且不创建线元素；可见行才启动、仅前台运行、每 120 秒刷新，并使用 ResponseCache 独立 sparkline key/TTL。breadth 任务挂在 Lazy 子区，滚动接近才请求，未就绪显示骨架而非零值。
+本票完成了固定上证主指数 hero、观测时间/涨跌/真实当日走势与零轴、深证/创业板副指数、成交额与涨跌家数/比例条、7 个横向工具、自选预览与跨 Tab「查看全部」、要闻与 `7×24 ›`，并建立了可被 05 复用的 `MarketSparklineView` 慢刷新轨道。走势只使用 Repository 返回的 `MinuteChart`，空图进入显式 empty 且不创建线元素；可见行才启动、仅前台运行、每 120 秒刷新，并使用 ResponseCache 独立 sparkline key/TTL。breadth 任务挂在 Lazy 子区，滚动接近才请求，未就绪显示骨架而非零值。
 
-验证：实现子代理在双轴复审中修正了空态、取消卡死、失败不可重试、一生一次 loadedKey、内部测试接缝、非 Lazy 自选、Services 越界和状态 data clump 等问题，终核为 0 findings。最终 `Finance` scheme 为 138 项、135 通过、3 条件跳过、0 失败。调度者确认最新提交与授权边界，逐条核对 13 项清单，在 iPhone 17 Pro / iOS 26.5 上独立构建为 `BUILD SUCCEEDED`，并直接读取 `/tmp/finance-ticket04-full.GhsgGz/result.xcresult` 验证 138 / 135 / 3 / 0。DataSources、fixture、路由和解析均未修改；Services 只包含规格授权的 ResponseCache 长 TTL 内部扩展。
+验证：实现子代理在双轴复审中修正了空态、取消卡死、失败不可重试、一生一次 loadedKey、内部测试接缝、非 Lazy 自选、Services 越界和状态 data clump 等问题，终核为 0 findings。最终 `Finance` scheme 为 138 项、135 通过、3 条件跳过、0 失败。调度者确认交付范围与授权边界，逐条核对 13 项清单，在 iPhone 17 Pro / iOS 26.5 上独立构建为 `BUILD SUCCEEDED`，并直接读取 `/tmp/finance-ticket04-full.GhsgGz/result.xcresult` 验证 138 / 135 / 3 / 0。DataSources、fixture、路由和解析均未修改；Services 只包含规格授权的 ResponseCache 长 TTL 内部扩展。
 
 证据裁决：硬约束禁止修改 fixture 或新增环境变量接缝，因此空图行为由生产闭合 `.empty` 状态与“不创建 line identifier”的结构保证；现有 UI 旅程验证屏外未请求时无线、真实数据到达后有线，Spec reviewer 已接受该组合证据。另补齐了既有 `HomeMarketDiscoveryTests.swift` 缺失的 PBXFileReference，使原测试文件真正进入 target。

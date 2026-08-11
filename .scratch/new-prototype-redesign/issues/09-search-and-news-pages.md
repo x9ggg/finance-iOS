@@ -20,7 +20,7 @@
 
 ## Answer
 
-提交 `4b09469`（`feat: redesign search and news pages`）完成了抬升色搜索框、真实最近浏览、搜索历史描边 chip、搜索结果与最近浏览的独立自选切换，以及五频道资讯 chip、两列新闻行、加载更多和二级页来源/频道数副标题。搜索继续使用既有 300ms debounce、任务取消、term 与数据源 stale guard；最近浏览来自详情页写入的 `BrowsingHistoryRecord`，不是用自选条目冒充。自选按钮独立复用 WatchlistStore 与 `watchlist.toggle.*`，不会误触详情导航。
+本票完成了抬升色搜索框、真实最近浏览、搜索历史描边 chip、搜索结果与最近浏览的独立自选切换，以及五频道资讯 chip、两列新闻行、加载更多和二级页来源/频道数副标题。搜索继续使用既有 300ms debounce、任务取消、term 与数据源 stale guard；最近浏览来自详情页写入的 `BrowsingHistoryRecord`，不是用自选条目冒充。自选按钮独立复用 WatchlistStore 与 `watchlist.toggle.*`，不会误触详情导航。
 
 资讯频道切换立即清除旧频道 items，再通过既有 `NewsChannelSession` 重取，并沿用 requestID/channel guard 阻止旧响应写回。新闻复合行显式合并时间、频道、标题，以及仅在真实有源时加入的摘要和来源；无源字段直接省略。`news.loadMore` 标识与行为保持，fixture 旅程实际加载到第 31 行。搜索与资讯的终态均收口到 `LoadPresentationState` 八态表达。
 

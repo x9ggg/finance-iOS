@@ -16,7 +16,7 @@
 
 ## Answer
 
-提交 `2a1e026`（`feat: redesign market statistics and flows`）完成了涨跌统计的三格计数、比例条、涨跌停、分布直方图和沪深港通资金卡重绘；资金流排行的稳定 ASCII sort chip、密排行与 generation 防旧响应；以及可转债的两行真实字段与待上市语义。三页继续通过统一 Repository 取数、保留既有状态和稳定标识，DataSources/Services 无差异。
+本票完成了涨跌统计的三格计数、比例条、涨跌停、分布直方图和沪深港通资金卡重绘；资金流排行的稳定 ASCII sort chip、密排行与 generation 防旧响应；以及可转债的两行真实字段与待上市语义。三页继续通过统一 Repository 取数、保留既有状态和稳定标识，DataSources/Services 无差异。
 
 沪深港通卡在本票明确保留，含 `market-stats.hsgt`、真实值留空和错误重试的 VoiceOver 可达性；其下线严格留给 12。资金流 capability 在 fixture 中为真实 unsupported，因此 UI 旅程验证 chip、状态和无伪数据空态，而不修改 fixture 伪造排行行。可转债只有业务语义明确的未上市条目显示“待上市”，其余缺字段直接省略，不填 0 或 `--`。
 
