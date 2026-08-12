@@ -4,9 +4,27 @@
   <img src="./assets/readme/hero.svg" width="100%" alt="Nine finance：原生 SwiftUI 行情与模拟交易，把多市场行情经由统一 Repository 路由到五区应用界面">
 </p>
 
-面向 iOS 开发者与市场研究者的原生行情工作台：在同一个 SwiftUI 应用里阅读沪深、港股与美股，追踪自选、查看分时和 K 线、浏览市场发现与资讯，并用本地模拟账户练习交易。
+这是一个采用 Agent Harness Engineering 方法、使用 Matt Pocock Skills 协作开发的原生行情工作台，面向 iOS 开发者与市场研究者：在同一个 SwiftUI 应用里阅读沪深、港股与美股，追踪自选、查看分时和 K 线、浏览市场发现与资讯，并用本地模拟账户练习交易。
 
 > 公开网页数据可能延迟，仅供学习和研究参考，不构成投资建议。所有委托与成交均为本地模拟，不接入任何券商交易通道。
+
+## App 示例
+
+以下截图来自项目当前的 App 界面实现，覆盖从市场总览到个股阅读、搜索和本地模拟交易的主要路径。截图中的行情、时间和来源状态会随运行环境与数据源变化。
+
+<p align="center">
+  <img src="./assets/readme/screenshots/home.png" width="31%" alt="Nine finance 首页：指数、市场概览、自选和快捷工具">
+  <img src="./assets/readme/screenshots/watchlist.png" width="31%" alt="Nine finance 自选：多市场筛选、走势、价格与涨跌幅">
+  <img src="./assets/readme/screenshots/market-ranking.png" width="31%" alt="Nine finance 市场：沪深港美范围切换与排行列表">
+</p>
+<p align="center">
+  <img src="./assets/readme/screenshots/paper-trading.png" width="31%" alt="Nine finance 模拟盘：本地账户、净值、持仓和买卖操作">
+  <img src="./assets/readme/screenshots/stock-snapshot.png" width="31%" alt="Nine finance 个股快照：报价指标、K线入口与个股操作">
+  <img src="./assets/readme/screenshots/order-book-fund-flow.png" width="31%" alt="Nine finance 个股详情：五档盘口、资金流向和 F10 资料">
+</p>
+<p align="center">
+  <img src="./assets/readme/screenshots/search.png" width="31%" alt="Nine finance 搜索：跨市场代码、名称和自选操作">
+</p>
 
 ## 一条可信的行情链路
 
@@ -42,6 +60,25 @@ Nine finance 将产品拆成“应用壳层、业务页面、数据底座”三�
 | 本地化与诊断 | `Localizable.xcstrings`、Accessibility 标识、OSLog、`PrivacyRedactor` | 中英文文案、辅助功能、脱敏日志与可导出诊断摘要 |
 
 项目不依赖第三方 SDK、CocoaPods 或 Swift Package；数据源适配器全部位于 `Finance/DataSources/`，页面不会自行拼接 URL 或解析响应。
+
+## UI 设计
+
+项目 UI 设计使用 **Claude Design** 完成原型探索与交互规格整理，原型来源记录在 [`Finance 新版原型`](.scratch/new-prototype-redesign/spec.md)。Claude Design 不是 App 的运行时依赖；最终界面由 SwiftUI 组件和仓库内的设计令牌实现。
+
+- **视觉基线**：深色 `#0A0B0D`、浅色 `#FBFAF8`，面板、发丝线、文字层级、蓝色强调和琥珀警示均由 `DesignTokens` 管理。
+- **行情语汇**：价格与比例使用等宽数字，列表使用密排行和发丝线，涨跌方向同时通过颜色、正负号和箭头表达。
+- **交互结构**：原型收敛为首页、自选、市场、模拟盘、设置五个持久 Tab；搜索、资讯、个股详情和市场工具作为二级页面进入。
+- **工程落地**：原型中的状态、空态和数据边界被转译为 SwiftUI 的加载、缓存、过期、离线、不支持和失败状态，不把演示数据当作生产行情。
+
+## 开发方法
+
+本项目采用 **Agent Harness Engineering** 工作流，使用 **Matt Pocock Skills** 组织 agent 的上下文、任务拆解与验收，而不是把 agent 当作一次性代码生成器。工程规则和交付记录保留在仓库内，使后续协作者可以复现决策、继续未完成的工作并验证结果。
+
+- **规格先行**：产品目标与约束写在 `.scratch/<feature>/spec.md`，实施拆成带编号、依赖关系和 `Status` 的 issue。
+- **过程可追踪**：使用 `map.md` 管理阻塞关系；完成票据补充 `## Answer` 与验收上下文，避免只留下不可解释的代码 diff。
+- **仓库级护栏**：`AGENTS.md` 统一约定本地 issue tracker、triage labels 和 domain docs；`docs/agents/` 记录对应的执行规则。
+- **领域一致性**：遵循单一上下文与既有术语，遇到缺失概念或架构冲突时先记录决策，不让不同 agent 各自发明同义词。
+- **可复验交付**：每个功能以脚本、契约测试、UI 旅程和文档门禁收口；默认 `Finance` scheme 不依赖公网，公网验证单独 opt-in。
 
 ## 产品表面
 
