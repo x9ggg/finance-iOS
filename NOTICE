@@ -1,0 +1,26 @@
+Finance_iOS is licensed under the Apache License, Version 2.0. See LICENSE.
+
+Finance Agent provenance and relicensing
+-----------------------------------------
+The Finance Agent engine to be added under Finance/Agent/Core is sourced from
+the AI engine in the author's separate FA_desktop project:
+  /Users/nineofour/MyProject/FinanceAgent/FA_desktop
+
+FA_desktop is published under GPL-3.0. The author and sole copyright holder,
+nineofour, affirmatively relicenses the source copied into this repository for
+the Finance Agent under Apache-2.0. This is a direct relicensing by the sole
+copyright holder, not a downstream GPL redistribution or an assertion that
+GPL-3.0 code can generally be relicensed by a recipient.
+
+Before any copy, the planned upstream source range was audited. The 24 Swift
+files in Sources/FinanceAgent/AI; the required DataQualityGate,
+TradingCalendar, MarketSeriesIdentity, and analysis-record Swift sources; and
+the Resources/prompts and Resources/prompts_internal text resources contain
+no copyright, SPDX, GPL, or license-file headers. The GPL-3.0 notice exists at
+the FA_desktop repository root. Accordingly, no per-file license header
+requires preservation or replacement. If a later port candidate has a license
+header, it must be listed here and handled before that file is copied.
+
+The two repositories are independently evolving copies. Drift is an accepted
+maintenance cost. Finance_iOS controls it through an isolated Agent/Core
+directory and golden-sample comparisons with the reference implementation.

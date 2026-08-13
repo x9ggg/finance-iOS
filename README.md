@@ -59,7 +59,7 @@ Nine finance 将产品拆成“应用壳层、业务页面、数据底座”三�
 | 测试与验收 | XCTest、`FinanceTests`、`FinanceUITests`、fixture、`FinanceLiveTests` | 离线契约/解析/路由测试、UI 旅程与按需公网验证 |
 | 本地化与诊断 | `Localizable.xcstrings`、Accessibility 标识、OSLog、`PrivacyRedactor` | 中英文文案、辅助功能、脱敏日志与可导出诊断摘要 |
 
-项目不依赖第三方 SDK、CocoaPods 或 Swift Package；数据源适配器全部位于 `Finance/DataSources/`，页面不会自行拼接 URL 或解析响应。
+项目不依赖第三方 SDK、CocoaPods 或 Swift Package；数据源适配器全部位于 `Finance/DataSources/`，页面不会自行拼接 URL 或解析响应。Finance Agent 的移植引擎将以源码入库，不构成第三方依赖关系。
 
 ## UI 设计
 
@@ -136,6 +136,10 @@ Finance/
 - [验收记录](docs/ACCEPTANCE.md)
 - [隐私与诊断](docs/PRIVACY.md)
 - [设计系统](docs/DESIGN_SYSTEM.md)
+
+## 授权与移植来源
+
+本仓库采用 [Apache-2.0](LICENSE) 授权。Finance Agent 引擎将从作者本人、以 GPL-3.0 发布的独立项目 FA_desktop 移植；该范围由唯一版权人主动重新许可为 Apache-2.0，并非 GPL 的下游再分发。完整来源、文件头审计和维护边界见 [NOTICE](NOTICE)。
 
 ## 产品约束
 

@@ -83,3 +83,9 @@ Tencent / Eastmoney / Yahoo 适配器：符号转换、HTTPS 拉取、脱敏解�
 - `docs/DATA_SOURCES.md` — 来源能力与限制
 - `docs/PRIVACY.md` — 隐私与脱敏
 - `docs/ACCEPTANCE.md` — 可重复验收证据
+
+## Finance Agent 移植边界
+
+Finance Agent 将按 `Finance/Agent/Core`（移植的算法源码）、`Bridge`（仓库和平台适配）、`Views`（iOS 呈现）与 `Resources`（提示词资源）隔离。Core 源自作者的独立 FA_desktop 项目；由唯一版权人直接重新许可后，以本仓库的 Apache-2.0 许可证发布。该来源不是 GPL-3.0 的下游再分发，详情见仓库根部 `NOTICE`。
+
+FA_desktop 与 Finance_iOS 是两份独立演进的副本，漂移是已知且被接受的维护代价。控制手段是保持移植目录隔离，并以参考实现的黄金样本逐字段对拍；这降低漂移风险，但不宣称消除它。
