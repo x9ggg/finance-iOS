@@ -68,6 +68,7 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 		P30000000000000000000001 /* PaperTradingAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = P30000000000000000000002 /* PaperTradingAccountTests.swift */; };
 		P30000000000000000000003 /* PaperTradingAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = P30000000000000000000004 /* PaperTradingAccount.swift */; };
 		FA0202000000000000000001 /* FinanceAgentGoldenParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */; };
+		FA0303000000000000000001 /* FinanceAgentKlineQualityContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */; };
 		FA0202000000000000000003 /* finance-agent-golden.json in Resources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000004 /* finance-agent-golden.json */; };
 		FA020200000000000000000C /* prompts in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000A /* prompts */; };
 		FA020200000000000000000D /* prompts_internal in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000B /* prompts_internal */; };
@@ -154,6 +155,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		020F496DC4BC8107F96F1987 /* WatchlistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistView.swift; sourceTree = "<group>"; };
 		31AA4B303BB456FC500ED9DB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentGoldenParityTests.swift; sourceTree = "<group>"; };
+		FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentKlineQualityContractTests.swift; sourceTree = "<group>"; };
 		FA0202000000000000000004 /* finance-agent-golden.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "finance-agent-golden.json"; sourceTree = "<group>"; };
 		FA020200000000000000000A /* prompts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts; sourceTree = "<group>"; };
 		FA020200000000000000000B /* prompts_internal */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts_internal; sourceTree = "<group>"; };
@@ -354,6 +356,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			isa = PBXGroup;
 			children = (
 				FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */,
+				FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */,
 				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
 				D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */,
 				B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */,
@@ -582,6 +585,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			buildActionMask = 2147483647;
 			files = (
 				FA0202000000000000000001 /* FinanceAgentGoldenParityTests.swift in Sources */,
+				FA0303000000000000000001 /* FinanceAgentKlineQualityContractTests.swift in Sources */,
 				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,
 				D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */,
 				B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */,
