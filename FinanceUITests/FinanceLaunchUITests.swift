@@ -1255,6 +1255,99 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [deleteGone], timeout: 4), .completed)
     }
 
+    func testPaperAgentEntryAcceptsCodeAndShowsConfirmationThenConclusion() {
+        let app = launchPaperAgentJourney()
+
+        openPaperAgent(in: app)
+        enterCode000001WithKeypad(in: app)
+
+        let match = app.descendants(matching: .any)["agent.code.match"]
+        XCTAssertTrue(match.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            match.label.localizedCaseInsensitiveContains("Ping An Bank")
+                || String(describing: match.value ?? "").localizedCaseInsensitiveContains("Ping An Bank"),
+            "Sixth digit must match the market fixture name: \(match.label)"
+        )
+
+        let continueButton = app.buttons["agent.code.continue"]
+        XCTAssertTrue(waitForHittable(continueButton, timeout: 3))
+        continueButton.tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "First analysis must show outbound confirmation")
+        XCTAssertTrue(app.descendants(matching: .any)["agent.confirm.sent"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["agent.confirm.not-sent"].exists)
+
+        let accept = app.buttons["agent.confirm.accept"]
+        XCTAssertTrue(waitForHittable(accept, timeout: 3))
+        accept.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12),
+            "Conversation must present a conclusion under the Agent fixture switch"
+        )
+    }
+
+    func testPaperAgentConfirmationAppearsOnlyOnce() {
+        let app = launchPaperAgentJourney()
+
+        openPaperAgent(in: app)
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        app.buttons["agent.confirm.accept"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12))
+
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 4))
+        app.buttons["agent.code.continue"].tap()
+
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.confirm.page"].waitForExistence(timeout: 1.5),
+            "Confirmation must stay dismissed after it has been persisted"
+        )
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12))
+    }
+
+    private func launchPaperAgentJourney() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+        ]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launch()
+        return app
+    }
+
+    private func openPaperAgent(in app: XCUIApplication) {
+        let paper = app.buttons["tab.paper"]
+        XCTAssertTrue(paper.waitForExistence(timeout: 8))
+        paper.tap()
+        let capsule = app.descendants(matching: .any)["header.action.agent.paper"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 5), "Paper trading header must expose the Agent capsule")
+        assertMinimumTouchTarget(capsule)
+        capsule.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5))
+    }
+
+    private func enterCode000001WithKeypad(in app: XCUIApplication) {
+        for digit in ["0", "0", "0", "0", "0", "1"] {
+            let key = app.buttons["agent.keypad.digit.\(digit)"]
+            XCTAssertTrue(waitForHittable(key, timeout: 3), "Missing keypad digit \(digit)")
+            key.tap()
+        }
+    }
+
 }
 
 private func assertDraftFieldIsEmpty(

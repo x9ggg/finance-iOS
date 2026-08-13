@@ -6106,6 +6106,336 @@
           }
         }
       }
+    },
+    "分析": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze"
+          }
+        }
+      }
+    },
+    "输入股票代码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter Stock Code"
+          }
+        }
+      }
+    },
+    "未找到该代码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching stock"
+          }
+        }
+      }
+    },
+    "常用代码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Common Codes"
+          }
+        }
+      }
+    },
+    "常用代码 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Common code %@"
+          }
+        }
+      }
+    },
+    "退格": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "开始分析": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Analysis"
+          }
+        }
+      }
+    },
+    "当前服务商与模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current provider and model"
+          }
+        }
+      }
+    },
+    "数据出境确认": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outbound Data Confirmation"
+          }
+        }
+      }
+    },
+    "首次分析前请确认以下出境范围。确认后不会再次询问。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm what will leave the device before the first analysis. This prompt appears only once."
+          }
+        }
+      }
+    },
+    "本次将发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will be sent"
+          }
+        }
+      }
+    },
+    "该股日 K 的开高低收与成交量": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stock’s daily OHLCV"
+          }
+        }
+      }
+    },
+    "本地计算的指标与几何特征表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locally computed indicators and geometry feature table"
+          }
+        }
+      }
+    },
+    "程序判定节点": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Program-judged nodes"
+          }
+        }
+      }
+    },
+    "本地策略语料": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local strategy corpus"
+          }
+        }
+      }
+    },
+    "本次不会发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will not be sent"
+          }
+        }
+      }
+    },
+    "自选列表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watchlist"
+          }
+        }
+      }
+    },
+    "账户资金": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account funds"
+          }
+        }
+      }
+    },
+    "设备标识": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device identifiers"
+          }
+        }
+      }
+    },
+    "其他股票": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other stocks"
+          }
+        }
+      }
+    },
+    "密钥仅用作鉴权头，不会写入请求体": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The key is used only as an Authorization header and is never written into the request body"
+          }
+        }
+      }
+    },
+    "接收方": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipient"
+          }
+        }
+      }
+    },
+    "查看本次将发送的完整内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the full content that will be sent"
+          }
+        }
+      }
+    },
+    "本次不会发送模型请求 / 闸门未过": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model request will be sent / gate not passed"
+          }
+        }
+      }
+    },
+    "确认并继续": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm and Continue"
+          }
+        }
+      }
+    },
+    "拉取 K 线": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch candlesticks"
+          }
+        }
+      }
+    },
+    "阶段一诊断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage-1 diagnosis"
+          }
+        }
+      }
+    },
+    "阶段二决策": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage-2 decision"
+          }
+        }
+      }
+    },
+    "已取 %lld 根": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bars"
+          }
+        }
+      }
+    },
+    "参考计划 · 不可执行 · 与模拟盘不联动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference plan · not executable · not linked to paper trading"
+          }
+        }
+      }
+    },
+    "本结论由程序规则与大模型共同生成，仅供参考，不构成投资建议，不可执行，与模拟盘账户无任何联动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This conclusion is produced by program rules and a large language model. It is for reference only, is not investment advice, is not executable, and is not linked to the paper-trading account."
+          }
+        }
+      }
+    },
+    "数据未通过质量闸门，未调用模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data failed the quality gate; no model was called"
+          }
+        }
+      }
+    },
+    "分析已取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis cancelled"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

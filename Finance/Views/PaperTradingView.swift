@@ -56,7 +56,16 @@ struct PaperTradingView: View {
                 }
             }
             .background(DesignTokens.bg)
-            .appRootChrome(section: .paper)
+            .appRootChrome(section: .paper) {
+                NavigationLink {
+                    AgentCodeInputView()
+                } label: {
+                    AgentEntryCapsule()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("智能分析"))
+                .accessibilityIdentifier("header.action.agent.paper")
+            }
             .sheet(item: $ticketRoute) { route in
                 PaperOrderTicketView(
                     side: route.side,

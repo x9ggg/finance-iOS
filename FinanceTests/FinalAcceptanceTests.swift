@@ -153,6 +153,20 @@ final class ProductionReleaseGateTests: XCTestCase {
             unguardedEnvironmentLookup(in: detailSource, key: "UITEST_CHART"),
             "UITEST_CHART must not be readable outside DEBUG"
         )
+
+        let agentSources = try swiftFiles(in: repoRoot.appendingPathComponent("Finance/Agent"))
+            + [repoRoot.appendingPathComponent("Finance/App/FinanceApp.swift")]
+        var sawAgentFixture = false
+        for file in agentSources {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            guard text.contains("UITEST_AGENT_FIXTURES") else { continue }
+            sawAgentFixture = true
+            XCTAssertFalse(
+                unguardedEnvironmentLookup(in: text, key: "UITEST_AGENT_FIXTURES"),
+                "UITEST_AGENT_FIXTURES must not be readable outside DEBUG in \(file.lastPathComponent)"
+            )
+        }
+        XCTAssertTrue(sawAgentFixture, "UITEST_AGENT_FIXTURES must exist as a DEBUG-only Agent fixture switch")
     }
 
     func testUITestFixtureProviderIsDebugOnly() throws {

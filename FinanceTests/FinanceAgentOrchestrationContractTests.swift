@@ -1,0 +1,590 @@
+import XCTest
+@testable import Finance
+
+final class FinanceAgentOrchestrationContractTests: XCTestCase {
+    private let shenzhen = SecurityID(market: .sz, code: "000001")
+    private let calendar = CompositeTradingCalendar()
+    private var traceDirectory: URL!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        traceDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fa06-orchestration-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: traceDirectory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        if let traceDirectory {
+            try? FileManager.default.removeItem(at: traceDirectory)
+        }
+        AgentOutboundConfirmationStore.reset()
+        try super.tearDownWithError()
+    }
+
+    // MARK: - Confirmation persistence
+
+    func testOutboundConfirmationPersistsInUserDefaults() {
+        let suite = UserDefaults(suiteName: "fa06-\(UUID().uuidString)")!
+        XCTAssertFalse(AgentOutboundConfirmationStore.hasConfirmed(defaults: suite))
+        AgentOutboundConfirmationStore.markConfirmed(defaults: suite)
+        XCTAssertTrue(AgentOutboundConfirmationStore.hasConfirmed(defaults: suite))
+        AgentOutboundConfirmationStore.reset(defaults: suite)
+        XCTAssertFalse(AgentOutboundConfirmationStore.hasConfirmed(defaults: suite))
+    }
+
+    // MARK: - Valid two-stage path
+
+    func testValidStageResponsesCompleteInOrder() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON(), chunks: ["等", "待结构"]),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(result.outcome.errorMessage, nil)
+        XCTAssertEqual(client.callCount, 2)
+        XCTAssertEqual(result.eventNames, [
+            "runCreated", "stage1Started", "stage1Done", "stage2Started", "stage2Done", "recordSaved",
+        ])
+        XCTAssertEqual(result.outcome.stage1?["gate_result"].stringValue, "proceed")
+        XCTAssertNotNil(result.outcome.stage2?["decision"].objectValue)
+        XCTAssertEqual(result.stage2Tokens.joined(), "等待结构")
+    }
+
+    // MARK: - Retry contract
+
+    func testMissingRequiredKeysRetryIncludesImmutableListAndRespectsCap() async throws {
+        try await assertContractRetry(
+            firstContent: compactJSON(["cycle_position": "normal_channel"]),
+            expectedCategoryHint: "缺少必填字段",
+            expectedCategory: "b",
+            assertMissingRequiredKeys: true
+        )
+    }
+
+    func testJSONSyntaxErrorRetryIncludesImmutableListAndRespectsCap() async throws {
+        try await assertContractRetry(
+            firstContent: "{\"cycle_position\":",
+            expectedCategoryHint: "JSON 语法错误",
+            expectedCategory: "a"
+        )
+    }
+
+    func testBodyWithoutJSONRetryIncludesImmutableListAndRespectsCap() async throws {
+        try await assertContractRetry(
+            firstContent: "this is not a json object",
+            expectedCategoryHint: "未输出 JSON",
+            expectedCategory: "d"
+        )
+    }
+
+    func testRetriesDoNotExceedRetryMax() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: "not-json"),
+            AgentScriptedLLMReply(content: "not-json"),
+            AgentScriptedLLMReply(content: "not-json"),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(client.callCount, 3)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "failed")
+        XCTAssertNotEqual(result.outcome.terminalStatus?.rawValue, "cancelled")
+        XCTAssertTrue(result.eventNames.contains("stage1Retry"))
+        XCTAssertFalse(result.eventNames.contains("stage2Started"))
+    }
+
+    // MARK: - Quota is not retried
+
+    func testQuotaCategoryTextDoesNotRetry() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: "insufficient quota please recharge"),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(client.callCount, 1)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "failed")
+        XCTAssertFalse(result.eventNames.contains("stage1Retry"))
+        XCTAssertFalse(result.eventNames.contains("stage2Started"))
+    }
+
+    func testQuotaExhaustedErrorDoesNotRetry() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(error: .quotaExhausted("积分已用完")),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(client.callCount, 1)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "failed")
+        XCTAssertFalse(result.eventNames.contains("stage1Retry"))
+        XCTAssertEqual(result.outcome.errorMessage?.contains("额度耗尽"), true)
+        XCTAssertNotEqual(result.outcome.terminalStatus?.rawValue, "cancelled")
+    }
+
+    // MARK: - Program authority
+
+    func testProgramDirectionOverwritesConflictingModelDirection() async throws {
+        let snapshot = try eligibleSnapshot()
+        let frame = snapshot.asKlineFrame()
+        let (programDirection, _) = DecisionNodes.judgeDirection(frame)
+        let conflicting = programDirection == "bullish" ? "bearish" : "bullish"
+        XCTAssertNotEqual(programDirection, conflicting)
+
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON(direction: conflicting)),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(result.outcome.stage1?["direction"].stringValue, programDirection)
+        XCTAssertNotEqual(result.outcome.stage1?["direction"].stringValue, conflicting)
+    }
+
+    func testGeometryTableOverwritesConflictingBarType() async throws {
+        let snapshot = try eligibleSnapshot()
+        let frame = snapshot.asKlineFrame()
+        let programType = try XCTUnwrap(
+            KlineFeatures.computeKlineGeometryFeatures(frame).first { $0.seq == 1 }?.barType
+        )
+        let conflicting = programType == "other" ? "trend_bar" : "other"
+
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON(barType: conflicting)),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        let summary = try XCTUnwrap(result.outcome.stage1?["bar_by_bar_summary"].arrayValue)
+        let k1 = try XCTUnwrap(summary.first { $0["bar"].stringValue == "K1" })
+        XCTAssertEqual(k1["bar_type"].stringValue, programType)
+        XCTAssertNotEqual(k1["bar_type"].stringValue, conflicting)
+    }
+
+    func testPositionSizeAndWinRateFieldsAreStripped() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON(includeProhibitedFields: true)),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        let decision = try XCTUnwrap(result.outcome.stage2?["decision"].objectValue)
+        XCTAssertNil(decision["quantity"])
+        XCTAssertNil(decision["position_size"])
+        XCTAssertNil(decision["estimated_win_rate"])
+        XCTAssertNil(decision["estimated_win_rate_reasoning"])
+    }
+
+    func testDisagreeingBreakoutEntryIsRecomputedAndRecorded() async throws {
+        let snapshot = try eligibleSnapshot()
+        let frame = snapshot.asKlineFrame()
+        let tick = try XCTUnwrap(MarketFeatures.inferPriceTick(frame))
+        let k1 = try XCTUnwrap(frame.bars.first { $0.seq == 1 })
+        let expectedEntry = ((k1.high + tick) / tick).rounded() * tick
+        let expectedStored = (expectedEntry * 1e10).rounded() / 1e10
+        let wrongEntry = 1.23
+
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2BreakoutJSON(
+                entry: wrongEntry,
+                stop: expectedStored - 1,
+                takeProfit: expectedStored + 1
+            )),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        let rewritten = try XCTUnwrap(result.outcome.stage2?["decision"]["entry_price"].doubleValue)
+        XCTAssertEqual(rewritten, expectedStored, accuracy: 1e-8)
+        XCTAssertNotEqual(rewritten, 1.23, accuracy: 1e-8)
+
+        let recordURL = try XCTUnwrap(result.outcome.recordURL)
+        let trace = try JSONValue.parse(String(contentsOf: recordURL, encoding: .utf8))
+        let stored = try XCTUnwrap(
+            trace["stages"]["stage2"]["normalized_output"]["decision"]["entry_price"].doubleValue
+        )
+        XCTAssertEqual(stored, expectedStored, accuracy: 1e-8)
+        XCTAssertNotEqual(stored, 1.23, accuracy: 1e-8)
+
+        let roundRaw = result.rounds
+            .filter { $0.stage == .stage2 }
+            .map(\.rawResponse)
+        let attemptRaws = (trace["stages"]["stage2"]["attempts"].arrayValue ?? []).compactMap {
+            $0["raw_response"]["content"].stringValue
+        }
+        let aliasRaw = trace["stage2_response"]["content"].stringValue
+        let modelOriginals = roundRaw + attemptRaws + [aliasRaw].compactMap { $0 }
+        XCTAssertTrue(
+            modelOriginals.contains { $0.contains("1.23") },
+            "stage2 model original must retain 1.23 in rounds or Analysis Trace raw: \(modelOriginals)"
+        )
+    }
+
+    // MARK: - Cancellation and HTTPS
+
+    func testCancelledTokenDoesNotBecomeGenericFailure() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        let cancel = CancelToken()
+        cancel.cancel()
+        let result = await submit(snapshot: snapshot, client: client, cancel: cancel)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "cancelled")
+        XCTAssertEqual(result.outcome.errorMessage, "已取消")
+        XCTAssertNotEqual(result.outcome.terminalStatus?.rawValue, "failed")
+        XCTAssertEqual(client.callCount, 0)
+    }
+
+    func testAuthorizedClientRejectsHTTPWithoutSending() async throws {
+        let client = AgentAuthorizedStreamingClient(providerKind: .deepseek)
+        var provider = ProviderSettings()
+        provider.model = "replay-model"
+        provider.baseURL = "http://example.com"
+        provider.apiKey = ""
+        let cancel = CancelToken()
+        do {
+            _ = try await client.streamChat(
+                messages: [ChatMessage(role: "user", content: "hi")],
+                provider: provider,
+                cancel: cancel,
+                onReasoning: { _ in },
+                onContent: { _ in }
+            )
+            XCTFail("HTTP base URL must not be sent")
+        } catch let error as LLMError {
+            guard case .badURL = error else {
+                XCTFail("expected badURL, got \(error)")
+                return
+            }
+        }
+    }
+
+    func testCoreSettingsUsedForSubmitKeepAPIKeyEmpty() {
+        let storeSettings = AgentNonSecretSettings.productDefault
+        var core = AgentCoreSettings()
+        core.provider.model = storeSettings.model
+        core.provider.baseURL = storeSettings.baseURL
+        core.provider.contextWindow = storeSettings.contextWindow
+        core.general.decisionStance = storeSettings.decisionStance
+        XCTAssertEqual(core.general.decisionStance.rawValue, "conservative")
+        XCTAssertEqual(core.provider.apiKey, "")
+        XCTAssertNotEqual(core.general.decisionStance.rawValue, DecisionStance.balanced.rawValue)
+    }
+
+    // MARK: - Helpers
+
+    private struct SubmitResult {
+        var outcome: AnalysisOutcome
+        var eventNames: [String]
+        var stage2Tokens: [String]
+        var rounds: [AnalysisRound]
+    }
+
+    private func assertContractRetry(
+        firstContent: String,
+        expectedCategoryHint: String,
+        expectedCategory: String,
+        assertMissingRequiredKeys: Bool = false
+    ) async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: firstContent),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(client.callCount, 3)
+        XCTAssertTrue(result.eventNames.contains("stage1Retry"))
+        let retryUsers = client.recordedUserTexts(at: 1)
+        let feedback = try XCTUnwrap(retryUsers.last)
+        XCTAssertTrue(feedback.contains("禁改清单"), feedback)
+        XCTAssertTrue(feedback.contains(expectedCategoryHint), feedback)
+        XCTAssertTrue(feedback.contains("category=\(expectedCategory)"), feedback)
+        if assertMissingRequiredKeys {
+            guard case .failure(let failure) = Validator.validate(
+                stage: .stage1,
+                rawText: firstContent,
+                frame: snapshot.asKlineFrame()
+            ) else {
+                XCTFail("missing-key fixture must fail validation")
+                return
+            }
+            XCTAssertEqual(failure.category, "b")
+            XCTAssertFalse(failure.missingFields.isEmpty)
+            XCTAssertTrue(feedback.contains("缺失字段"), feedback)
+            for key in failure.missingFields {
+                XCTAssertTrue(
+                    Validator.stage1RequiredKeys.contains(key),
+                    "unexpected missing field \(key)"
+                )
+                XCTAssertTrue(feedback.contains(key), "\(key) missing from feedback: \(feedback)")
+            }
+        }
+    }
+
+    private func submit(
+        snapshot: AnalysisSnapshot,
+        client: AgentReplayStreamingClient,
+        cancel: CancelToken = CancelToken()
+    ) async -> SubmitResult {
+        let lock = NSLock()
+        var eventNames: [String] = []
+        var stage2Tokens: [String] = []
+        var rounds: [AnalysisRound] = []
+        let callbacks = StreamCallbacks(
+            onEvent: { event in
+                lock.lock()
+                eventNames.append(Self.name(of: event))
+                lock.unlock()
+            },
+            onContentToken: { stage, chunk in
+                guard stage == .stage2 else { return }
+                lock.lock()
+                stage2Tokens.append(chunk)
+                lock.unlock()
+            },
+            onRoundRecorded: { round in
+                lock.lock()
+                rounds.append(round)
+                lock.unlock()
+            }
+        )
+        let orchestrator = TwoStageOrchestrator(client: client, traceDirectory: traceDirectory)
+        let outcome = await orchestrator.submit(
+            snapshot: snapshot,
+            settings: coreSettings(),
+            cancel: cancel,
+            callbacks: callbacks
+        )
+        lock.lock()
+        let capturedNames = eventNames
+        let capturedTokens = stage2Tokens
+        let capturedRounds = rounds
+        lock.unlock()
+        return SubmitResult(
+            outcome: outcome,
+            eventNames: capturedNames,
+            stage2Tokens: capturedTokens,
+            rounds: capturedRounds
+        )
+    }
+
+    private static func name(of event: OrchestratorEvent) -> String {
+        switch event {
+        case .insufficientData: return "insufficientData"
+        case .stage1Started: return "stage1Started"
+        case .stage1Retry: return "stage1Retry"
+        case .stage1Failed: return "stage1Failed"
+        case .stage1Done: return "stage1Done"
+        case .stage2Started: return "stage2Started"
+        case .stage2Retry: return "stage2Retry"
+        case .stage2Failed: return "stage2Failed"
+        case .stage2Done: return "stage2Done"
+        case .recordSaved: return "recordSaved"
+        case .cancelled: return "cancelled"
+        case .runCreated: return "runCreated"
+        }
+    }
+
+    private func coreSettings() -> AgentCoreSettings {
+        var settings = AgentCoreSettings()
+        settings.provider.model = "replay-model"
+        settings.provider.baseURL = "https://example.invalid/v1"
+        settings.provider.apiKey = ""
+        settings.provider.contextWindow = 128_000
+        settings.general.decisionStance = .conservative
+        settings.general.enableNextBarPrediction = false
+        settings.validation.retryEnabled = true
+        settings.validation.retryMax = 2
+        settings.validation.retryMaxSemantic = 1
+        settings.validation.retryStage2 = true
+        return settings
+    }
+
+    private func eligibleSnapshot() throws -> AnalysisSnapshot {
+        let window = try closedWindow(for: shenzhen)
+        let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
+            security: shenzhen,
+            dataSourceKind: .automatic,
+            repositoryName: "orchestration-repository",
+            repositoryCacheIdentity: "orchestration-repository"
+        ).get()
+        let outcome = RepositoryKlineQualityPipeline.evaluate(
+            bars: window.bars,
+            security: shenzhen,
+            fetch: facts,
+            now: window.now,
+            calendar: calendar
+        )
+        guard case .eligible(let snapshot, _, _) = outcome else {
+            XCTFail("expected eligible snapshot, got \(outcome)")
+            throw OutcomeError.unexpected
+        }
+        return snapshot
+    }
+
+    private func validStage1JSON(direction: String = "bearish", barType: String = "other") -> String {
+        compactJSON([
+            "cycle_position": "normal_channel",
+            "direction": direction,
+            "diagnosis_confidence": 0.55,
+            "market_phase": "trending",
+            "detected_patterns": [] as [String],
+            "key_signals": ["ema_slope"],
+            "htf_context": "日线",
+            "entry_setup": "等待",
+            "strategy_files_needed": [] as [String],
+            "bar_by_bar_summary": [[
+                "bar": "K1",
+                "role": "structure",
+                "bar_type": barType,
+                "context_effect": "neutral",
+                "follow_through": "pending",
+                "trapped_side": "unknown",
+                "reason": "fixture",
+            ]],
+            "gate_trace": [] as [Any],
+            "gate_result": "proceed",
+        ])
+    }
+
+    private func validStage2NoOrderJSON(includeProhibitedFields: Bool = false) -> String {
+        var decision: [String: Any] = [
+            "order_type": "不下单",
+            "reasoning": "等待更清晰的结构。",
+            "diagnosis_confidence": 0.55,
+            "diagnosis_confidence_reasoning": "通道未破坏。",
+            "trade_confidence": 0,
+            "trade_confidence_reasoning": "不下单。",
+            "key_factors": ["结构"],
+            "watch_points": ["突破"],
+            "risk_assessment": "观望",
+        ]
+        if includeProhibitedFields {
+            decision["quantity"] = 100
+            decision["position_size"] = 0.1
+            decision["estimated_win_rate"] = 0.62
+            decision["estimated_win_rate_reasoning"] = "不应出现"
+        }
+        return compactJSON([
+            "decision": decision,
+            "diagnosis_summary": [
+                "cycle_position": "normal_channel",
+                "direction": "bullish",
+            ],
+            "decision_trace": [] as [Any],
+            "terminal": [
+                "outcome": "wait",
+                "node_id": "10.3",
+                "label": "不下单",
+            ],
+            "next_bar_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+            "next_cycle_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+        ])
+    }
+
+    private func validStage2BreakoutJSON(entry: Double, stop: Double, takeProfit: Double) -> String {
+        compactJSON([
+            "decision": [
+                "order_type": "突破单",
+                "order_direction": "做多",
+                "entry_basis_bar": "K1",
+                "entry_basis_extreme": "low",
+                "entry_price": entry,
+                "stop_loss_price": stop,
+                "take_profit_price": takeProfit,
+                "reasoning": "突破最近高点。",
+                "diagnosis_confidence": 0.55,
+                "diagnosis_confidence_reasoning": "通道完好。",
+                "trade_confidence": 0.4,
+                "trade_confidence_reasoning": "等待突破。",
+                "key_factors": ["高点"],
+                "watch_points": ["失效"],
+                "risk_assessment": "按依据棒重算",
+            ],
+            "diagnosis_summary": [
+                "cycle_position": "normal_channel",
+                "direction": "bullish",
+            ],
+            "decision_trace": [] as [Any],
+            "terminal": [
+                "outcome": "trade",
+                "node_id": "10.3",
+                "label": "突破",
+            ],
+            "next_bar_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+            "next_cycle_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+        ])
+    }
+
+    private func compactJSON(_ object: [String: Any]) -> String {
+        let data = try! JSONSerialization.data(withJSONObject: object, options: [])
+        return String(data: data, encoding: .utf8)!
+    }
+
+    private func closedWindow(
+        for security: SecurityID,
+        closedCount: Int = RepositoryKlineMapping.requiredClosedBarCount
+    ) throws -> (bars: [KLineBar], now: Date) {
+        let dates = try tradingDates(for: security, count: closedCount)
+        let bars = dates.enumerated().map { index, date in
+            KLineBar(
+                date: date,
+                open: 10 + Double(index) * 0.01,
+                high: 10.8 + Double(index) * 0.01,
+                low: 9.4 + Double(index) * 0.01,
+                close: 10.3 + Double(index) * 0.01,
+                volume: 1_000,
+                amount: 10_000
+            )
+        }
+        let last = try XCTUnwrap(dates.last)
+        return (bars, last.addingTimeInterval(86_400 + 3_600))
+    }
+
+    private func tradingDates(for security: SecurityID, count: Int) throws -> [Date] {
+        let session = RepositoryKlineMapping.sessionRules(for: security.market)
+        let start = try XCTUnwrap(sessionStart(for: security.market))
+        var cursor = start.timeIntervalSince1970 * 1_000
+        var dates = [start]
+        while dates.count < count {
+            let next = calendar.expectedNextOpenMs(
+                afterOpenMs: cursor,
+                timeframe: RepositoryKlineMapping.timeframe,
+                sessionKey: session.sessionKey
+            )
+            let nextMs = try XCTUnwrap(next)
+            dates.append(Date(timeIntervalSince1970: nextMs / 1_000))
+            cursor = nextMs
+        }
+        XCTAssertEqual(dates.count, count)
+        return dates
+    }
+
+    private func sessionStart(for market: Market) throws -> Date {
+        let formatter = DateFormatter.serverFormat("yyyy-MM-dd", timeZone: market.exchangeTimeZone)
+        return try XCTUnwrap(formatter.date(from: "2025-06-03"))
+    }
+
+    private enum OutcomeError: Error { case unexpected }
+}

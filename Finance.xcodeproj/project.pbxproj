@@ -70,6 +70,7 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 		FA0202000000000000000001 /* FinanceAgentGoldenParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */; };
 		FA0303000000000000000001 /* FinanceAgentKlineQualityContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */; };
 		FA0404000000000000000001 /* FinanceAgentSettingsAndCredentialsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0404000000000000000002 /* FinanceAgentSettingsAndCredentialsTests.swift */; };
+		FA0606000000000000000001 /* FinanceAgentOrchestrationContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0606000000000000000002 /* FinanceAgentOrchestrationContractTests.swift */; };
 		FA0202000000000000000003 /* finance-agent-golden.json in Resources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000004 /* finance-agent-golden.json */; };
 		FA020200000000000000000C /* prompts in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000A /* prompts */; };
 		FA020200000000000000000D /* prompts_internal in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000B /* prompts_internal */; };
@@ -158,6 +159,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentGoldenParityTests.swift; sourceTree = "<group>"; };
 		FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentKlineQualityContractTests.swift; sourceTree = "<group>"; };
 		FA0404000000000000000002 /* FinanceAgentSettingsAndCredentialsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentSettingsAndCredentialsTests.swift; sourceTree = "<group>"; };
+		FA0606000000000000000002 /* FinanceAgentOrchestrationContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentOrchestrationContractTests.swift; sourceTree = "<group>"; };
 		FA0202000000000000000004 /* finance-agent-golden.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "finance-agent-golden.json"; sourceTree = "<group>"; };
 		FA020200000000000000000A /* prompts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts; sourceTree = "<group>"; };
 		FA020200000000000000000B /* prompts_internal */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts_internal; sourceTree = "<group>"; };
@@ -358,6 +360,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */,
 				FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */,
 				FA0404000000000000000002 /* FinanceAgentSettingsAndCredentialsTests.swift */,
+				FA0606000000000000000002 /* FinanceAgentOrchestrationContractTests.swift */,
 				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
 				D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */,
 				B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */,
@@ -589,6 +592,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA0202000000000000000001 /* FinanceAgentGoldenParityTests.swift in Sources */,
 				FA0303000000000000000001 /* FinanceAgentKlineQualityContractTests.swift in Sources */,
 				FA0404000000000000000001 /* FinanceAgentSettingsAndCredentialsTests.swift in Sources */,
+				FA0606000000000000000001 /* FinanceAgentOrchestrationContractTests.swift in Sources */,
 				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,
 				D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */,
 				B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */,

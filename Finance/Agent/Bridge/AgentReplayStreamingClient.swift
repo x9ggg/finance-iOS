@@ -1,0 +1,56 @@
+import Foundation
+
+struct AgentScriptedLLMReply: Sendable {
+    var content: String = ""
+    var reasoning: String = ""
+    var chunks: [String]?
+    var error: LLMError?
+}
+
+final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable {
+    private let lock = NSLock()
+    private var remaining: [AgentScriptedLLMReply]
+    private(set) var recordedMessages: [[ChatMessage]] = []
+
+    init(replies: [AgentScriptedLLMReply]) {
+        remaining = replies
+    }
+
+    var callCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedMessages.count
+    }
+
+    func recordedUserTexts(at callIndex: Int) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard recordedMessages.indices.contains(callIndex) else { return [] }
+        return recordedMessages[callIndex].filter { $0.role == "user" }.map(\.content)
+    }
+
+    func streamChat(
+        messages: [ChatMessage],
+        provider: ProviderSettings,
+        cancel: CancelToken,
+        onReasoning: @escaping @Sendable (String) -> Void,
+        onContent: @escaping @Sendable (String) -> Void
+    ) async throws -> AIReply {
+        lock.lock()
+        recordedMessages.append(messages)
+        let reply = remaining.isEmpty ? nil : remaining.removeFirst()
+        lock.unlock()
+
+        if cancel.isCancelled { throw LLMError.cancelled }
+        guard let reply else { throw LLMError.transport("replay exhausted") }
+        if let error = reply.error { throw error }
+
+        if !reply.reasoning.isEmpty { onReasoning(reply.reasoning) }
+        let chunks = reply.chunks ?? (reply.content.isEmpty ? [] : [reply.content])
+        for chunk in chunks {
+            if cancel.isCancelled { throw LLMError.cancelled }
+            if !chunk.isEmpty { onContent(chunk) }
+        }
+        return AIReply(content: reply.content, reasoningContent: reply.reasoning, usage: AIUsage())
+    }
+}
