@@ -13,6 +13,7 @@ struct WatchlistView: View {
     @State private var marketFilter: MarketFilter = .all
     @State private var gestureDraggedEntryID: String?
     @State private var gestureDragTranslation: CGFloat = 0
+    @State private var showsAgent = false
 
     enum DisplayField: String, CaseIterable {
         case changePercent = "涨跌幅"
@@ -95,7 +96,14 @@ struct WatchlistView: View {
             .onChange(of: watchlist.entries) { _, _ in
                 Task { await load() }
             }
-            .appRootChrome(section: .watchlist)
+            .appRootChrome(section: .watchlist) {
+                AgentEntryButton(identifier: "header.action.agent.watchlist") {
+                    showsAgent = true
+                }
+            }
+            .navigationDestination(isPresented: $showsAgent) {
+                AgentCodeInputView()
+            }
         }
     }
 

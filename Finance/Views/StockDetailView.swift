@@ -14,6 +14,7 @@ struct StockDetailView: View {
     @State private var loadError: Error?
     @State private var isQuoteLoading = true
     @State private var showsPaperBuy = false
+    @State private var showsAgentAnalysis = false
 
     enum ChartMode: Equatable {
         case minute(days: Int)
@@ -125,21 +126,29 @@ struct StockDetailView: View {
             subtitle: Text("\(security.market.displayName) · \(security.code) · \(security.market.currencyCode)"),
             identifier: "stock"
         ) {
-            Button {
-                Task {
-                    async let nextQuote: Void = loadQuote()
-                    async let nextChart: Void = loadChart()
-                    _ = await (nextQuote, nextChart)
+            HStack(spacing: 0) {
+                AgentEntryButton(identifier: "header.action.agent.stock") {
+                    showsAgentAnalysis = true
                 }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .foregroundStyle(DesignTokens.acc)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                Button {
+                    Task {
+                        async let nextQuote: Void = loadQuote()
+                        async let nextChart: Void = loadChart()
+                        _ = await (nextQuote, nextChart)
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .foregroundStyle(DesignTokens.acc)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("刷新"))
+                .accessibilityIdentifier("detail.refresh")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("刷新"))
-            .accessibilityIdentifier("detail.refresh")
+        }
+        .navigationDestination(isPresented: $showsAgentAnalysis) {
+            AgentAnalysisFlowView(security: security, name: displayName)
         }
     }
 

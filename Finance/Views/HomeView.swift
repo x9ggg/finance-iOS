@@ -34,6 +34,7 @@ struct HomeView: View {
     @Environment(\.appSectionSelection) private var sectionSelection
     @StateObject private var loader = HomeDiscoveryLoader()
     @StateObject private var breadthLoader = HomeBreadthLoader()
+    @State private var showsAgent = false
 
     var body: some View {
         NavigationStack {
@@ -59,7 +60,14 @@ struct HomeView: View {
             .task(id: "\(settings.dataSourceRaw)-\(watchlist.entries.map(\.security.id).joined(separator: ","))") {
                 await reload()
             }
-            .appRootChrome(section: .home)
+            .appRootChrome(section: .home) {
+                AgentEntryButton(identifier: "header.action.agent.home") {
+                    showsAgent = true
+                }
+            }
+            .navigationDestination(isPresented: $showsAgent) {
+                AgentCodeInputView()
+            }
         }
     }
 

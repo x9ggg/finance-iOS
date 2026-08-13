@@ -5,6 +5,8 @@ struct SearchView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var watchlist: WatchlistStore
 
+    var onSelect: ((SecurityID, String) -> Void)? = nil
+
     @State private var keyword = ""
     @State private var results: [SearchResult] = []
     @State private var searchError: Error?
@@ -99,7 +101,8 @@ struct SearchView: View {
                             security: result.security,
                             name: result.name,
                             typeName: result.typeName,
-                            rowIdentifier: "search.result.\(result.security.id)"
+                            rowIdentifier: "search.result.\(result.security.id)",
+                            onSelect: onSelect
                         )
                     }
                 }
@@ -121,7 +124,8 @@ struct SearchView: View {
                     security: entry.security,
                     name: entry.name,
                     typeName: nil,
-                    rowIdentifier: "search.recent.\(entry.security.id)"
+                    rowIdentifier: "search.recent.\(entry.security.id)",
+                    onSelect: onSelect
                 )
             }
         }
@@ -218,32 +222,11 @@ private struct SearchSecurityRow: View {
     let name: String
     let typeName: String?
     let rowIdentifier: String
+    var onSelect: ((SecurityID, String) -> Void)?
 
     var body: some View {
         HStack(spacing: 8) {
-            QuoteNavigationLink(security: security, name: name) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(name)
-                            .font(DesignTypography.text(size: 13, weight: .semibold))
-                            .foregroundStyle(DesignTokens.fg)
-                            .lineLimit(1)
-                        Text(security.code)
-                            .font(DesignTypography.number(size: 10, weight: .medium))
-                            .foregroundStyle(DesignTokens.fg3)
-                    }
-                    Spacer(minLength: 8)
-                    if let typeName {
-                        AppCapsuleChip(
-                            title: LocalizedStringKey(typeName),
-                            foreground: DesignTokens.fg2,
-                            fill: DesignTokens.raised
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 49, alignment: .leading)
-                .contentShape(Rectangle())
-            }
+            rowLink
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(rowAccessibilityLabel)
             .accessibilityAddTraits(.isButton)
@@ -266,6 +249,46 @@ private struct SearchSecurityRow: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .overlay(alignment: .bottom) { AppHairlineDivider().padding(.leading, 16) }
+    }
+
+    @ViewBuilder
+    private var rowLink: some View {
+        if let onSelect {
+            Button {
+                onSelect(security, name)
+            } label: {
+                rowLabel
+            }
+            .buttonStyle(.plain)
+        } else {
+            QuoteNavigationLink(security: security, name: name) {
+                rowLabel
+            }
+        }
+    }
+
+    private var rowLabel: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name)
+                    .font(DesignTypography.text(size: 13, weight: .semibold))
+                    .foregroundStyle(DesignTokens.fg)
+                    .lineLimit(1)
+                Text(security.code)
+                    .font(DesignTypography.number(size: 10, weight: .medium))
+                    .foregroundStyle(DesignTokens.fg3)
+            }
+            Spacer(minLength: 8)
+            if let typeName {
+                AppCapsuleChip(
+                    title: LocalizedStringKey(typeName),
+                    foreground: DesignTokens.fg2,
+                    fill: DesignTokens.raised
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 49, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private var rowAccessibilityLabel: Text {

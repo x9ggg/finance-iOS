@@ -32,6 +32,7 @@ struct PaperTradingView: View {
     @State private var ticketRoute: PaperTicketRoute?
     @State private var showsHoldingPicker = false
     @State private var refreshMessage: String?
+    @State private var showsAgent = false
 
     var body: some View {
         NavigationStack {
@@ -57,14 +58,12 @@ struct PaperTradingView: View {
             }
             .background(DesignTokens.bg)
             .appRootChrome(section: .paper) {
-                NavigationLink {
-                    AgentCodeInputView()
-                } label: {
-                    AgentEntryCapsule()
+                AgentEntryButton(identifier: "header.action.agent.paper") {
+                    showsAgent = true
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("智能分析"))
-                .accessibilityIdentifier("header.action.agent.paper")
+            }
+            .navigationDestination(isPresented: $showsAgent) {
+                AgentCodeInputView()
             }
             .sheet(item: $ticketRoute) { route in
                 PaperOrderTicketView(

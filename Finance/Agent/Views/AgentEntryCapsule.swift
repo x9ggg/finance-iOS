@@ -20,3 +20,17 @@ struct AgentEntryCapsule: View {
         .contentShape(Rectangle())
     }
 }
+
+struct AgentEntryButton: View {
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            AgentEntryCapsule()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("智能分析"))
+        .accessibilityIdentifier(identifier)
+    }
+}

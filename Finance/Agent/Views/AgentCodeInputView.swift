@@ -29,12 +29,14 @@ struct AgentCodeMatch: Equatable {
 struct AgentCodeInputView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var agentSettings: AgentSettingsStore
+    @EnvironmentObject private var watchlist: WatchlistStore
 
     @State private var digits = ""
     @State private var match: AgentCodeMatch?
     @State private var missMessage: String?
     @State private var matchGeneration = 0
     @State private var analysisTarget: AgentAnalysisTarget?
+    @State private var showsSearchPicker = false
 
     var body: some View {
         ScrollView {
@@ -50,6 +52,7 @@ struct AgentCodeInputView: View {
                 }
 
                 shortcuts
+                searchEntry
                 keypad
 
                 Button {
@@ -81,6 +84,14 @@ struct AgentCodeInputView: View {
         .appDetailChrome(title: Text("输入股票代码"), subtitle: Text("智能分析"), identifier: "agent-code")
         .navigationDestination(item: $analysisTarget) { target in
             AgentAnalysisFlowView(security: target.security, name: target.name)
+        }
+        .fullScreenCover(isPresented: $showsSearchPicker) {
+            SearchView { security, name in
+                analysisTarget = AgentAnalysisTarget(security: security, name: name)
+                showsSearchPicker = false
+            }
+            .environmentObject(settings)
+            .environmentObject(watchlist)
         }
         .accessibilityIdentifier("agent.code.page")
     }
@@ -141,6 +152,25 @@ struct AgentCodeInputView: View {
                 }
             }
         }
+    }
+
+    private var searchEntry: some View {
+        Button {
+            showsSearchPicker = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                Text("搜索港股 / 美股")
+            }
+            .font(DesignTypography.text(size: 13, weight: .semibold))
+            .foregroundStyle(DesignTokens.acc)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(DesignTokens.accSoft)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("搜索港股 / 美股"))
+        .accessibilityIdentifier("agent.code.search")
     }
 
     private var keypad: some View {

@@ -21,6 +21,7 @@ struct MarketView: View {
     }
 
     @State private var page: Page = .shsz
+    @State private var showsAgent = false
 
     var body: some View {
         NavigationStack {
@@ -39,7 +40,14 @@ struct MarketView: View {
                 }
             }
             .background(DesignTokens.bg)
-            .appRootChrome(section: .markets)
+            .appRootChrome(section: .markets) {
+                AgentEntryButton(identifier: "header.action.agent.markets") {
+                    showsAgent = true
+                }
+            }
+            .navigationDestination(isPresented: $showsAgent) {
+                AgentCodeInputView()
+            }
         }
     }
 

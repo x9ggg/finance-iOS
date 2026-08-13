@@ -21,6 +21,32 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    // MARK: - HK / US fixture windows
+
+    func testAgentFixtureQualityOutcomeIsEligibleForHongKongAndUnitedStates() {
+#if DEBUG
+        let securities = [
+            SecurityID(market: .hk, code: "00700"),
+            SecurityID(market: .us, code: "AAPL"),
+        ]
+        for security in securities {
+            guard let outcome = AgentUITestFixtures.qualityOutcome(for: security) else {
+                XCTFail("fixture window missing for \(security.id)")
+                continue
+            }
+            guard case .eligible(let snapshot, _, _) = outcome else {
+                XCTFail("expected eligible fixture for \(security.id), got \(outcome)")
+                continue
+            }
+            XCTAssertEqual(
+                snapshot.closedBars.count,
+                RepositoryKlineMapping.requiredClosedBarCount,
+                "\(security.id) fixture must supply the closed analysis window"
+            )
+        }
+#endif
+    }
+
     // MARK: - Confirmation persistence
 
     func testOutboundConfirmationPersistsInUserDefaults() {

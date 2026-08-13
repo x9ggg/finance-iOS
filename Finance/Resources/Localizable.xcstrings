@@ -6436,6 +6436,16 @@
           }
         }
       }
+    },
+    "搜索港股 / 美股": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search HK / U.S. stocks"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

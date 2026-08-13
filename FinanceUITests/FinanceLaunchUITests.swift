@@ -1255,6 +1255,150 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [deleteGone], timeout: 4), .completed)
     }
 
+    func testAgentCapsulesAreReachableOnRootTabsExceptSettings() {
+        let app = launchPaperAgentJourney()
+
+        assertRootAgentCapsuleOpensCodeInput(in: app, tab: "home", identifier: "header.action.agent.home")
+        assertRootAgentCapsuleOpensCodeInput(in: app, tab: "watchlist", identifier: "header.action.agent.watchlist")
+        assertRootAgentCapsuleOpensCodeInput(in: app, tab: "markets", identifier: "header.action.agent.markets")
+        assertRootAgentCapsuleOpensCodeInput(in: app, tab: "paper", identifier: "header.action.agent.paper")
+
+        app.buttons["tab.settings"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["header.root.settings"].waitForExistence(timeout: 5))
+        for identifier in [
+            "header.action.agent.home",
+            "header.action.agent.watchlist",
+            "header.action.agent.markets",
+            "header.action.agent.paper",
+            "header.action.agent.stock",
+            "header.action.agent.settings",
+        ] {
+            XCTAssertFalse(
+                app.descendants(matching: .any)[identifier].exists,
+                "Settings must not expose Agent capsule \(identifier)"
+            )
+        }
+    }
+
+    func testStockDetailAgentEntrySkipsCodeInputAndReturnsToDetail() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000001"
+        app.launch()
+
+        XCTAssertTrue(app.descendants(matching: .any)["header.detail.stock"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["detail.refresh"].exists, "Detail refresh must remain next to the Agent capsule")
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 5), "Stock detail header must expose the Agent capsule")
+        assertMinimumTouchTarget(capsule)
+        capsule.tap()
+
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 1),
+            "Detail entry must skip the code-input page"
+        )
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "First detail analysis must show outbound confirmation")
+        let accept = app.buttons["agent.confirm.accept"]
+        XCTAssertTrue(waitForHittable(accept, timeout: 3))
+        accept.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12),
+            "Detail shortcut must reach the conversation conclusion"
+        )
+
+        app.buttons["navigation.back"].tap()
+        let detailHeader = app.descendants(matching: .any)["header.detail.stock"]
+        XCTAssertTrue(detailHeader.waitForExistence(timeout: 5), "Back from a detail-started session must return to detail")
+
+        capsule.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        edgeSwipeBack(in: app, until: detailHeader)
+        XCTAssertTrue(detailHeader.exists, "Edge swipe from a detail-started session must return to detail")
+    }
+
+    func testCodeInputAgentSessionReturnsToCodeInputOnBackAndEdgeSwipe() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.confirm.page"].waitForExistence(timeout: 5))
+        app.buttons["agent.confirm.accept"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+
+        app.buttons["navigation.back"].tap()
+        let codePage = app.descendants(matching: .any)["agent.code.page"]
+        XCTAssertTrue(codePage.waitForExistence(timeout: 5), "Back from a code-started session must return to code input")
+
+        app.buttons["agent.code.continue"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        edgeSwipeBack(in: app, until: codePage)
+        XCTAssertTrue(codePage.exists, "Edge swipe from a code-started session must return to code input")
+    }
+
+    func testAgentSearchSelectsUSAndHKStocksAndEntersAnalysis() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+
+        let searchEntry = app.buttons["agent.code.search"]
+        XCTAssertTrue(searchEntry.waitForExistence(timeout: 4), "Code input must expose the HK/US search entry")
+        assertMinimumTouchTarget(searchEntry)
+        searchEntry.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["header.detail.search"].waitForExistence(timeout: 4))
+
+        let field = app.textFields["market.search"]
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.tap()
+        field.typeText("Apple")
+
+        let usResult = app.descendants(matching: .any)["search.result.us.AAPL"]
+        XCTAssertTrue(usResult.waitForExistence(timeout: 5))
+        usResult.tap()
+
+        XCTAssertFalse(
+            app.descendants(matching: .any)["header.detail.stock"].waitForExistence(timeout: 1),
+            "Picker-mode search must not open stock detail"
+        )
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 6), "Selecting a US stock must enter analysis")
+        app.buttons["agent.confirm.accept"].tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12),
+            "US search selection must reach the conversation conclusion"
+        )
+
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5))
+
+        searchEntry.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["header.detail.search"].waitForExistence(timeout: 4))
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.tap()
+        field.typeText("00700")
+        let hkResult = app.descendants(matching: .any)["search.result.hk.00700"]
+        XCTAssertTrue(hkResult.waitForExistence(timeout: 5))
+        hkResult.tap()
+
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.confirm.page"].waitForExistence(timeout: 1.5),
+            "Confirmation must stay dismissed after it has been persisted"
+        )
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12),
+            "HK search selection must reach the conversation conclusion"
+        )
+    }
+
     func testPaperAgentEntryAcceptsCodeAndShowsConfirmationThenConclusion() {
         let app = launchPaperAgentJourney()
 
@@ -1327,6 +1471,29 @@ final class FinanceLaunchUITests: XCTestCase {
         app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
         app.launch()
         return app
+    }
+
+    private func assertRootAgentCapsuleOpensCodeInput(
+        in app: XCUIApplication,
+        tab: String,
+        identifier: String
+    ) {
+        let tabButton = app.buttons["tab.\(tab)"]
+        XCTAssertTrue(tabButton.waitForExistence(timeout: 8), "Missing tab \(tab)")
+        tabButton.tap()
+        let capsule = app.descendants(matching: .any)[identifier]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 5), "Missing Agent capsule \(identifier)")
+        assertMinimumTouchTarget(capsule)
+        capsule.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5),
+            "Capsule \(identifier) must open the code-input page"
+        )
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["header.root.\(tab)"].waitForExistence(timeout: 5),
+            "Back from \(identifier) must return to the \(tab) root"
+        )
     }
 
     private func openPaperAgent(in app: XCUIApplication) {
