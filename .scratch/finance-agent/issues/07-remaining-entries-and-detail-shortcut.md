@@ -41,6 +41,37 @@
   - 08：生产短路仍在 `AgentSnapshotLoader` + Core `TwoStageOrchestrator`。对话页仍是最小阻断文案 `agent.conversation.blocked`。三来源卡与「客户端从未被调用」专测留给 08。
   - 09：管线 / 流式正文 / 结论标与免责段已在对话页；分析依据折叠区与 16 列宽表未做。
   - 10：未开结果缓存、追问 UI、用量截取；未启用上游 `FreeChatSession` 写盘。确认键仍是 `finance.agent.outbound.confirmed`。
+- 2026-08-14 独立验收（另一会话，未改生产代码，不采信实现方自述数字；未动 10/11 未提交稿）：
+  - HEAD `5674d47ce69312db8f4d8d1b3e65c86241b2680c`（票据）≠ 06 基线 `084ba4e`。实现提交 `730a21c15332fd9e966e623c5c986cb1a0c1d29e`。工作区相对 HEAD 仅 `10-followups-caching-and-budget.md` / `11-docs-gates-and-final-acceptance.md` 已有未提交修改；无未跟踪生产文件。
+  - 设备：iPhone 17 Pro，iOS 26.5（osBuild 23F77），UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`。未使用 iPad。
+  - Debug 构建：`** BUILD SUCCEEDED **`。结果包 `/tmp/finance-ticket07-independent-build.xcresult`。
+  - 全量默认 `Finance` scheme 测试：`** TEST SUCCEEDED **`。结果包 `/tmp/finance-ticket07-independent-full.xcresult`。`xcrun xcresulttool get test-results summary`：**总计 236 / 通过 233 / 跳过 3 / 失败 0 / 预期失败 0**，`result=Passed`。跳过项为既有三项：`testColdLaunchReportsInteractiveShellWithinOneSecond`、`testIPadUsesCenteredLimitedSingleColumnInLandscape`、`testLiveAshareTracerReachesNormalizedTencentSnapshot`。相对 06 独立验收基线 231 = +4 UI +1 港美夹具契约。
+  - `Scripts/verify_finance_agent_core_port.sh` EXIT 0。`Scripts/validate_project_identity.sh` PASS。
+  - `git diff 084ba4e -- Finance/DataSources/ Finance/Services/ Finance/Agent/Core/ Finance/DataSources/UITestMarketProvider.swift Finance.xcodeproj/project.pbxproj` 皆空（比到工作区，不只 `084ba4e..HEAD`）。
+  - 判定：**PASS**。
+
+  逐条核对（落地物，非自述）：
+  - 首页/自选/市场页头胶囊：`HomeView` / `WatchlistView` / `MarketView` 宿主 `@State showsAgent` + `.appRootChrome(section:)` 传入 `AgentEntryButton`，identifier `header.action.agent.home` / `.watchlist` / `.markets`；`navigationDestination` → `AgentCodeInputView`。测试：`testAgentCapsulesAreReachableOnRootTabsExceptSettings`。
+  - 设置页无胶囊：`MeView` 仅 `.appRootChrome(section: .settings)`（无 actions）；测试断言 `header.action.agent.{home,watchlist,markets,paper,stock,settings}` 均不存在。
+  - 详情页头胶囊：`StockDetailView` `AgentEntryButton(identifier: "header.action.agent.stock")` 与既有 `detail.refresh` 并列。测试：`testStockDetailAgentEntrySkipsCodeInputAndReturnsToDetail`。
+  - 详情直达跳过代码页：`StockDetailView.navigationDestination` 推入 `AgentAnalysisFlowView(security:name:)`，不经 `AgentCodeInputView`。测试断言 `agent.code.page` 不出现，进入 `agent.confirm.page` / `agent.conversation.page`。
+  - 返回路径：详情栈 Detail → Flow（返回/右滑到 `header.detail.stock`）；代码栈 Code → Flow（返回/右滑到 `agent.code.page`）。测试：`testStockDetailAgentEntrySkipsCodeInputAndReturnsToDetail`、`testCodeInputAgentSessionReturnsToCodeInputOnBackAndEdgeSwipe`（`edgeSwipeBack`）。
+  - 搜索选股：`AgentCodeInputView.searchEntry` identifier `agent.code.search`，`fullScreenCover` 打开既有 `SearchView { onSelect }`；选中后关封面再从代码页推 Flow。测试：`testAgentSearchSelectsUSAndHKStocksAndEntersAnalysis`。
+  - 默认搜索仍开详情：`SearchView.onSelect` 默认 `nil`；`AppChrome` / 自选空态 `SearchView()` 不传回调，`SearchSecurityRow.rowLink` 走 `QuoteNavigationLink`。既有 `testSearchRedesignSupportsDirectWatchlistActionsRecentViewsAndHistoryChips` 点 `search.result.us.AAPL` 仍到 `header.detail.stock`。
+  - 港美全链路：不改映射/闸门/编排。`UITestMarketProvider.universe` 已有 `hk.00700` / `us.AAPL`（本票零 diff）。120 根合格窗由 `AgentUITestFixtures.qualityOutcome(for:)` 按 `security.market` 注入。契约：`testAgentFixtureQualityOutcomeIsEligibleForHongKongAndUnitedStates`。
+  - 胶囊视觉只一套：`AgentEntryButton` 仅包装既有 `AgentEntryCapsule`（sparkles + accSoft + acc 描边）。`PaperTradingView` 从 chrome 内 `NavigationLink` 改为宿主 `@State` + 同一按钮。
+  - 标识/无障碍：胶囊 `header.action.agent.{home,watchlist,markets,paper,stock}`；搜索入口 `agent.code.search` + `accessibilityLabel`；新文案 `搜索港股 / 美股` 已进 `Localizable.xcstrings`（en: `Search HK / U.S. stocks`）。
+  - 08：对话页仍是最小阻断 `agent.conversation.blocked`；无三来源卡。09：无分析依据折叠区 / 16 列宽表。10：无追问 UI / 结果缓存；确认键仍是 `finance.agent.outbound.confirmed`；未启用 `FreeChatSession`。
+
+  硬约束：
+  1. 数据层零 diff。K 线只经传入的 `settings.repository`（`AgentSnapshotLoader` → `RepositoryKlineQualityPipeline.fetchAndEvaluate` → `repository.kline`）。
+  2. Core 相对 `084ba4e` 零改动。`verify_finance_agent_core_port.sh` 通过。
+  3. 无新增返回 String/Data 的 Key 读回 API。`AgentCredentialStore` 明文只在 `authorize` 内使用。
+  4. 免责段仍是 `AgentReferencePlanCopy.disclaimer` 应用常量。
+  5. 质量不合格：`AgentConversationView.runAnalysis` 遇 `.ineligible` 直接 `return`，不构造 client。闸门 wait/unknown：Core `TwoStageOrchestrator` 既有短路（未改）。
+  6. 无新接缝：未新增 `UITEST_*`；`SearchView.onSelect` 是生产选股模式，不是测试钩子。
+  7. `UITestMarketProvider` 相对基线无 diff；港美 120 根不靠加长夹具日 K。
+- 2026-08-14 主调度把关：HEAD `5674d47` ≠ `084ba4e`；独立全量包数字与验收方一致；禁改目录、工程文件、夹具日 K 均无 diff；抽查胶囊接线 / 详情直达 / SearchView 默认路径后收口。
 
 ## Answer
 
@@ -48,4 +79,6 @@
 
 `/implement --effort 4`（通用正确性、导航语义、测试/夹具、规格/范围；skill 第五席并入第二名通用评审）。实现过程中修了两处：SearchView 根 identifier 吞掉 `market.search`；chrome `AnyView` 里的 `NavigationLink` 返回后第二次点不进去，改为宿主页自持导航状态。
 
-独立设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。编排聚焦 `/tmp/finance-ticket07-orchestration.xcresult` 16/16 通过。相关 UI `/tmp/finance-ticket07-ui.xcresult` 7/7 通过。默认 `Finance` scheme `/tmp/finance-ticket07-full.xcresult`：**总计 236 / 通过 233 / 跳过 3 / 失败 0**，`result=Passed`。相对 06 验收基线 231 = +4 UI +1 港美夹具契约。
+实现方设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。编排聚焦 `/tmp/finance-ticket07-orchestration.xcresult` 16/16 通过。相关 UI `/tmp/finance-ticket07-ui.xcresult` 7/7 通过。默认 `Finance` scheme `/tmp/finance-ticket07-full.xcresult`：总计 236 / 通过 233 / 跳过 3 / 失败 0。
+
+独立验收由另一全新会话在同一设备执行。主调度直接重读结果包：构建 `/tmp/finance-ticket07-independent-build.xcresult` 为 `status=succeeded`、0 error；全量 `/tmp/finance-ticket07-independent-full.xcresult` 为总计 236、通过 233、跳过 3、失败 0、预期失败 0，`result=Passed`，设备与 UDID 一致。`Scripts/validate_project_identity.sh` 通过；`Scripts/verify_finance_agent_core_port.sh` 通过；`git rev-parse --short HEAD` = `5674d47` ≠ 06 基线 `084ba4e`；`git diff 084ba4e -- Finance/DataSources Finance/Services Finance/Agent/Core` 为空；`project.pbxproj` 与 `UITestMarketProvider` 相对基线零改动。抽查设置页无胶囊、详情直达 `AgentAnalysisFlowView`、`SearchView.onSelect` 默认仍开详情、只复用 `AgentEntryCapsule`，均与验收项一致。相对 06 验收基线 231 = +4 UI +1 港美夹具契约。
