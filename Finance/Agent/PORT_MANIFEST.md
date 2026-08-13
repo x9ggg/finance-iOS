@@ -13,7 +13,7 @@ commit `b4ef0407fc511e8ba2167818940a4b9a533a6170`.
 - `Records/`: `AnalysisRunAndTrace.swift`, `AnalysisTraceWriter.swift`, and
   `PendingWriter.swift`.
 - `Util/`: `JSONValue.swift` and `TimeFormat.swift`.
-- `Resources/`: all 29 `prompts` files and all 23 `prompts_internal` files,
+- `Resources/`: all 29 `prompts` files and all 22 `prompts_internal` text resources (plus 1 `.gitkeep` that is not a prompt resource),
   copied byte-for-byte and attached to the app as folder references.
 
 The excluded upstream AI modules are `PlanReplayEngine.swift`,
