@@ -18,7 +18,7 @@ Context: [spec.md](spec.md)
 | [06 — 曳光弹：入口 → 代码输入 → 确认页 → 流式结论](issues/06-tracer-first-end-to-end-analysis.md) | 03, 05 | resolved | [交付与独立验收记录](issues/06-tracer-first-end-to-end-analysis.md#answer)：模拟盘入口到流式结论、authorize 流式桥、编排契约；231 总计 / 228 通过 / 3 跳过 / 0 失败 |
 | [07 — 其余四处入口与个股详情直达](issues/07-remaining-entries-and-detail-shortcut.md) | 06 | resolved | [交付与独立验收记录](issues/07-remaining-entries-and-detail-shortcut.md#answer)：其余入口 + 详情直达 + SearchView 选股；236 总计 / 233 通过 / 3 跳过 / 0 失败 |
 | [08 — No-Plan 三来源与降级路径](issues/08-no-plan-sources-and-degradation.md) | 06 | resolved | [交付记录](issues/08-no-plan-sources-and-degradation.md#answer)：三来源卡 + 零调用/wait 短路专测 + UI 层改写 diff；246 总计 / 243 通过 / 3 跳过 / 0 失败 |
-| [09 — 分析依据折叠区](issues/09-analysis-basis-disclosure.md) | 06 | ready-for-agent | 加宽票；16 列表窄屏渲染是难点 |
+| [09 — 分析依据折叠区](issues/09-analysis-basis-disclosure.md) | 06 | resolved | [交付记录](issues/09-analysis-basis-disclosure.md#answer)：六块原生证据进默认折叠区 + 16 列自身横向滚；251 总计 / 248 通过 / 3 跳过 / 0 失败 |
 | [10 — 追问、结果缓存与用量控制](issues/10-followups-caching-and-budget.md) | 06 | ready-for-agent | 加宽票 |
 | [11 — 收口：文档、无障碍、架构门禁与全量验收](issues/11-docs-gates-and-final-acceptance.md) | 01–10 | ready-for-agent | 横向要求统一收口 |
 
