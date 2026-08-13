@@ -75,6 +75,26 @@ final class FinanceAgentGoldenParityTests: XCTestCase {
         let directionNode = try node("2.3", in: thresholdNodes)
         XCTAssertTrue(try string(directionNode, "reason").contains("多头2票/空头0票"))
 
+        let bullBelowThreshold = try namedCase("net_one_bull_neutral", in: samples)
+        let bullBelowExpected = try dictionary(bullBelowThreshold, "expected")
+        XCTAssertEqual(try string(bullBelowExpected, "program_direction"), "neutral")
+        XCTAssertTrue(
+            try string(
+                try node("2.3", in: dictionaries(bullBelowExpected, "gate_nodes")),
+                "reason"
+            ).contains("多头1票/空头0票")
+        )
+
+        let bearBelowThreshold = try namedCase("net_one_bear_neutral", in: samples)
+        let bearBelowExpected = try dictionary(bearBelowThreshold, "expected")
+        XCTAssertEqual(try string(bearBelowExpected, "program_direction"), "neutral")
+        XCTAssertTrue(
+            try string(
+                try node("2.3", in: dictionaries(bearBelowExpected, "gate_nodes")),
+                "reason"
+            ).contains("多头0票/空头1票")
+        )
+
         let neutral = try namedCase("neutral_flat", in: samples)
         XCTAssertEqual(
             try string(try dictionary(neutral, "expected"), "program_direction"),

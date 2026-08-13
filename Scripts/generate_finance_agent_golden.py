@@ -105,6 +105,18 @@ def net_two_bull() -> list[dict]:
     return bars
 
 
+def net_one_neutral(*, bullish: bool) -> list[dict]:
+    bars = [row(index, (100.0, 101.0, 99.0, 100.0), 1_000 + index) for index in range(24)]
+    directional = (
+        (99.2, 101.2, 98.8, 100.8)
+        if bullish
+        else (100.8, 101.2, 98.8, 99.2)
+    )
+    for index in (18, 23):
+        bars[index] = row(index, directional, 1_000 + index)
+    return bars
+
+
 def neutral_flat() -> list[dict]:
     return [row(index, (100.0, 100.0, 100.0, 100.0), 0.0) for index in range(24)]
 
@@ -125,6 +137,8 @@ def generate(reference_path: Path) -> dict:
     for name, bars in (
         ("geometry_boundaries", geometry_boundaries()),
         ("net_two_bull", net_two_bull()),
+        ("net_one_bull_neutral", net_one_neutral(bullish=True)),
+        ("net_one_bear_neutral", net_one_neutral(bullish=False)),
         ("neutral_flat", neutral_flat()),
     ):
         result = reference.analyze_bars(bars)
