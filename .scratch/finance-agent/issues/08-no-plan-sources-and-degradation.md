@@ -48,6 +48,44 @@
   - 追问：未做芯片/输入条，也未设 `conversationOver`。09 折叠区未做。
   - 09：管线 / 流式 / 结论标 / 免责 / No-Plan 卡已在对话页；分析依据折叠区与 16 列宽表仍留给 09。
   - 10：会话在 No-Plan 后仍可挂输入条；未开结果缓存、追问 UI、用量截取；未启用 `FreeChatSession`。确认键仍是 `finance.agent.outbound.confirmed`。
+- 2026-08-14 独立验收（另一会话，未改生产代码，不采信实现方自述数字；未动 10/11 未提交稿）：
+  - HEAD `57ecb2224237bf64a516846140e8a639e371f705`（票据）≠ 07 基线 `d1590ae`。实现提交 `df0a2b91d32bb56ab9f3c8eb862acb090b71b3bb`。工作区相对 HEAD 仅 `10-followups-caching-and-budget.md` / `11-docs-gates-and-final-acceptance.md` 已有未提交修改；无未跟踪生产文件。
+  - 设备：iPhone 17 Pro，iOS 26.5（osBuild 23F77），UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`。未使用 iPad。
+  - Debug 构建：`** BUILD SUCCEEDED **`。结果包 `/tmp/finance-ticket08-independent-build.xcresult`。
+  - 全量默认 `Finance` scheme 测试：`** TEST SUCCEEDED **`。结果包 `/tmp/finance-ticket08-independent-full.xcresult`。`xcrun xcresulttool get test-results summary`：**总计 246 / 通过 243 / 跳过 3 / 失败 0 / 预期失败 0**，`result=Passed`。跳过项为既有三项：`testColdLaunchReportsInteractiveShellWithinOneSecond`、`testIPadUsesCenteredLimitedSingleColumnInLandscape`、`testLiveAshareTracerReachesNormalizedTencentSnapshot`。相对 07 独立验收基线 236 = +9 编排/呈现契约 +1 UI。
+  - `Scripts/verify_finance_agent_core_port.sh` EXIT 0（32 个 Core Swift + 两套 prompts）。`Scripts/validate_project_identity.sh` PASS。
+  - `git diff d1590ae -- Finance/DataSources/ Finance/Services/ Finance/Agent/Core/ Finance/DataSources/UITestMarketProvider.swift Finance.xcodeproj/project.pbxproj` 皆空（比到工作区，不只 `d1590ae..HEAD`）。
+  - 判定：**PASS**。
+
+  逐条核对（落地物，非自述）：
+  - 统一 No-Plan 卡 + 来源必标：`AgentNoPlanCard` 固定标题「没有参考计划」，来源行 `agent.noplan.source`。`AgentNoPlanPresentation.card` 把产品来源映射为 `.dataQuality` / `.stage1Gate` / `.stage2Safety`，文案「来源：数据质量 / 阶段一闸门 / 阶段二安全闸门」（`Localizable.xcstrings` 有中英）。对话页 `AgentConversationView` 在诊断之后渲染 `AgentNoPlanCard`。
+  - 机器码 + 中文：卡上 `agent.noplan.code`（`原因码 %@`）与 `agent.noplan.explanation`。质量路径用 `DataQualityNoPlanOutcome.issues[].code.rawValue` + `copyableLine`；闸门/安全路径用既有 `NoPlanSource.rawValue` + 中文解释。
+  - 数据质量零模型调用：`AgentAnalysisPipeline.run` 在 `.ineligible` 直接返回，不调用 `makeClient()`。`AgentSnapshotLoader.ineligible` 现携带 `DataQualityNoPlanOutcome`。契约：`testDataQualityIneligibleNeverConstructsStreamingClient`（`constructed == 0` 且 `client.callCount == 0`）。
+  - 阶段一 wait/unknown 不调阶段二：Core `TwoStageOrchestrator` 既有短路（`gateShortcircuited` + `noPlanSource = .programGate`），本票未改。契约：`testStage1WaitNeverCallsStage2Client` / `testStage1UnknownNeverCallsStage2Client`（`callCount == 1`）。
+  - 阶段二安全闸门否决：Core `ProgramSafetyGate.apply` 写 `noPlanSource`（几何否决为 `.analysisConflict`）。UI 映射 `programGate`（非短路）/ `analysisConflict` / `immediateOpportunity` → `.stage2Safety`。契约：`testStage2SafetyGateProducesNoPlanFromGeometryVeto`。
+  - 阶段一诊断照常展示：`AgentConversationView.apply(outcome:)` 先设 `AgentNoPlanPresentation.diagnosis(from:)`，再分叉 No-Plan / 结论标。wait / 安全闸门契约均 `XCTAssertNotNil(diagnosis)`。质量不合格无阶段一，不展示诊断。
+  - No-Plan 追问仍可挂：对话页无 `conversationOver` / 终局关闭旗标；无追问芯片/输入条（留给 10）。
+  - 程序改写可见：`AgentNoPlanPresentation.rewrites(stage2Raw:outcome:)` 对 stage2 raw `decision` 与 `outcome.stage2` 做字段 diff，并只读既有 trace `program_overrides`。入场价理由「入场价按依据棒极点由程序重算」。契约：`testEntryRewriteDiffIsVisibleFromRawVersusNormalized`。未改 `Stage2Normalizer` / 未新增 Core override kind。
+  - 有计划但终局非成交：`isInconsistentPlan` → `plan_terminal_inconsistent`。契约：`testPlanWithoutTradeTerminalIsInconsistent`。
+  - 三来源标记：`testThreeNoPlanSourcesProduceDistinctMarks` 断言 `.dataQuality` / `.stage1Gate` / `.stage2Safety` 且机器码互异。`testModelNoOrderRemainsConclusionNotNoPlanCard` 保证 `modelResult + succeeded` 仍是结论标、不是拒绝卡。
+  - UI 旅程：`testDetailAgentNoPlanCardShowsDataQualitySource` 用既有 `UITEST_DETAIL=sz.000002` + `AgentUITestFixtures.qualityOutcome`（空序列 `empty_bars`），断言 `agent.noplan.card` / source 含 Data quality 或 数据质量 / code 含 `empty_bars`，且 `agent.conversation.conclusion` 不存在。闸门 wait / 安全闸门由 factory 按 `000858` / `600519` 分支回放（`AgentStreamingClientFactory.make(..., security:)`），无独立 UI 旅程——票面要求是「卡片出现且来源标签可见」，由数据质量路径覆盖。
+  - 对话页分叉：基线 `d1590ae` 在 `terminalStatus == succeeded` 一律点亮结论标。现 `apply(outcome:)` 先 `card(outcome:)`，闸门 `seal(.succeeded) + noPlanSource` 走 No-Plan，不再点亮「参考计划」。
+  - 夹具：`UITestMarketProvider.universe` 仍是 `000001` / `00700` / `AAPL`；日 K 仍 `min(count, 30)`。未为编排塞股票。`000002` 只走 DEBUG 夹具 ineligible。
+  - 09：无「分析依据」折叠区、无 16 列宽表、无 `DisclosureGroup`。对话页只有管线 / 流式 / 诊断三字段 / No-Plan 卡 / 改写列表 / 结论标。
+  - 10：Views 未引用 `FreeChatSession`；无 follow-up chip / 输入条；确认键仍是既有 `finance.agent.outbound.confirmed`。
+  - 设置：`AgentConversationView` / `AgentOutboundConfirmationView` 只传 `agentSettings.coreSettings()`；`coreSettings()` 不填 `apiKey`。
+
+  硬约束：
+  1. 数据层相对 `d1590ae` 零 diff。K 线仍经 `AgentSnapshotLoader` → `RepositoryKlineQualityPipeline.fetchAndEvaluate(settings.repository)`；质量不合格在 pipeline 停住。
+  2. Core 相对 `d1590ae` 零改动（含 `Stage2Normalizer` / `TwoStageOrchestrator` / `ReferencePlanContract`）。`verify_finance_agent_core_port.sh` 通过。
+  3. 无新增返回 String/Data 的 Key 读回 API。`AgentCredentialStore` 仍是 `status` / `save` / `delete` / `authorize`；生产流式 `bodyProvider.apiKey = ""`。
+  4. 免责段仍是 `AgentReferencePlanCopy.disclaimer` 应用常量，只在结论标下拼接。
+  5. 质量不合格：`AgentAnalysisPipeline` 不构造 client。闸门 wait/unknown：Core 既有短路，`callCount == 1`。
+  6. 无新接缝：回放仍是既有 `LLMStreamingClient`；仅既有 `UITEST_AGENT_FIXTURES` / `UITEST_DETAIL`。factory 增加 `security` 参数按票面允许，不是新接缝。
+  7. `UITestMarketProvider` 相对基线无 diff；未加长日 K、未往 universe 塞股。
+
+  观察（不构成 FAIL）：UI 旅程只覆盖数据质量来源卡；wait / 安全闸门来源靠编排契约 + factory 分支，没有单独 UI 用例。`project.pbxproj` 为零 diff（Agent Bridge/Views 是同步组，新文件不必手写引用；测试加在既有文件里）。
+- 2026-08-14 主调度把关：HEAD `57ecb22` ≠ `d1590ae`；独立全量包数字与验收方一致；禁改目录 / 工程文件 / 夹具日 K 均无 diff；抽查三来源卡、client 零调用、UI 改写 diff 后收口。
 
 ## Answer
 
@@ -55,4 +93,6 @@
 
 `/implement --effort 4`（通用正确性、编排/安全、测试/夹具、规格/范围；第五席作第二名通用评审）。本会话是子代理，无法再起 workflow/子评审；按四轴自审 0 open 后提交。
 
-设备：iPhone 17 Pro，iOS 26.5（osBuild 23F77），UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`。全量默认 `Finance` scheme：`** TEST SUCCEEDED **`。结果包 `/tmp/finance-ticket08-full.xcresult`。`xcrun xcresulttool get test-results summary`：**总计 246 / 通过 243 / 跳过 3 / 失败 0 / 预期失败 0**，`result=Passed`。跳过项为既有三项：`testColdLaunchReportsInteractiveShellWithinOneSecond`、`testIPadUsesCenteredLimitedSingleColumnInLandscape`、`testLiveAshareTracerReachesNormalizedTencentSnapshot`。相对 07 独立验收基线 236 = +9 编排/呈现契约 +1 UI。
+实现方设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。全量 `/tmp/finance-ticket08-full.xcresult`：总计 246 / 通过 243 / 跳过 3 / 失败 0。
+
+独立验收由另一全新会话在同一设备执行。主调度直接重读结果包：构建 `/tmp/finance-ticket08-independent-build.xcresult` 为 `status=succeeded`、0 error；全量 `/tmp/finance-ticket08-independent-full.xcresult` 为总计 246、通过 243、跳过 3、失败 0、预期失败 0，`result=Passed`，设备与 UDID 一致。`Scripts/validate_project_identity.sh` 通过；`Scripts/verify_finance_agent_core_port.sh` 通过；`git rev-parse --short HEAD` = `57ecb22` ≠ 07 基线 `d1590ae`；`git diff d1590ae -- Finance/DataSources Finance/Services Finance/Agent/Core` 为空；`project.pbxproj` 与 `UITestMarketProvider` 相对基线零改动。抽查 No-Plan 三分叉、质量路径不构造 client、wait 的 `callCount == 1`、UI 层 raw vs normalized 改写，均与验收项一致。相对 07 验收基线 236 = +9 编排/呈现契约 +1 UI。
