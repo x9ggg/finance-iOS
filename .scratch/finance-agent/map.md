@@ -16,7 +16,7 @@ Context: [spec.md](spec.md)
 | [04 — 智能分析设置与凭据存储](issues/04-smart-analysis-settings-and-credentials.md) | 02 | resolved | [交付与独立验收记录](issues/04-smart-analysis-settings-and-credentials.md#answer)：Provider 权威设置、HTTPS 模型清单与本机 Keychain 边界；205 总计 / 202 通过 / 3 跳过 / 0 失败 |
 | [05 — API Key sheet 与测试连接](issues/05-api-key-sheet-and-connection-test.md) | 04 | resolved | [交付与独立验收记录](issues/05-api-key-sheet-and-connection-test.md#answer)：空草稿安全输入、真实 HTTPS 连接测试与 Keychain 覆盖保存；214 总计 / 211 通过 / 3 跳过 / 0 失败 |
 | [06 — 曳光弹：入口 → 代码输入 → 确认页 → 流式结论](issues/06-tracer-first-end-to-end-analysis.md) | 03, 05 | resolved | [交付与独立验收记录](issues/06-tracer-first-end-to-end-analysis.md#answer)：模拟盘入口到流式结论、authorize 流式桥、编排契约；231 总计 / 228 通过 / 3 跳过 / 0 失败 |
-| [07 — 其余四处入口与个股详情直达](issues/07-remaining-entries-and-detail-shortcut.md) | 06 | ready-for-agent | 加宽票 |
+| [07 — 其余四处入口与个股详情直达](issues/07-remaining-entries-and-detail-shortcut.md) | 06 | resolved | [交付与独立验收记录](issues/07-remaining-entries-and-detail-shortcut.md#answer)：其余入口 + 详情直达 + SearchView 选股；236 总计 / 233 通过 / 3 跳过 / 0 失败 |
 | [08 — No-Plan 三来源与降级路径](issues/08-no-plan-sources-and-degradation.md) | 06 | ready-for-agent | 加宽票；拒绝回答是设计意图 |
 | [09 — 分析依据折叠区](issues/09-analysis-basis-disclosure.md) | 06 | ready-for-agent | 加宽票；16 列表窄屏渲染是难点 |
 | [10 — 追问、结果缓存与用量控制](issues/10-followups-caching-and-budget.md) | 06 | ready-for-agent | 加宽票 |
