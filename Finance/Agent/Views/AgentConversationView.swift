@@ -57,11 +57,23 @@ struct AgentConversationView: View {
     @State private var diagnosis: AgentStage1DiagnosisModel?
     @State private var rewrites: [AgentProgramRewrite] = []
     @State private var stage2RawResponse: String?
+    @State private var retainedSnapshot: AnalysisSnapshot?
+    @State private var retainedOutcome: AnalysisOutcome?
+    @State private var basisModel: AgentBasisDisclosureModel?
+    @State private var basisExpanded = false
+    @State private var pageWidth: CGFloat = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 pipeline
+                if let basisModel {
+                    AgentBasisDisclosureView(
+                        model: basisModel,
+                        contentWidth: max(pageWidth - 32, 0),
+                        isExpanded: $basisExpanded
+                    )
+                }
                 if !streamText.isEmpty {
                     Text(streamText)
                         .font(DesignTypography.text(size: 13, weight: .regular))
@@ -108,8 +120,15 @@ struct AgentConversationView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
+            .frame(width: pageWidth > 0 ? pageWidth : nil, alignment: .leading)
         }
         .background(DesignTokens.bg)
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: AgentConversationPageWidthKey.self, value: geo.size.width)
+            }
+        }
+        .onPreferenceChange(AgentConversationPageWidthKey.self) { pageWidth = $0 }
         .accessibilityIdentifier("agent.conversation.page")
         .task(id: security.id) {
             await startAnalysis()
@@ -223,6 +242,10 @@ struct AgentConversationView: View {
         diagnosis = nil
         rewrites = []
         stage2RawResponse = nil
+        retainedSnapshot = nil
+        retainedOutcome = nil
+        basisModel = nil
+        basisExpanded = false
 
         let task = Task { @MainActor in
             await runAnalysis(generation: generation, token: token)
@@ -335,6 +358,13 @@ struct AgentConversationView: View {
             applyCancellation(generation: generation)
             return
         }
+        retainedOutcome = outcome
+        retainedSnapshot = outcome.snapshot
+        if let snapshot = outcome.snapshot {
+            basisModel = AgentBasisDisclosure.make(snapshot: snapshot, outcome: outcome)
+        } else {
+            basisModel = nil
+        }
         diagnosis = AgentNoPlanPresentation.diagnosis(from: outcome)
         rewrites = AgentNoPlanPresentation.rewrites(
             stage2Raw: stage2RawResponse,
@@ -362,6 +392,10 @@ struct AgentConversationView: View {
         statusMessage = "分析已取消"
         showsConclusion = false
         noPlan = nil
+        retainedSnapshot = nil
+        retainedOutcome = nil
+        basisModel = nil
+        basisExpanded = false
     }
 
     private func cancelInFlight() {
@@ -369,5 +403,12 @@ struct AgentConversationView: View {
         cancelToken.cancel()
         analysisTask?.cancel()
         analysisTask = nil
+    }
+}
+
+private struct AgentConversationPageWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }

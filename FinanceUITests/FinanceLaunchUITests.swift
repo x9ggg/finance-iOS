@@ -1503,6 +1503,73 @@ final class FinanceLaunchUITests: XCTestCase {
         )
     }
 
+    func testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        let page = app.descendants(matching: .any)["agent.conversation.page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12)
+        )
+
+        let disclosure = app.descendants(matching: .any)["agent.basis.disclosure"].firstMatch
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 8))
+        XCTAssertTrue(
+            revealForCoordinateTap(disclosure, bySwiping: page, direction: .up, attempts: 8),
+            "The collapsed basis control must be reachable without a page-wide table"
+        )
+        XCTAssertGreaterThanOrEqual(disclosure.frame.height, 43.5)
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.basis.geometry"].exists,
+            "Geometry table must stay collapsed until the basis section is opened"
+        )
+
+        tapCenter(of: disclosure)
+        let geometry = app.descendants(matching: .any)["agent.basis.geometry"].firstMatch
+        XCTAssertTrue(geometry.waitForExistence(timeout: 8), "Expanded basis must show the geometry table")
+        for identifier in [
+            "agent.basis.kline",
+            "agent.basis.structure",
+            "agent.basis.program-nodes",
+            "agent.basis.stage1-trace",
+            "agent.basis.stage2-trace",
+        ] {
+            XCTAssertTrue(
+                app.descendants(matching: .any)[identifier].firstMatch.waitForExistence(timeout: 3),
+                "Expanded basis must expose \(identifier)"
+            )
+        }
+
+        XCTAssertTrue(revealForCoordinateTap(geometry, bySwiping: page, direction: .up, attempts: 8))
+        let pageWidth = page.frame.width
+        let windowWidth = app.windows.firstMatch.frame.width
+        XCTAssertEqual(pageWidth, windowWidth, accuracy: 1, "The conversation page must not grow wider than the window")
+
+        let disclosureX = disclosure.frame.minX
+        let seqHeader = app.descendants(matching: .any)["agent.basis.geometry.col.seq"].firstMatch
+        XCTAssertTrue(seqHeader.waitForExistence(timeout: 2))
+        let seqX = seqHeader.frame.minX
+
+        geometry.swipeLeft()
+        XCTAssertEqual(page.frame.width, pageWidth, accuracy: 1)
+        XCTAssertEqual(page.frame.width, windowWidth, accuracy: 1)
+        XCTAssertEqual(disclosure.frame.minX, disclosureX, accuracy: 1, "Swiping the table must not pan the page")
+        XCTAssertLessThan(seqHeader.frame.minX, seqX, "The 16-column table must scroll inside its own container")
+    }
+
     private func launchPaperAgentJourney() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [

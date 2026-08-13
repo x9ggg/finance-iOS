@@ -128,7 +128,13 @@ enum AgentUITestFixtures {
             "trapped_side": "unknown",
             "reason": "fixture",
         ]],
-        "gate_trace": [] as [Any],
+        "gate_trace": [[
+            "node_id": "2.1",
+            "question": "趋势是否完好？",
+            "answer": "是",
+            "reason": "夹具模型节点",
+            "bar_range": "K8-K1",
+        ]] as [[String: Any]],
         "gate_result": "proceed",
     ])
 
@@ -209,7 +215,13 @@ enum AgentUITestFixtures {
             "cycle_position": "normal_channel",
             "direction": "bullish",
         ],
-        "decision_trace": [] as [Any],
+        "decision_trace": [[
+            "node_id": "10.3",
+            "question": "是否满足入场？",
+            "answer": "否",
+            "reason": "夹具阶段二节点",
+            "bar_range": "K5-K1",
+        ]] as [[String: Any]],
         "terminal": [
             "outcome": "wait",
             "node_id": "10.3",
