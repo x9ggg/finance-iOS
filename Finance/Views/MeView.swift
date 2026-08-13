@@ -4,6 +4,7 @@ import SwiftUI
 /// level deeper so the main list stays aligned with the redesign's information hierarchy.
 struct MeView: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var agentSettings: AgentSettingsStore
     @State private var showCacheCleared = false
     @State private var cacheEntryCount = 0
 
@@ -117,6 +118,19 @@ struct MeView: View {
                         }
                     }
 
+                    SettingsSection(title: "智能分析", identifier: "smart-analysis") {
+                        SettingsNavigationRow(
+                            icon: "sparkles",
+                            title: "智能分析",
+                            value: LocalizedStringKey(agentSettings.providerKind.displayName),
+                            identifier: "smart-analysis"
+                        ) {
+                            SmartAnalysisSettingsView()
+                        }
+                    } footer: {
+                        Text("服务商、模型与决策档位只影响智能分析；API Key 保存在本机钥匙串，不进入偏好设置、日志或诊断导出，也不会同步到 iCloud 或设备备份。")
+                    }
+
                     SettingsSection(title: "隐私与诊断", identifier: "privacy-diagnostics") {
                         SettingsNavigationRow(
                             icon: "doc.text.magnifyingglass",
@@ -184,7 +198,7 @@ struct MeView: View {
     }
 }
 
-private struct SettingsSection<Content: View, Footer: View>: View {
+struct SettingsSection<Content: View, Footer: View>: View {
     let title: LocalizedStringKey
     let identifier: String
     @ViewBuilder let content: Content
@@ -225,7 +239,7 @@ private struct SettingsSection<Content: View, Footer: View>: View {
     }
 }
 
-private struct SettingsNavigationRow<Destination: View>: View {
+struct SettingsNavigationRow<Destination: View>: View {
     let icon: String
     let title: LocalizedStringKey
     let value: LocalizedStringKey
@@ -257,7 +271,7 @@ private struct SettingsNavigationRow<Destination: View>: View {
     }
 }
 
-private struct SettingsActionRow: View {
+struct SettingsActionRow: View {
     let icon: String
     let title: LocalizedStringKey
     let value: LocalizedStringKey
@@ -275,7 +289,7 @@ private struct SettingsActionRow: View {
     }
 }
 
-private struct SettingsRowLabel: View {
+struct SettingsRowLabel: View {
     let icon: String
     let title: LocalizedStringKey
     let value: LocalizedStringKey
@@ -308,7 +322,7 @@ private struct SettingsRowLabel: View {
     }
 }
 
-private struct SettingsChoiceView<Option: Identifiable & Hashable>: View {
+struct SettingsChoiceView<Option: Identifiable & Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let title: LocalizedStringKey

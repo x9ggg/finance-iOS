@@ -5616,6 +5616,356 @@
           }
         }
       }
+    },
+    "智能分析": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Analysis"
+          }
+        }
+      }
+    },
+    "服务商": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider"
+          }
+        }
+      }
+    },
+    "基址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base URL"
+          }
+        }
+      }
+    },
+    "模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model"
+          }
+        }
+      }
+    },
+    "刷新模型列表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh Model List"
+          }
+        }
+      }
+    },
+    "刷新中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshing"
+          }
+        }
+      }
+    },
+    "决策档位": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decision Stance"
+          }
+        }
+      }
+    },
+    "API Key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key"
+          }
+        }
+      }
+    },
+    "未设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Set"
+          }
+        }
+      }
+    },
+    "删除 API Key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete API Key"
+          }
+        }
+      }
+    },
+    "请输入 HTTPS 基址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an HTTPS base URL"
+          }
+        }
+      }
+    },
+    "请输入模型名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a model name"
+          }
+        }
+      }
+    },
+    "请填写 HTTPS 基址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an HTTPS base URL"
+          }
+        }
+      }
+    },
+    "请先填写 HTTPS 基址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an HTTPS base URL first"
+          }
+        }
+      }
+    },
+    "官方 Anthropic 端点暂不支持。请填写 HTTPS 的 OpenAI 兼容网关地址。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Official Anthropic endpoints are not supported. Enter an HTTPS OpenAI-compatible gateway."
+          }
+        }
+      }
+    },
+    "基址不能为空": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base URL cannot be empty"
+          }
+        }
+      }
+    },
+    "仅允许 HTTPS，已拒绝 HTTP": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS is required; HTTP is rejected"
+          }
+        }
+      }
+    },
+    "仅允许 HTTPS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS is required"
+          }
+        }
+      }
+    },
+    "基址缺少主机名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base URL is missing a host"
+          }
+        }
+      }
+    },
+    "基址必须是绝对 HTTPS URL": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base URL must be an absolute HTTPS URL"
+          }
+        }
+      }
+    },
+    "未设置 API Key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key is not set"
+          }
+        }
+      }
+    },
+    "刷新失败：鉴权失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh failed: authentication error"
+          }
+        }
+      }
+    },
+    "刷新失败：网络错误": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh failed: network error"
+          }
+        }
+      }
+    },
+    "刷新失败：响应无法解析": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh failed: response could not be parsed"
+          }
+        }
+      }
+    },
+    "保守": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservative"
+          }
+        }
+      }
+    },
+    "均衡": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced"
+          }
+        }
+      }
+    },
+    "激进": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggressive"
+          }
+        }
+      }
+    },
+    "极度激进": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extremely Aggressive"
+          }
+        }
+      }
+    },
+    "通义千问": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qwen"
+          }
+        }
+      }
+    },
+    "智谱 GLM": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zhipu GLM"
+          }
+        }
+      }
+    },
+    "自定义": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        }
+      }
+    },
+    "服务商、模型与决策档位只影响智能分析；API Key 保存在本机钥匙串，不进入偏好设置、日志或诊断导出，也不会同步到 iCloud 或设备备份。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider, model, and stance affect Smart Analysis only. The API key stays in the on-device keychain — not in preferences, logs, diagnostics, iCloud, or backups."
+          }
+        }
+      }
+    },
+    "API Key 保存在本机钥匙串（解锁后可访问、仅限本机、不同步 iCloud 与备份）。不会写入偏好设置，也不会进入日志或诊断导出。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The API key is stored in the on-device keychain (accessible after first unlock, this device only, not synced to iCloud or backups). It is never written to preferences, logs, or diagnostic exports."
+          }
+        }
+      }
+    },
+    "删除 API Key 失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the API Key"
+          }
+        }
+      }
+    },
+    "刷新失败：HTTP %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh failed: HTTP %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

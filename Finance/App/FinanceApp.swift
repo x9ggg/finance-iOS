@@ -28,6 +28,7 @@ struct FinanceApp: App {
     @StateObject private var settings = AppSettings()
     @StateObject private var watchlist = WatchlistStore()
     @StateObject private var paperAccount = PaperTradingAccount()
+    @StateObject private var agentSettings = AgentSettingsStore()
 
     var body: some Scene {
         WindowGroup {
@@ -35,6 +36,7 @@ struct FinanceApp: App {
                 .environmentObject(settings)
                 .environmentObject(watchlist)
                 .environmentObject(paperAccount)
+                .environmentObject(agentSettings)
                 .environment(\.locale, settings.appLanguage.locale ?? .autoupdatingCurrent)
                 .preferredColorScheme(settings.appAppearance.colorScheme)
                 .dynamicTypeSize(.medium)

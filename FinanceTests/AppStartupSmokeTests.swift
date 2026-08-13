@@ -9,6 +9,7 @@ final class AppStartupSmokeTests: XCTestCase {
         let root = RootTabView()
             .environmentObject(AppSettings())
             .environmentObject(WatchlistStore())
+            .environmentObject(AgentSettingsStore())
 
         let host = UIHostingController(rootView: root)
         host.loadViewIfNeeded()
