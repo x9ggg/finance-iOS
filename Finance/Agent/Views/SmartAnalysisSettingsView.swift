@@ -5,6 +5,7 @@ struct SmartAnalysisSettingsView: View {
     @State private var baseURLDraft = ""
     @State private var modelDraft = ""
     @State private var hasSyncedDrafts = false
+    @State private var apiKeySheet: AgentAPIKeySheetIdentity?
 
     var body: some View {
         ScrollView {
@@ -127,7 +128,9 @@ struct SmartAnalysisSettingsView: View {
                         value: LocalizedStringKey(store.credentialStatus.displayValue),
                         identifier: "smart-analysis.api-key"
                     ) {
+                        store.clearAPIKeySaveFailure()
                         store.reloadCredentialStatus()
+                        apiKeySheet = AgentAPIKeySheetIdentity()
                     }
                     if store.credentialStatus.exists {
                         SettingsActionRow(
@@ -156,6 +159,11 @@ struct SmartAnalysisSettingsView: View {
         .accessibilityIdentifier("settings.detail.smart-analysis")
         .background(DesignTokens.bg)
         .appDetailChrome(title: Text("智能分析"), subtitle: Text("设置"), identifier: "smart-analysis")
+        .sheet(item: $apiKeySheet) { identity in
+            AgentAPIKeySheetView(identity: identity)
+                .id(identity.id)
+                .environmentObject(store)
+        }
         .onAppear {
             syncDrafts()
             store.reloadCredentialStatus()
@@ -220,9 +228,13 @@ struct SmartAnalysisSettingsView: View {
 
 enum AgentSettingsFailureText {
     static func localized(_ message: String) -> Text {
-        let prefix = "刷新失败：HTTP "
-        if message.hasPrefix(prefix), let status = Int(message.dropFirst(prefix.count)) {
+        let refreshPrefix = "刷新失败：HTTP "
+        if message.hasPrefix(refreshPrefix), let status = Int(message.dropFirst(refreshPrefix.count)) {
             return Text("刷新失败：HTTP \(status)")
+        }
+        let testPrefix = "测试连接失败：HTTP "
+        if message.hasPrefix(testPrefix), let status = Int(message.dropFirst(testPrefix.count)) {
+            return Text("测试连接失败：HTTP \(status)")
         }
         return Text(LocalizedStringKey(message))
     }

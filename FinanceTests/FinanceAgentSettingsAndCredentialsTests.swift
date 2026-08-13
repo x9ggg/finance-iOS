@@ -429,6 +429,26 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
         XCTAssertFalse(source.contains("UserDefaults"))
         XCTAssertFalse(source.contains("AppPrivacyLogger"))
         XCTAssertFalse(source.contains("print("))
+
+        let tester = try agentSource("Finance/Agent/Bridge/AgentConnectionTest.swift")
+        XCTAssertNil(
+            tester.range(
+                of: #"static func (read|load|get|fetch|plaintext|secret|apiKey|keyData|currentAPIKey)\b"#,
+                options: .regularExpression
+            ),
+            "Connection test must not add a plaintext read/load/get/fetch path"
+        )
+        XCTAssertFalse(tester.contains("AgentCredentialStore.authorize"))
+        XCTAssertFalse(tester.contains("AppPrivacyLogger"))
+        XCTAssertFalse(tester.contains("print("))
+        XCTAssertTrue(tester.contains("Bearer \\(prepared.token)"))
+        XCTAssertTrue(tester.contains("URLSession(configuration: .ephemeral)"))
+        XCTAssertTrue(tester.contains("AgentModelCatalog.modelsURL"))
+
+        let settingsSource = try agentSource("Finance/Agent/Bridge/AgentSettingsStore.swift")
+        XCTAssertFalse(settingsSource.contains("var draft"))
+        XCTAssertFalse(settingsSource.contains("apiKeyDraft"))
+        XCTAssertFalse(settingsSource.contains("plaintext"))
     }
 
     func testEmptySecretAndMissingKeyAreRejectedWithoutWritingAuthorization() {
@@ -500,7 +520,7 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
         XCTAssertTrue(AgentCredentialStore.status(for: .claude).exists)
     }
 
-    func testSettingsIdentifiersExistAndKeySheetIsAbsent() throws {
+    func testSettingsIdentifiersExistAndKeySheetPresentsFromAPIKeyRow() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -509,12 +529,249 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
             contentsOf: root.appendingPathComponent("Finance/Agent/Views/SmartAnalysisSettingsView.swift"),
             encoding: .utf8
         )
+        let sheet = try String(
+            contentsOf: root.appendingPathComponent("Finance/Agent/Views/AgentAPIKeySheetView.swift"),
+            encoding: .utf8
+        )
         XCTAssertTrue(meView.contains("identifier: \"smart-analysis\""))
         XCTAssertTrue(meView.contains("settings.group.\\(identifier)"))
         XCTAssertTrue(detail.contains("identifier: \"smart-analysis.api-key\""))
         XCTAssertTrue(detail.contains("identifier: \"smart-analysis.api-key.delete\""))
-        XCTAssertFalse(detail.contains(".sheet("))
+        XCTAssertTrue(detail.contains("apiKeySheet = AgentAPIKeySheetIdentity()"))
+        XCTAssertTrue(detail.contains(".sheet(item:"))
+        XCTAssertTrue(detail.contains(".id(identity.id)"))
+        XCTAssertTrue(detail.contains("AgentAPIKeySheetIdentity"))
         XCTAssertFalse(meView.contains(".sheet("))
+        XCTAssertTrue(sheet.contains("settings.sheet.smart-analysis.api-key"))
+        XCTAssertTrue(sheet.contains("settings.label.smart-analysis.api-key.provider"))
+        XCTAssertTrue(sheet.contains("settings.field.smart-analysis.api-key.draft"))
+        XCTAssertTrue(sheet.contains("settings.button.smart-analysis.api-key.reveal"))
+        XCTAssertTrue(sheet.contains("settings.button.smart-analysis.api-key.clear"))
+        XCTAssertTrue(sheet.contains("settings.button.smart-analysis.api-key.test"))
+        XCTAssertTrue(sheet.contains("settings.button.smart-analysis.api-key.save"))
+        XCTAssertTrue(sheet.contains("settings.note.smart-analysis.api-key.sheet-footnote"))
+        XCTAssertTrue(sheet.contains("settings.note.smart-analysis.api-key.save-failure"))
+        XCTAssertTrue(sheet.contains("accessibilityLabel(Text(\"服务商\"))"))
+        XCTAssertTrue(sheet.contains("accessibilityLabel(Text(\"API Key\"))"))
+        XCTAssertTrue(sheet.contains("accessibilityLabel(Text(draft.isRevealed ? \"隐藏密钥\" : \"显示密钥\"))"))
+        XCTAssertTrue(sheet.contains("accessibilityLabel(Text(\"清空\"))"))
+        XCTAssertTrue(sheet.contains("accessibilityLabel(Text(title))"))
+        XCTAssertTrue(sheet.contains("\"测试连接\""))
+        XCTAssertTrue(sheet.contains("\"存入钥匙串\""))
+        XCTAssertTrue(sheet.contains("Text(verbatim: mask)"))
+        XCTAssertNil(sheet.range(of: #"draft\.draft\s*="#, options: .regularExpression))
+        XCTAssertFalse(sheet.contains("URLSession"))
+        XCTAssertFalse(sheet.contains("textContentType(.password)"))
+        XCTAssertFalse(sheet.contains("AgentCredentialStore.authorize"))
+        XCTAssertTrue(sheet.contains("draft.cancelTesting()"))
+        let tester = try String(
+            contentsOf: root.appendingPathComponent("Finance/Agent/Bridge/AgentConnectionTest.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(tester.contains("settings.status.smart-analysis.api-key.test"))
+        XCTAssertTrue(tester.contains("settings.status.smart-analysis.api-key.test.in-progress"))
+    }
+
+    func testConnectionTestClassifierMapsStatusAndErrorsToCopy() {
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(httpStatus: 200).message, "连接成功")
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(httpStatus: 204).message, "连接成功")
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(httpStatus: 401).message, "测试连接失败：鉴权失败")
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(httpStatus: 403).message, "测试连接失败：鉴权失败")
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(httpStatus: 404).message, "测试连接失败：HTTP 404")
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(httpStatus: 500).message, "测试连接失败：HTTP 500")
+
+        let url = URL(string: "https://example.invalid/models")!
+        let http401 = HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil)
+        XCTAssertEqual(
+            AgentConnectionTestClassifier.classify(response: http401, error: nil).message,
+            "测试连接失败：鉴权失败"
+        )
+        let http200 = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+        XCTAssertEqual(AgentConnectionTestClassifier.classify(response: http200, error: nil).message, "连接成功")
+        let http418 = HTTPURLResponse(url: url, statusCode: 418, httpVersion: nil, headerFields: nil)
+        XCTAssertEqual(
+            AgentConnectionTestClassifier.classify(response: http418, error: nil).message,
+            "测试连接失败：HTTP 418"
+        )
+
+        let nonHTTP = URLResponse(url: url, mimeType: nil, expectedContentLength: 0, textEncodingName: nil)
+        XCTAssertEqual(
+            AgentConnectionTestClassifier.classify(response: nonHTTP, error: nil).message,
+            "测试连接失败：网络错误"
+        )
+        XCTAssertEqual(
+            AgentConnectionTestClassifier.classify(response: nil, error: nil).message,
+            "测试连接失败：网络错误"
+        )
+        XCTAssertEqual(
+            AgentConnectionTestClassifier.classify(
+                response: nil,
+                error: URLError(.cannotConnectToHost)
+            ).message,
+            "测试连接失败：网络错误"
+        )
+        XCTAssertEqual(
+            AgentConnectionTestClassifier.classify(
+                response: http200,
+                error: URLError(.notConnectedToInternet)
+            ).message,
+            "测试连接失败：网络错误"
+        )
+        XCTAssertEqual(AgentConnectionTestOutcome.success.message, "连接成功")
+        XCTAssertEqual(AgentConnectionTestOutcome.authenticationFailure.message, "测试连接失败：鉴权失败")
+        XCTAssertEqual(AgentConnectionTestOutcome.networkFailure.message, "测试连接失败：网络错误")
+        XCTAssertEqual(AgentConnectionTestOutcome.serverFailure(status: 502).message, "测试连接失败：HTTP 502")
+        XCTAssertEqual(AgentConnectionTestPresentation.inProgress.message, "测试中")
+        XCTAssertEqual(
+            AgentConnectionTestPresentation.inProgress.accessibilityIdentifier,
+            "settings.status.smart-analysis.api-key.test.in-progress"
+        )
+        XCTAssertEqual(
+            AgentConnectionTestPresentation.finished(.networkFailure).accessibilityIdentifier,
+            "settings.status.smart-analysis.api-key.test"
+        )
+        XCTAssertEqual(
+            AgentConnectionTestPresentation.finished(.networkFailure).accessibilityValue,
+            "network"
+        )
+        XCTAssertEqual(
+            AgentConnectionTestPresentation.finished(.authenticationFailure).accessibilityValue,
+            "authentication"
+        )
+    }
+
+    func testConnectionTestPrepareRejectsEmptyDraftAndInvalidEndpointWithoutHTTP() throws {
+        XCTAssertEqual(
+            prepareFailureMessage(draft: "", baseURL: "https://example.invalid", provider: .generic),
+            "请先输入 API Key"
+        )
+        XCTAssertEqual(
+            prepareFailureMessage(draft: "   ", baseURL: "https://example.invalid", provider: .generic),
+            "请先输入 API Key"
+        )
+        XCTAssertEqual(
+            prepareFailureMessage(draft: "sk-draft", baseURL: "", provider: .generic),
+            "请先填写 HTTPS 基址"
+        )
+        XCTAssertEqual(
+            prepareFailureMessage(draft: "sk-draft", baseURL: "", provider: .claude),
+            "请先填写 HTTPS 基址"
+        )
+        XCTAssertEqual(
+            prepareFailureMessage(draft: "sk-draft", baseURL: "http://example.invalid", provider: .generic),
+            "仅允许 HTTPS，已拒绝 HTTP"
+        )
+        XCTAssertEqual(
+            prepareFailureMessage(draft: "sk-draft", baseURL: "ftp://example.invalid", provider: .generic),
+            "仅允许 HTTPS"
+        )
+
+        let prepared = try XCTUnwrap(
+            prepareSuccess(draft: "  sk-draft-token  ", baseURL: "https://127.0.0.1:1", provider: .generic)
+        )
+        XCTAssertEqual(prepared.token, "sk-draft-token")
+        XCTAssertEqual(prepared.url.absoluteString, "https://127.0.0.1:1/models")
+        XCTAssertEqual(prepared.url.scheme, "https")
+        XCTAssertEqual(prepared.url.path, "/models")
+    }
+
+    func testConnectionTesterMapsClosedLocalPortToNetworkCopy() async {
+        let prepared = AgentConnectionTestPreparedRequest(
+            url: URL(string: "https://127.0.0.1:1/models")!,
+            token: "sk-closed-port"
+        )
+        let outcome = await AgentConnectionTester.perform(prepared)
+        XCTAssertEqual(outcome.message, "测试连接失败：网络错误")
+    }
+
+    func testCancelTestingClearsInProgressAndPreflightDoesNotLeaveTesting() async {
+        let model = AgentAPIKeyDraftModel()
+        model.testPresentation = .inProgress
+        model.cancelTesting()
+        XCTAssertEqual(model.testPresentation, .idle)
+        XCTAssertFalse(model.isTesting)
+
+        model.draft = "sk-preflight"
+        await model.testConnection(baseURL: "", provider: .generic)
+        XCTAssertEqual(model.testPresentation.message, "请先填写 HTTPS 基址")
+        XCTAssertFalse(model.isTesting)
+    }
+
+    func testEmptyDraftDisablesSave() {
+        XCTAssertFalse(AgentAPIKeyDraft.canSave(""))
+        XCTAssertFalse(AgentAPIKeyDraft.canSave("   "))
+        XCTAssertFalse(AgentAPIKeyDraft.canSave("\n\t"))
+        XCTAssertTrue(AgentAPIKeyDraft.canSave("sk-x"))
+        XCTAssertTrue(AgentAPIKeyDraft.canSave("  sk-x  "))
+        XCTAssertFalse(AgentAPIKeyDraft.canSave("sk-x", isTesting: true))
+
+        let model = AgentAPIKeyDraftModel()
+        XCTAssertEqual(model.draft, "")
+        XCTAssertFalse(model.isRevealed)
+        XCTAssertFalse(model.canSave)
+        XCTAssertFalse(model.canTest)
+        model.draft = "  sk-x  "
+        XCTAssertTrue(model.canSave)
+        model.draft = "\n"
+        XCTAssertFalse(model.canSave)
+    }
+
+    func testClearDraftEmptiesTextAndDisablesActionsWhileKeepingReveal() {
+        let model = AgentAPIKeyDraftModel()
+        model.draft = "sk-clear-me"
+        model.isRevealed = true
+        model.testPresentation = .finished(.success)
+        XCTAssertTrue(model.canSave)
+        XCTAssertTrue(model.canTest)
+
+        model.clearDraft()
+        XCTAssertEqual(model.draft, "")
+        XCTAssertFalse(model.canSave)
+        XCTAssertFalse(model.canTest)
+        XCTAssertTrue(model.isRevealed)
+        XCTAssertEqual(model.testPresentation, .idle)
+    }
+
+    func testSuccessfulSaveAPIKeyRefreshesMask() {
+        let keys = snapshotPersistedKeys()
+        defer { restorePersistedKeys(keys) }
+        clearPersistedKeys()
+
+        let store = AgentSettingsStore()
+        XCTAssertFalse(store.credentialStatus.exists)
+
+        let secret = "sk-save-\(UUID().uuidString)"
+        XCTAssertTrue(store.saveAPIKey(secret))
+        XCTAssertTrue(store.credentialStatus.exists)
+        XCTAssertEqual(store.credentialStatus.mask, MaskSecret.mask(secret))
+        XCTAssertEqual(store.credentialStatus.displayValue, MaskSecret.mask(secret))
+        XCTAssertNil(store.apiKeySaveFailure)
+        XCTAssertEqual(store.coreSettings().provider.apiKey, "")
+
+        let replacement = "sk-save-next-\(UUID().uuidString)"
+        XCTAssertTrue(store.saveAPIKey(replacement))
+        XCTAssertEqual(store.credentialStatus.mask, MaskSecret.mask(replacement))
+        XCTAssertNotEqual(store.credentialStatus.mask, MaskSecret.mask(secret))
+
+        XCTAssertFalse(store.saveAPIKey("   "))
+        XCTAssertEqual(store.apiKeySaveFailure, "保存 API Key 失败")
+        XCTAssertEqual(store.credentialStatus.mask, MaskSecret.mask(replacement))
+    }
+
+    func testReopeningSheetDoesNotInheritPreviousDraftOrRevealState() {
+        let first = AgentAPIKeyDraftModel()
+        first.draft = "sk-previous-presentation"
+        first.isRevealed = true
+        first.testPresentation = .finished(.success)
+        XCTAssertTrue(first.canSave)
+
+        let second = AgentAPIKeyDraftModel()
+        XCTAssertEqual(second.draft, "")
+        XCTAssertFalse(second.isRevealed)
+        XCTAssertEqual(second.testPresentation, .idle)
+        XCTAssertFalse(second.isTesting)
+        XCTAssertFalse(second.canSave)
+        XCTAssertNotEqual(first.id, second.id)
     }
 
     func testSavedKeyDoesNotEnterDefaults() throws {
@@ -581,12 +838,42 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
     }
 
     private func credentialStoreSource() throws -> String {
+        try agentSource("Finance/Agent/Bridge/AgentCredentialStore.swift")
+    }
+
+    private func agentSource(_ relative: String) throws -> String {
         try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
-                .appendingPathComponent("Finance/Agent/Bridge/AgentCredentialStore.swift"),
+                .appendingPathComponent(relative),
             encoding: .utf8
         )
+    }
+
+    private func prepareFailureMessage(
+        draft: String,
+        baseURL: String,
+        provider: ProviderKind
+    ) -> String? {
+        switch AgentConnectionTestRequest.prepare(draft: draft, baseURL: baseURL, provider: provider) {
+        case .success:
+            return nil
+        case .failure(let outcome):
+            return outcome.message
+        }
+    }
+
+    private func prepareSuccess(
+        draft: String,
+        baseURL: String,
+        provider: ProviderKind
+    ) -> AgentConnectionTestPreparedRequest? {
+        switch AgentConnectionTestRequest.prepare(draft: draft, baseURL: baseURL, provider: provider) {
+        case .success(let prepared):
+            return prepared
+        case .failure:
+            return nil
+        }
     }
 }

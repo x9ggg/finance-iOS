@@ -1140,6 +1140,143 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home.news.more"].exists)
     }
 
+    func testSmartAnalysisAPIKeySheetJourneyResetsDraftAfterSave() {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+            "-finance.agent.settings.providerKind", "generic",
+            "-finance.agent.settings.baseURL", "https://127.0.0.1:1",
+        ]
+        app.launch()
+        addTeardownBlock { [app] in
+            let openSheet = app.descendants(matching: .any)["settings.sheet.smart-analysis.api-key"]
+            if openSheet.exists { openSheet.swipeDown() }
+            let leftover = app.buttons["settings.row.smart-analysis.api-key.delete"]
+            if leftover.exists { leftover.tap() }
+        }
+
+        let settings = app.buttons["tab.settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        settings.tap()
+
+        let settingsList = app.scrollViews["settings.list"]
+        XCTAssertTrue(settingsList.waitForExistence(timeout: 5))
+        let smartAnalysis = app.buttons["settings.row.smart-analysis"]
+        XCTAssertTrue(
+            revealForCoordinateTap(smartAnalysis, bySwiping: settingsList, direction: .up),
+            "Smart Analysis must remain reachable from Settings"
+        )
+        smartAnalysis.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["header.detail.smart-analysis"].waitForExistence(timeout: 4))
+        let keyRow = app.buttons["settings.row.smart-analysis.api-key"]
+        XCTAssertTrue(keyRow.waitForExistence(timeout: 3))
+        keyRow.tap()
+
+        let sheet = app.descendants(matching: .any)["settings.sheet.smart-analysis.api-key"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 4))
+        let provider = app.descendants(matching: .any)["settings.label.smart-analysis.api-key.provider"]
+        XCTAssertTrue(provider.exists)
+        let providerValue = String(describing: provider.value ?? "")
+        XCTAssertTrue(
+            provider.label.localizedCaseInsensitiveContains("Custom")
+                || providerValue.localizedCaseInsensitiveContains("Custom"),
+            "Launch arguments must select the generic provider: \(provider.label) \(providerValue)"
+        )
+        XCTAssertTrue(app.descendants(matching: .any)["settings.note.smart-analysis.api-key.sheet-footnote"].exists)
+
+        let field = app.descendants(matching: .any)["settings.field.smart-analysis.api-key.draft"]
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.tap()
+        let secret = "sk-ticket05-reopen-\(UUID().uuidString)"
+        field.typeText(secret)
+
+        if app.keyboards.element.exists {
+            let done = app.keyboards.buttons["done"]
+            let returnKey = app.keyboards.buttons["return"]
+            if done.exists {
+                done.tap()
+            } else if returnKey.exists {
+                returnKey.tap()
+            } else {
+                app.descendants(matching: .any)["settings.label.smart-analysis.api-key.provider"].tap()
+            }
+        }
+
+        let test = app.buttons["settings.button.smart-analysis.api-key.test"]
+        XCTAssertTrue(waitForHittable(test, timeout: 4))
+        XCTAssertTrue(test.isEnabled)
+        test.tap()
+
+        let status = app.descendants(matching: .any)["settings.status.smart-analysis.api-key.test"]
+        XCTAssertTrue(
+            status.waitForExistence(timeout: 20),
+            "Testing must finish with a visible status before save"
+        )
+
+        let save = app.buttons["settings.button.smart-analysis.api-key.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+
+        XCTAssertTrue(keyRow.waitForExistence(timeout: 4))
+        XCTAssertFalse(sheet.exists)
+
+        keyRow.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 4))
+        let reopened = app.descendants(matching: .any)["settings.field.smart-analysis.api-key.draft"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 3))
+        assertDraftFieldIsEmpty(reopened, secret: secret)
+        let saveAgain = app.buttons["settings.button.smart-analysis.api-key.save"]
+        XCTAssertTrue(saveAgain.exists)
+        XCTAssertFalse(saveAgain.isEnabled)
+
+        let reveal = app.buttons["settings.button.smart-analysis.api-key.reveal"]
+        XCTAssertTrue(reveal.exists)
+        reveal.tap()
+        let revealed = app.textFields["settings.field.smart-analysis.api-key.draft"]
+        XCTAssertTrue(revealed.waitForExistence(timeout: 3))
+        assertDraftFieldIsEmpty(revealed, secret: secret)
+        XCTAssertFalse(saveAgain.isEnabled)
+
+        sheet.swipeDown()
+        if sheet.exists { sheet.swipeDown() }
+        XCTAssertTrue(keyRow.waitForExistence(timeout: 4))
+        XCTAssertFalse(sheet.exists)
+
+        let delete = app.buttons["settings.row.smart-analysis.api-key.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 4))
+        delete.tap()
+        let deleteGone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: delete
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [deleteGone], timeout: 4), .completed)
+    }
+
+}
+
+private func assertDraftFieldIsEmpty(
+    _ field: XCUIElement,
+    secret: String,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    let value = String(describing: field.value ?? "")
+    let placeholder = field.placeholderValue ?? ""
+    XCTAssertFalse(
+        placeholder.contains(secret),
+        "Placeholder must not contain the typed secret",
+        file: file,
+        line: line
+    )
+    XCTAssertTrue(
+        value.isEmpty || value == placeholder,
+        "Reopened draft must be empty or only the placeholder; value=\(value) placeholder=\(placeholder)",
+        file: file,
+        line: line
+    )
 }
 
 private func edgeSwipeBack(

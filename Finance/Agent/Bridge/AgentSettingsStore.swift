@@ -124,6 +124,7 @@ final class AgentSettingsStore: ObservableObject {
     @Published private(set) var isRefreshingModels = false
     @Published private(set) var baseURLRejection: String?
     @Published private(set) var credentialFailure: String?
+    @Published private(set) var apiKeySaveFailure: String?
     private var refreshGeneration = 0
 
     var providerKind: ProviderKind { settings.providerKind }
@@ -149,6 +150,7 @@ final class AgentSettingsStore: ObservableObject {
         catalog = AgentModelCatalog.State(builtIn: AgentModelCatalog.builtIn(for: kind))
         baseURLRejection = nil
         credentialFailure = nil
+        apiKeySaveFailure = nil
         persist()
         reloadCredentialStatus()
     }
@@ -183,6 +185,25 @@ final class AgentSettingsStore: ObservableObject {
             credentialFailure = "删除 API Key 失败"
         }
         reloadCredentialStatus()
+    }
+
+    @discardableResult
+    func saveAPIKey(_ secret: String) -> Bool {
+        do {
+            try AgentCredentialStore.save(secret, for: settings.providerKind)
+            apiKeySaveFailure = nil
+            credentialFailure = nil
+            reloadCredentialStatus()
+            return true
+        } catch {
+            apiKeySaveFailure = "保存 API Key 失败"
+            reloadCredentialStatus()
+            return false
+        }
+    }
+
+    func clearAPIKeySaveFailure() {
+        apiKeySaveFailure = nil
     }
 
     func reloadCredentialStatus() {
