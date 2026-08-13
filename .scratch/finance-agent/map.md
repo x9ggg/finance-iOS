@@ -11,7 +11,7 @@ Context: [spec.md](spec.md)
 | Ticket | Blocked by | Status | Context |
 | --- | --- | --- | --- |
 | [01 — 许可证与移植来源声明](issues/01-licence-and-provenance.md) | — | resolved | [交付与独立验收记录](issues/01-licence-and-provenance.md#answer)：Apache-2.0、来源/重新许可、漂移控制；150 总计 / 147 通过 / 3 跳过 / 0 失败 |
-| [02 — 引擎移植与黄金样本对拍](issues/02-engine-port-and-golden-parity.md) | 01 | ready-for-agent | **风险票，规模不可预估**；失控时可拆为 2a 编译 / 2b 对拍 |
+| [02 — 引擎移植与黄金样本对拍](issues/02-engine-port-and-golden-parity.md) | 01 | resolved | [交付与独立验收记录](issues/02-engine-port-and-golden-parity.md#answer)：32 个 Core 文件机械移植 + 权威 Python 全字段黄金对拍；153 总计 / 150 通过 / 3 跳过 / 0 失败 |
 | [03 — K 线映射与数据质量闸门](issues/03-kline-mapping-and-quality-gate.md) | 02 | ready-for-agent | 与 04 并行 |
 | [04 — 智能分析设置与凭据存储](issues/04-smart-analysis-settings-and-credentials.md) | 02 | ready-for-agent | 与 03 并行；阻塞是 02 不是 03 |
 | [05 — API Key sheet 与测试连接](issues/05-api-key-sheet-and-connection-test.md) | 04 | ready-for-agent | 不可读回明文是安全裁决 |
