@@ -67,6 +67,10 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 		T10A00000000000000000005 /* ChartingContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = T10A00000000000000000006 /* ChartingContractTests.swift */; };
 		P30000000000000000000001 /* PaperTradingAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = P30000000000000000000002 /* PaperTradingAccountTests.swift */; };
 		P30000000000000000000003 /* PaperTradingAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = P30000000000000000000004 /* PaperTradingAccount.swift */; };
+		FA0202000000000000000001 /* FinanceAgentGoldenParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */; };
+		FA0202000000000000000003 /* finance-agent-golden.json in Resources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000004 /* finance-agent-golden.json */; };
+		FA020200000000000000000C /* prompts in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000A /* prompts */; };
+		FA020200000000000000000D /* prompts_internal in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000B /* prompts_internal */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -149,7 +153,24 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		6B866B6E0E6C7BFA6061F301 /* StockDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockDetailView.swift; sourceTree = "<group>"; };
 		020F496DC4BC8107F96F1987 /* WatchlistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistView.swift; sourceTree = "<group>"; };
 		31AA4B303BB456FC500ED9DB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentGoldenParityTests.swift; sourceTree = "<group>"; };
+		FA0202000000000000000004 /* finance-agent-golden.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "finance-agent-golden.json"; sourceTree = "<group>"; };
+		FA020200000000000000000A /* prompts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts; sourceTree = "<group>"; };
+		FA020200000000000000000B /* prompts_internal */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts_internal; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		FA0202000000000000000006 /* Core */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		FA0202000000000000000007 /* Bridge */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Bridge;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		DE1439ACCFCEB73E6F9981A5 /* Frameworks */ = {
@@ -199,6 +220,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		E7D4F53856FBFE0C031E20FE /* Finance */ = {
 			isa = PBXGroup;
 			children = (
+				FA0202000000000000000005 /* Agent */,
 				AD735352E4FE8FE0803C143C /* App */,
 				3762587F633116A444B5A1E5 /* Components */,
 				5B988058F16F50413CCD7EA8 /* DataSources */,
@@ -208,6 +230,33 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				A61D75560680EC1D943B3B94 /* Resources */,
 			);
 			path = Finance;
+			sourceTree = "<group>";
+		};
+		FA0202000000000000000005 /* Agent */ = {
+			isa = PBXGroup;
+			children = (
+				FA0202000000000000000006 /* Core */,
+				FA0202000000000000000007 /* Bridge */,
+				FA0202000000000000000008 /* Views */,
+				FA0202000000000000000009 /* Resources */,
+			);
+			path = Agent;
+			sourceTree = "<group>";
+		};
+		FA0202000000000000000008 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		FA0202000000000000000009 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				FA020200000000000000000A /* prompts */,
+				FA020200000000000000000B /* prompts_internal */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		AD735352E4FE8FE0803C143C /* App */ = {
@@ -304,6 +353,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		A10000000000000000000007 /* FinanceTests */ = {
 			isa = PBXGroup;
 			children = (
+				FA0202000000000000000002 /* FinanceAgentGoldenParityTests.swift */,
 				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
 				D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */,
 				B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */,
@@ -324,6 +374,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		B20000000000000000000005 /* Fixtures */ = {
 			isa = PBXGroup;
 			children = (
+				FA0202000000000000000004 /* finance-agent-golden.json */,
 				B20000000000000000000004 /* tencent-a-share-quote.txt */,
 				F81100000000000000000002 /* eastmoney-fund-flow.json */,
 				F81100000000000000000004 /* eastmoney-convertible-bond.json */,
@@ -355,6 +406,10 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			buildRules = (
 			);
 			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				FA0202000000000000000006 /* Core */,
+				FA0202000000000000000007 /* Bridge */,
 			);
 			name = Finance;
 			productName = Finance;
@@ -447,6 +502,8 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FA020200000000000000000C /* prompts in Resources */,
+				FA020200000000000000000D /* prompts_internal in Resources */,
 				B20000000000000000000010 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -455,6 +512,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FA0202000000000000000003 /* finance-agent-golden.json in Resources */,
 				B20000000000000000000002 /* tencent-a-share-quote.txt in Resources */,
 				F81100000000000000000001 /* eastmoney-fund-flow.json in Resources */,
 				F81100000000000000000003 /* eastmoney-convertible-bond.json in Resources */,
@@ -523,6 +581,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FA0202000000000000000001 /* FinanceAgentGoldenParityTests.swift in Sources */,
 				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,
 				D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */,
 				B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */,
