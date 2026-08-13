@@ -6,8 +6,11 @@ enum AgentUITestFixtures {
         ProcessInfo.processInfo.environment["UITEST_AGENT_FIXTURES"] == "1"
     }
 
+    static func isDataQualityNoPlanSecurity(_ security: SecurityID) -> Bool {
+        security.market == .sz && security.code == "000002"
+    }
+
     static func qualityOutcome(for security: SecurityID, now: Date = Date()) -> RepositoryKlineQualityOutcome? {
-        guard let window = closedRepositoryWindow(for: security, now: now) else { return nil }
         guard case .success(let facts) = RepositoryKlineQualityPipeline.makeFetchFacts(
             security: security,
             dataSourceKind: .automatic,
@@ -16,6 +19,15 @@ enum AgentUITestFixtures {
         ) else {
             return nil
         }
+        if isDataQualityNoPlanSecurity(security) {
+            return RepositoryKlineQualityPipeline.evaluate(
+                bars: [],
+                security: security,
+                fetch: facts,
+                now: now
+            )
+        }
+        guard let window = closedRepositoryWindow(for: security, now: now) else { return nil }
         let outcome = RepositoryKlineQualityPipeline.evaluate(
             bars: window.bars,
             security: security,
@@ -26,11 +38,23 @@ enum AgentUITestFixtures {
         return outcome
     }
 
-    static func makeReplayClient() -> AgentReplayStreamingClient {
-        AgentReplayStreamingClient(replies: [
-            AgentScriptedLLMReply(content: validStage1JSON),
-            AgentScriptedLLMReply(content: validStage2JSON, chunks: tokenChunks(validStage2JSON)),
-        ])
+    static func makeReplayClient(for security: SecurityID = SecurityID(market: .sz, code: "000001")) -> AgentReplayStreamingClient {
+        switch (security.market, security.code) {
+        case (.sz, "000858"):
+            return AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(content: waitStage1JSON),
+            ])
+        case (.sh, "600519"):
+            return AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(content: validStage1JSON),
+                AgentScriptedLLMReply(content: safetyVetoStage2JSON),
+            ])
+        default:
+            return AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(content: validStage1JSON),
+                AgentScriptedLLMReply(content: validStage2JSON, chunks: tokenChunks(validStage2JSON)),
+            ])
+        }
     }
 
     private static func closedRepositoryWindow(
@@ -106,6 +130,67 @@ enum AgentUITestFixtures {
         ]],
         "gate_trace": [] as [Any],
         "gate_result": "proceed",
+    ])
+
+    private static let waitStage1JSON = compactJSON([
+        "cycle_position": "normal_channel",
+        "direction": "bearish",
+        "diagnosis_confidence": 0.55,
+        "market_phase": "trending",
+        "detected_patterns": [] as [String],
+        "key_signals": ["ema_slope"],
+        "htf_context": "日线",
+        "entry_setup": "等待",
+        "strategy_files_needed": [] as [String],
+        "bar_by_bar_summary": [[
+            "bar": "K1",
+            "role": "structure",
+            "bar_type": "other",
+            "context_effect": "neutral",
+            "follow_through": "pending",
+            "trapped_side": "unknown",
+            "reason": "fixture",
+        ]],
+        "gate_trace": [] as [Any],
+        "gate_result": "wait",
+    ])
+
+    private static let safetyVetoStage2JSON = compactJSON([
+        "decision": [
+            "order_type": "限价单",
+            "order_direction": "做多",
+            "entry_price": 10,
+            "stop_loss_price": 11,
+            "take_profit_price": 12,
+            "reasoning": "夹具给出无法通过几何校验的三价。",
+            "diagnosis_confidence": 0.55,
+            "diagnosis_confidence_reasoning": "通道完好。",
+            "trade_confidence": 0.4,
+            "trade_confidence_reasoning": "几何将被否决。",
+            "key_factors": ["结构"],
+            "watch_points": ["失效"],
+            "risk_assessment": "几何否决",
+        ],
+        "diagnosis_summary": [
+            "cycle_position": "normal_channel",
+            "direction": "bullish",
+        ],
+        "decision_trace": [] as [Any],
+        "terminal": [
+            "outcome": "trade",
+            "node_id": "10.3",
+            "label": "限价",
+        ],
+        "next_bar_prediction": [
+            "unpredictable": true,
+            "reasoning": "已关闭",
+            "features_used": ["stage1_diagnosis"],
+        ],
+        "next_cycle_prediction": [
+            "unpredictable": true,
+            "reasoning": "已关闭",
+            "features_used": ["stage1_diagnosis"],
+        ],
     ])
 
     private static let validStage2JSON = compactJSON([

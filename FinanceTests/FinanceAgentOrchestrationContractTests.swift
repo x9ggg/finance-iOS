@@ -300,6 +300,205 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertNotEqual(core.general.decisionStance.rawValue, DecisionStance.balanced.rawValue)
     }
 
+    // MARK: - No-Plan sources
+
+    func testDataQualityIneligibleNeverConstructsStreamingClient() async throws {
+        let loaded = try ineligibleLoad()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        var constructed = 0
+        let result = await AgentAnalysisPipeline.run(
+            loaded: loaded,
+            settings: coreSettings(),
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            makeClient: {
+                constructed += 1
+                return client
+            },
+            traceDirectory: traceDirectory
+        )
+        XCTAssertEqual(constructed, 0)
+        XCTAssertEqual(client.callCount, 0)
+        guard case .ineligible(let quality) = result else {
+            return XCTFail("expected ineligible pipeline result, got \(result)")
+        }
+        XCTAssertTrue(quality.issues.map(\.code).contains(.emptyBars))
+        let card = try XCTUnwrap(AgentNoPlanPresentation.card(quality: quality))
+        XCTAssertEqual(card.productSource, .dataQuality)
+        XCTAssertEqual(card.machineCode, DataQualityIssueCode.emptyBars.rawValue)
+        XCTAssertEqual(card.machineCode, "empty_bars")
+    }
+
+    func testStage1WaitNeverCallsStage2Client() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON(gateResult: "wait")),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(client.callCount, 1)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(result.outcome.noPlanSource, .programGate)
+        XCTAssertEqual(result.outcome.noPlanSource?.rawValue, "program_gate")
+        XCTAssertTrue(result.outcome.gateShortcircuited)
+        XCTAssertFalse(result.outcome.hasReferenceTradingPlan)
+        XCTAssertFalse(result.eventNames.contains("stage2Retry"))
+        XCTAssertNotNil(result.outcome.stage1)
+        let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
+        XCTAssertEqual(card.productSource, .stage1Gate)
+        XCTAssertEqual(card.machineCode, NoPlanSource.programGate.rawValue)
+        XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
+        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
+    }
+
+    func testStage1UnknownNeverCallsStage2Client() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON(gateResult: "unknown")),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(client.callCount, 1)
+        XCTAssertEqual(result.outcome.noPlanSource, .programGate)
+        XCTAssertTrue(result.outcome.gateShortcircuited)
+        XCTAssertEqual(
+            AgentNoPlanPresentation.card(outcome: result.outcome)?.productSource,
+            .stage1Gate
+        )
+    }
+
+    func testStage2SafetyGateProducesNoPlanFromGeometryVeto() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: invalidGeometryStage2JSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(client.callCount, 2)
+        XCTAssertEqual(result.outcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(result.outcome.noPlanSource, .analysisConflict)
+        XCTAssertEqual(result.outcome.noPlanSource?.rawValue, "analysis_conflict")
+        XCTAssertFalse(result.outcome.hasReferenceTradingPlan)
+        XCTAssertNotNil(result.outcome.analysisConflict)
+        let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
+        XCTAssertEqual(card.productSource, .stage2Safety)
+        XCTAssertEqual(card.machineCode, NoPlanSource.analysisConflict.rawValue)
+        XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
+        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
+    }
+
+    func testThreeNoPlanSourcesProduceDistinctMarks() async throws {
+        let quality = try ineligibleLoad()
+        guard case .ineligible(let qualityOutcome) = quality else {
+            return XCTFail("expected quality ineligible")
+        }
+        let qualityCard = try XCTUnwrap(AgentNoPlanPresentation.card(quality: qualityOutcome))
+
+        let wait = await submit(
+            snapshot: try eligibleSnapshot(),
+            client: AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(content: validStage1JSON(gateResult: "wait")),
+            ])
+        )
+        let waitCard = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: wait.outcome))
+
+        let safety = await submit(
+            snapshot: try eligibleSnapshot(),
+            client: AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(content: validStage1JSON()),
+                AgentScriptedLLMReply(content: invalidGeometryStage2JSON()),
+            ])
+        )
+        let safetyCard = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: safety.outcome))
+
+        XCTAssertEqual(qualityCard.productSource, .dataQuality)
+        XCTAssertEqual(waitCard.productSource, .stage1Gate)
+        XCTAssertEqual(safetyCard.productSource, .stage2Safety)
+        XCTAssertEqual(
+            Set([qualityCard.machineCode, waitCard.machineCode, safetyCard.machineCode]).count,
+            3
+        )
+    }
+
+    func testModelNoOrderRemainsConclusionNotNoPlanCard() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        XCTAssertEqual(result.outcome.noPlanSource, .modelResult)
+        XCTAssertNil(AgentNoPlanPresentation.card(outcome: result.outcome))
+        XCTAssertTrue(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
+        XCTAssertFalse(AgentNoPlanPresentation.showsReferencePlan(outcome: result.outcome))
+        XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
+    }
+
+    func testPlanWithoutTradeTerminalIsInconsistent() throws {
+        var outcome = AnalysisOutcome()
+        outcome.terminalStatus = .succeeded
+        outcome.hasReferenceTradingPlan = true
+        outcome.referencePlan = ReferenceTradingPlan(
+            orderType: .limit,
+            direction: .long,
+            entry: 10,
+            stop: 9,
+            takeProfit1: 12
+        )
+        outcome.stage2 = .object([
+            "terminal": .object(["outcome": .string("wait")]),
+        ])
+        let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: outcome))
+        XCTAssertEqual(card.machineCode, AgentNoPlanPresentation.inconsistencyCode)
+        XCTAssertEqual(card.machineCode, "plan_terminal_inconsistent")
+        XCTAssertTrue(AgentNoPlanPresentation.isInconsistentPlan(outcome))
+        XCTAssertFalse(AgentNoPlanPresentation.showsReferencePlan(outcome: outcome))
+        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: outcome))
+    }
+
+    func testEntryRewriteDiffIsVisibleFromRawVersusNormalized() async throws {
+        let snapshot = try eligibleSnapshot()
+        let frame = snapshot.asKlineFrame()
+        let tick = try XCTUnwrap(MarketFeatures.inferPriceTick(frame))
+        let k1 = try XCTUnwrap(frame.bars.first { $0.seq == 1 })
+        let expectedEntry = ((k1.high + tick) / tick).rounded() * tick
+        let expectedStored = (expectedEntry * 1e10).rounded() / 1e10
+
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2BreakoutJSON(
+                entry: 1.23,
+                stop: expectedStored - 1,
+                takeProfit: expectedStored + 1
+            )),
+        ])
+        let result = await submit(snapshot: snapshot, client: client)
+        let raw = try XCTUnwrap(result.rounds.last { $0.stage == .stage2 }?.rawResponse)
+        let rewrites = AgentNoPlanPresentation.rewrites(stage2Raw: raw, outcome: result.outcome)
+        let entry = try XCTUnwrap(rewrites.first { $0.field == "entry_price" })
+        XCTAssertTrue(entry.before.contains("1.23"), entry.before)
+        XCTAssertFalse(entry.after.contains("1.23"), entry.after)
+        XCTAssertFalse(entry.reason.isEmpty)
+    }
+
+#if DEBUG
+    func testAgentFixtureQualityOutcomeIsIneligibleForDataQualitySymbol() {
+        let security = SecurityID(market: .sz, code: "000002")
+        XCTAssertTrue(AgentUITestFixtures.isDataQualityNoPlanSecurity(security))
+        guard let outcome = AgentUITestFixtures.qualityOutcome(for: security) else {
+            return XCTFail("fixture missing for \(security.id)")
+        }
+        guard case .ineligible(let noPlan, _, _) = outcome else {
+            return XCTFail("expected ineligible fixture for \(security.id), got \(outcome)")
+        }
+        XCTAssertEqual(noPlan.issues.map(\.code), [.emptyBars])
+        XCTAssertEqual(noPlan.issues.map(\.code.rawValue), ["empty_bars"])
+    }
+#endif
+
     // MARK: - Helpers
 
     private struct SubmitResult {
@@ -453,7 +652,33 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         return snapshot
     }
 
-    private func validStage1JSON(direction: String = "bearish", barType: String = "other") -> String {
+    private func ineligibleLoad() throws -> AgentSnapshotLoadResult {
+        let security = SecurityID(market: .sz, code: "000002")
+        let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
+            security: security,
+            dataSourceKind: .automatic,
+            repositoryName: "orchestration-repository",
+            repositoryCacheIdentity: "orchestration-repository"
+        ).get()
+        let outcome = RepositoryKlineQualityPipeline.evaluate(
+            bars: [],
+            security: security,
+            fetch: facts,
+            now: Date(),
+            calendar: calendar
+        )
+        guard case .ineligible(let noPlan, _, _) = outcome else {
+            XCTFail("expected ineligible quality outcome, got \(outcome)")
+            throw OutcomeError.unexpected
+        }
+        return .ineligible(noPlan)
+    }
+
+    private func validStage1JSON(
+        direction: String = "bearish",
+        barType: String = "other",
+        gateResult: String = "proceed"
+    ) -> String {
         compactJSON([
             "cycle_position": "normal_channel",
             "direction": direction,
@@ -474,7 +699,47 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
                 "reason": "fixture",
             ]],
             "gate_trace": [] as [Any],
-            "gate_result": "proceed",
+            "gate_result": gateResult,
+        ])
+    }
+
+    private func invalidGeometryStage2JSON() -> String {
+        compactJSON([
+            "decision": [
+                "order_type": "限价单",
+                "order_direction": "做多",
+                "entry_price": 10,
+                "stop_loss_price": 11,
+                "take_profit_price": 12,
+                "reasoning": "几何不成立。",
+                "diagnosis_confidence": 0.55,
+                "diagnosis_confidence_reasoning": "通道完好。",
+                "trade_confidence": 0.4,
+                "trade_confidence_reasoning": "将被否决。",
+                "key_factors": ["结构"],
+                "watch_points": ["失效"],
+                "risk_assessment": "几何否决",
+            ],
+            "diagnosis_summary": [
+                "cycle_position": "normal_channel",
+                "direction": "bullish",
+            ],
+            "decision_trace": [] as [Any],
+            "terminal": [
+                "outcome": "trade",
+                "node_id": "10.3",
+                "label": "限价",
+            ],
+            "next_bar_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+            "next_cycle_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
         ])
     }
 

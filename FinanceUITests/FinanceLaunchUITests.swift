@@ -1461,6 +1461,48 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12))
     }
 
+    func testDetailAgentNoPlanCardShowsDataQualitySource() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000002"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8), "Detail header must expose the Agent capsule")
+        capsule.tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        let card = app.descendants(matching: .any)["agent.noplan.card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "Data-quality path must show the No-Plan card")
+        let source = app.descendants(matching: .any)["agent.noplan.source"]
+        XCTAssertTrue(source.exists, "No-Plan source label must be visible")
+        XCTAssertTrue(
+            source.label.localizedCaseInsensitiveContains("Data quality")
+                || source.label.contains("数据质量"),
+            "Source label must name data quality: \(source.label)"
+        )
+        let code = app.descendants(matching: .any)["agent.noplan.code"]
+        XCTAssertTrue(code.exists, "No-Plan machine code must be visible")
+        XCTAssertTrue(
+            code.label.contains("empty_bars")
+                || String(describing: code.value ?? "").contains("empty_bars"),
+            "Machine code must surface empty_bars: \(code.label)"
+        )
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].exists,
+            "Data-quality No-Plan must not render a reference-plan conclusion"
+        )
+    }
+
     private func launchPaperAgentJourney() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [

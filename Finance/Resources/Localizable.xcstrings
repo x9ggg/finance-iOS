@@ -6446,6 +6446,166 @@
           }
         }
       }
+    },
+    "没有参考计划": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reference plan"
+          }
+        }
+      }
+    },
+    "来源：数据质量": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: Data quality"
+          }
+        }
+      }
+    },
+    "来源：阶段一闸门": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: Stage-1 gate"
+          }
+        }
+      }
+    },
+    "来源：阶段二安全闸门": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: Stage-2 safety gate"
+          }
+        }
+      }
+    },
+    "原因码 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason code %@"
+          }
+        }
+      }
+    },
+    "分析快照未通过数据质量闸门，未调用模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The analysis snapshot failed the data-quality gate. No model was called."
+          }
+        }
+      }
+    },
+    "阶段一闸门结论为等待或未知，未调用第二阶段。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The stage-1 gate returned wait or unknown. Stage 2 was not called."
+          }
+        }
+      }
+    },
+    "阶段二安全闸门否决了参考计划。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The stage-2 safety gate vetoed the reference plan."
+          }
+        }
+      }
+    },
+    "已有参考计划，但终局标记不是成交。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A reference plan is present, but the terminal mark is not a fill."
+          }
+        }
+      }
+    },
+    "阶段一诊断结果": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage-1 diagnosis"
+          }
+        }
+      }
+    },
+    "周期 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycle %@"
+          }
+        }
+      }
+    },
+    "方向 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direction %@"
+          }
+        }
+      }
+    },
+    "阶段 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phase %@"
+          }
+        }
+      }
+    },
+    "程序改写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Program rewrites"
+          }
+        }
+      }
+    },
+    "入场价按依据棒极点由程序重算": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entry was recomputed from the basis-bar extreme"
+          }
+        }
+      }
+    },
+    "程序按规则改写了模型输出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program rewrote the model output by rule"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

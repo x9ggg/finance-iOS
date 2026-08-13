@@ -2,7 +2,7 @@ import Foundation
 
 enum AgentSnapshotLoadResult: Sendable {
     case eligible(snapshot: AnalysisSnapshot, closedBarCount: Int)
-    case ineligible
+    case ineligible(DataQualityNoPlanOutcome)
     case failed(String)
 }
 
@@ -33,8 +33,8 @@ enum AgentSnapshotLoader {
         switch outcome {
         case .eligible(let snapshot, _, _):
             return .eligible(snapshot: snapshot, closedBarCount: snapshot.closedBars.count)
-        case .ineligible:
-            return .ineligible
+        case .ineligible(let outcome, _, _):
+            return .ineligible(outcome)
         case .failed(let failure):
             return .failed(failure.localizedDescription)
         }

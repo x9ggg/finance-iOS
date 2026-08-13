@@ -145,10 +145,13 @@ struct AgentAuthorizedStreamingClient: LLMStreamingClient, Sendable {
 }
 
 enum AgentStreamingClientFactory {
-    static func make(providerKind: ProviderKind) -> any LLMStreamingClient {
+    static func make(
+        providerKind: ProviderKind,
+        security: SecurityID
+    ) -> any LLMStreamingClient {
 #if DEBUG
         if AgentUITestFixtures.isEnabled {
-            return AgentUITestFixtures.makeReplayClient()
+            return AgentUITestFixtures.makeReplayClient(for: security)
         }
 #endif
         return AgentAuthorizedStreamingClient(providerKind: providerKind)

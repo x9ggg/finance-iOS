@@ -53,6 +53,10 @@ struct AgentConversationView: View {
     @State private var blockedMessage: String?
     @State private var showsConclusion = false
     @State private var statusMessage: String?
+    @State private var noPlan: AgentNoPlanCardModel?
+    @State private var diagnosis: AgentStage1DiagnosisModel?
+    @State private var rewrites: [AgentProgramRewrite] = []
+    @State private var stage2RawResponse: String?
 
     var body: some View {
         ScrollView {
@@ -66,13 +70,22 @@ struct AgentConversationView: View {
                         .textSelection(.enabled)
                         .accessibilityIdentifier("agent.conversation.stream")
                 }
+                if let diagnosis {
+                    diagnosisBlock(diagnosis)
+                }
+                if let noPlan {
+                    AgentNoPlanCard(model: noPlan)
+                }
+                if !rewrites.isEmpty {
+                    rewriteBlock
+                }
                 if let blockedMessage {
                     Text(LocalizedStringKey(blockedMessage))
                         .font(DesignTypography.text(size: 13, weight: .medium))
                         .foregroundStyle(DesignTokens.amber)
                         .accessibilityIdentifier("agent.conversation.blocked")
                 }
-                if let statusMessage, blockedMessage == nil, !showsConclusion {
+                if let statusMessage, blockedMessage == nil, noPlan == nil, !showsConclusion {
                     Text(LocalizedStringKey(statusMessage))
                         .font(DesignTypography.text(size: 12, weight: .medium))
                         .foregroundStyle(DesignTokens.fg3)
@@ -119,6 +132,60 @@ struct AgentConversationView: View {
         .accessibilityIdentifier("agent.pipeline")
     }
 
+    private func diagnosisBlock(_ model: AgentStage1DiagnosisModel) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("阶段一诊断结果")
+                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .foregroundStyle(DesignTokens.fg2)
+            if !model.cyclePosition.isEmpty {
+                Text(String(format: String(localized: "周期 %@"), model.cyclePosition))
+                    .font(DesignTypography.number(size: 12, weight: .medium))
+                    .foregroundStyle(DesignTokens.fg)
+            }
+            if !model.direction.isEmpty {
+                Text(String(format: String(localized: "方向 %@"), model.direction))
+                    .font(DesignTypography.number(size: 12, weight: .medium))
+                    .foregroundStyle(DesignTokens.fg)
+            }
+            if let phase = model.marketPhase, !phase.isEmpty {
+                Text(String(format: String(localized: "阶段 %@"), phase))
+                    .font(DesignTypography.number(size: 12, weight: .medium))
+                    .foregroundStyle(DesignTokens.fg)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent.conversation.diagnosis")
+    }
+
+    private var rewriteBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("程序改写")
+                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .foregroundStyle(DesignTokens.fg2)
+            ForEach(Array(rewrites.enumerated()), id: \.element.id) { index, item in
+                VStack(alignment: .leading, spacing: 2) {
+                    if item.before.isEmpty && item.after.isEmpty {
+                        Text(item.field)
+                            .font(DesignTypography.number(size: 11, weight: .medium))
+                            .foregroundStyle(DesignTokens.fg)
+                    } else {
+                        Text("\(item.field): \(item.before) → \(item.after)")
+                            .font(DesignTypography.number(size: 11, weight: .medium))
+                            .foregroundStyle(DesignTokens.fg)
+                    }
+                    Text(item.reason)
+                        .font(DesignTypography.text(size: 11, weight: .regular))
+                        .foregroundStyle(DesignTokens.fg3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("agent.rewrite.row.\(index)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent.rewrite.list")
+    }
+
     private func pipelineRow(step: AgentPipelineStep, title: LocalizedStringKey, detail: String?) -> some View {
         let lit = litSteps.contains(step)
         return HStack {
@@ -152,6 +219,10 @@ struct AgentConversationView: View {
         blockedMessage = nil
         showsConclusion = false
         statusMessage = nil
+        noPlan = nil
+        diagnosis = nil
+        rewrites = []
+        stage2RawResponse = nil
 
         let task = Task { @MainActor in
             await runAnalysis(generation: generation, token: token)
@@ -172,43 +243,53 @@ struct AgentConversationView: View {
                 applyCancellation(generation: generation)
                 return
             }
-            switch loaded {
-            case .ineligible:
-                blockedMessage = "数据未通过质量闸门，未调用模型"
-                return
-            case .failed(let message):
-                blockedMessage = message
-                return
-            case .eligible(let snapshot, let closedBarCount):
+            if case .eligible(_, let closedBarCount) = loaded {
                 klineCount = closedBarCount
                 litSteps.insert(.kline)
-                let client = AgentStreamingClientFactory.make(providerKind: agentSettings.providerKind)
-                let orchestrator = TwoStageOrchestrator(client: client)
-                let callbacks = StreamCallbacks(
-                    onEvent: { event in
-                        Task { @MainActor in
-                            apply(event, generation: generation)
-                        }
-                    },
-                    onContentToken: { stage, chunk in
-                        guard stage == .stage2 else { return }
-                        Task { @MainActor in
-                            guard generation == runGeneration, !token.isCancelled else { return }
-                            streamText += chunk
-                        }
+            }
+            let callbacks = StreamCallbacks(
+                onEvent: { event in
+                    Task { @MainActor in
+                        apply(event, generation: generation)
                     }
-                )
-                let outcome = await orchestrator.submit(
-                    snapshot: snapshot,
-                    settings: agentSettings.coreSettings(),
-                    cancel: token,
-                    callbacks: callbacks
-                )
-                guard generation == runGeneration else { return }
-                if token.isCancelled || Task.isCancelled {
-                    applyCancellation(generation: generation)
-                    return
+                },
+                onContentToken: { stage, chunk in
+                    guard stage == .stage2 else { return }
+                    Task { @MainActor in
+                        guard generation == runGeneration, !token.isCancelled else { return }
+                        streamText += chunk
+                    }
+                },
+                onRoundRecorded: { round in
+                    Task { @MainActor in
+                        guard generation == runGeneration, round.stage == .stage2 else { return }
+                        stage2RawResponse = round.rawResponse
+                    }
                 }
+            )
+            let result = await AgentAnalysisPipeline.run(
+                loaded: loaded,
+                settings: agentSettings.coreSettings(),
+                cancel: token,
+                callbacks: callbacks,
+                makeClient: {
+                    AgentStreamingClientFactory.make(
+                        providerKind: agentSettings.providerKind,
+                        security: security
+                    )
+                }
+            )
+            guard generation == runGeneration else { return }
+            if token.isCancelled || Task.isCancelled {
+                applyCancellation(generation: generation)
+                return
+            }
+            switch result {
+            case .ineligible(let outcome):
+                noPlan = AgentNoPlanPresentation.card(quality: outcome)
+            case .failed(let message):
+                blockedMessage = message
+            case .finished(_, let outcome):
                 apply(outcome, generation: generation)
             }
         } catch is CancellationError {
@@ -254,7 +335,18 @@ struct AgentConversationView: View {
             applyCancellation(generation: generation)
             return
         }
-        if outcome.terminalStatus?.rawValue == "succeeded" {
+        diagnosis = AgentNoPlanPresentation.diagnosis(from: outcome)
+        rewrites = AgentNoPlanPresentation.rewrites(
+            stage2Raw: stage2RawResponse,
+            outcome: outcome
+        )
+        if let card = AgentNoPlanPresentation.card(outcome: outcome) {
+            noPlan = card
+            showsConclusion = false
+            statusMessage = nil
+            return
+        }
+        if AgentNoPlanPresentation.showsConclusionBadge(outcome: outcome) {
             showsConclusion = true
             statusMessage = nil
             return
@@ -269,6 +361,7 @@ struct AgentConversationView: View {
         guard generation == runGeneration else { return }
         statusMessage = "分析已取消"
         showsConclusion = false
+        noPlan = nil
     }
 
     private func cancelInFlight() {
