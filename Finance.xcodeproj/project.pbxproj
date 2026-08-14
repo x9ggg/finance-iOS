@@ -71,6 +71,7 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 		FA0303000000000000000001 /* FinanceAgentKlineQualityContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */; };
 		FA0404000000000000000001 /* FinanceAgentSettingsAndCredentialsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0404000000000000000002 /* FinanceAgentSettingsAndCredentialsTests.swift */; };
 		FA0606000000000000000001 /* FinanceAgentOrchestrationContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0606000000000000000002 /* FinanceAgentOrchestrationContractTests.swift */; };
+		FA020200000000000000000E /* FinanceAgentKlineRoutingContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000F /* FinanceAgentKlineRoutingContractTests.swift */; };
 		FA0909000000000000000001 /* FinanceAgentBasisDisclosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0909000000000000000002 /* FinanceAgentBasisDisclosureTests.swift */; };
 		FA1001000000000000000001 /* FinanceAgentFollowUpCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */; };
 		FA0202000000000000000003 /* finance-agent-golden.json in Resources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000004 /* finance-agent-golden.json */; };
@@ -162,6 +163,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentKlineQualityContractTests.swift; sourceTree = "<group>"; };
 		FA0404000000000000000002 /* FinanceAgentSettingsAndCredentialsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentSettingsAndCredentialsTests.swift; sourceTree = "<group>"; };
 		FA0606000000000000000002 /* FinanceAgentOrchestrationContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentOrchestrationContractTests.swift; sourceTree = "<group>"; };
+		FA020200000000000000000F /* FinanceAgentKlineRoutingContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentKlineRoutingContractTests.swift; sourceTree = "<group>"; };
 		FA0909000000000000000002 /* FinanceAgentBasisDisclosureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentBasisDisclosureTests.swift; sourceTree = "<group>"; };
 		FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentFollowUpCacheTests.swift; sourceTree = "<group>"; };
 		FA0202000000000000000004 /* finance-agent-golden.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "finance-agent-golden.json"; sourceTree = "<group>"; };
@@ -365,6 +367,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA0303000000000000000002 /* FinanceAgentKlineQualityContractTests.swift */,
 				FA0404000000000000000002 /* FinanceAgentSettingsAndCredentialsTests.swift */,
 				FA0606000000000000000002 /* FinanceAgentOrchestrationContractTests.swift */,
+				FA020200000000000000000F /* FinanceAgentKlineRoutingContractTests.swift */,
 				FA0909000000000000000002 /* FinanceAgentBasisDisclosureTests.swift */,
 				FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */,
 				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
@@ -599,6 +602,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA0303000000000000000001 /* FinanceAgentKlineQualityContractTests.swift in Sources */,
 				FA0404000000000000000001 /* FinanceAgentSettingsAndCredentialsTests.swift in Sources */,
 				FA0606000000000000000001 /* FinanceAgentOrchestrationContractTests.swift in Sources */,
+				FA020200000000000000000E /* FinanceAgentKlineRoutingContractTests.swift in Sources */,
 				FA0909000000000000000001 /* FinanceAgentBasisDisclosureTests.swift in Sources */,
 				FA1001000000000000000001 /* FinanceAgentFollowUpCacheTests.swift in Sources */,
 				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,

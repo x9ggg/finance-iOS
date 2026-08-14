@@ -86,9 +86,9 @@ enum AgentAnalysisTradingDay {
 }
 
 enum AgentCachedAnalysisResult: Sendable {
-    case ineligible(DataQualityNoPlanOutcome)
     case failed(String)
     case finished(closedBarCount: Int, outcome: AnalysisOutcome)
+    case locallyCompleted(closedBarCount: Int, snapshot: AnalysisSnapshot)
 }
 
 enum AgentCachedAnalysisRunner {
@@ -165,16 +165,9 @@ enum AgentCachedAnalysisRunner {
         switch loaded {
         case .failed(let message):
             return await abort(message, failing: .dailyKline)
-        case .ineligible(let outcome):
-            box.mutate { progress in
-                progress.update(.dailyKline, state: .completed)
-                progress.update(.localFeatures, state: .skipped)
-                progress.update(.stage1, state: .skipped)
-                progress.update(.stage2, state: .skipped)
-            }
-            return await finish(.ineligible(outcome))
-        case .eligible(let snapshot, let closedBarCount):
+        case .eligible(let snapshot, let closedBarCount, let diagnostics):
             box.mutate {
+                $0.setDiagnostics(diagnostics)
                 $0.update(.dailyKline, state: .completed, detail: String(closedBarCount))
             }
             await publish()
@@ -185,6 +178,14 @@ enum AgentCachedAnalysisRunner {
                 return await abort("分析已取消", failing: .localFeatures)
             }
             _ = snapshot.asKlineFrame()
+            if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
+                box.mutate { progress in
+                    progress.update(.localFeatures, state: .completed, detail: "部分完成")
+                    progress.update(.stage1, state: .skipped)
+                    progress.update(.stage2, state: .skipped)
+                }
+                return await finish(.locallyCompleted(closedBarCount: closedBarCount, snapshot: snapshot))
+            }
             box.mutate { $0.update(.localFeatures, state: .completed) }
             await publish()
 
@@ -216,12 +217,6 @@ enum AgentCachedAnalysisRunner {
         box: ProgressBox
     ) -> AgentCachedAnalysisResult {
         switch result {
-        case .ineligible(let outcome):
-            box.mutate { progress in
-                progress.update(.stage1, state: .skipped)
-                progress.update(.stage2, state: .skipped)
-            }
-            return .ineligible(outcome)
         case .failed(let message):
             box.mutate { progress in
                 progress.failInFlight(detail: message)

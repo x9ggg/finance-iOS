@@ -203,7 +203,11 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 load: {
                     await entered.ping()
                     await gate.wait()
-                    return .eligible(snapshot: snapshot, closedBarCount: snapshot.closedBars.count)
+                    return .eligible(
+                        snapshot: snapshot,
+                        closedBarCount: snapshot.closedBars.count,
+                        diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
+                    )
                 },
                 makeClient: { client },
                 traceDirectory: traceDirectory,
@@ -514,7 +518,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             callbacks: StreamCallbacks(),
             load: {
                 loads += 1
-                return try ineligibleLoad()
+                return try emptyLoad()
             },
             makeClient: {
                 constructed += 1
@@ -530,7 +534,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             callbacks: StreamCallbacks(),
             load: {
                 loads += 1
-                return try ineligibleLoad()
+                return try emptyLoad()
             },
             makeClient: {
                 constructed += 1
@@ -541,8 +545,8 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(loads, 2)
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
-        guard case .ineligible = first else {
-            return XCTFail("expected ineligible, got \(first)")
+        guard case .failed = first else {
+            return XCTFail("expected technical failure, got \(first)")
         }
     }
 
@@ -574,7 +578,11 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             callbacks: StreamCallbacks(),
             load: {
                 counters.loads += 1
-                return .eligible(snapshot: snapshot, closedBarCount: snapshot.closedBars.count)
+                return .eligible(
+                    snapshot: snapshot,
+                    closedBarCount: snapshot.closedBars.count,
+                    diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
+                )
             },
             makeClient: {
                 counters.constructed += 1
@@ -675,14 +683,14 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             now: window.now,
             calendar: calendar
         )
-        guard case .eligible(let snapshot, _, _) = outcome else {
+        guard case .eligible(let snapshot, _, _, _) = outcome else {
             XCTFail("expected eligible snapshot, got \(outcome)")
             throw OutcomeError.unexpected
         }
         return snapshot
     }
 
-    private func ineligibleLoad() throws -> AgentSnapshotLoadResult {
+    private func emptyLoad() throws -> AgentSnapshotLoadResult {
         let security = SecurityID(market: .sz, code: "000002")
         let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
             security: security,
@@ -697,11 +705,11 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             now: Date(),
             calendar: calendar
         )
-        guard case .ineligible(let noPlan, _, _) = outcome else {
-            XCTFail("expected ineligible quality outcome, got \(outcome)")
+        guard case .failed(let failure) = outcome else {
+            XCTFail("expected empty quality failure, got \(outcome)")
             throw OutcomeError.unexpected
         }
-        return .ineligible(noPlan)
+        return .failed(failure.localizedDescription)
     }
 
     private func waitStage1JSON() -> String {

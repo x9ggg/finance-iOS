@@ -10,56 +10,97 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
 
     // MARK: - Quality issue codes
 
-    func testEmptyBarsAreIneligible() throws {
+    func testEmptyBarsAreTechnicalFailure() throws {
         let outcome = evaluate(security: shanghai, bars: [], now: Date(timeIntervalSince1970: 1_800_000_000))
-        XCTAssertEqual(try ineligible(outcome).issues.map(\.code), [.emptyBars])
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("empty_bars"))
+        XCTAssertEqual(outcome.issueCodes, [.emptyBars])
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("empty_bars"))
+        XCTAssertTrue(outcome.diagnostics.isBlocking(.emptyBars))
+        XCTAssertFalse(outcome.diagnostics.continuedFromAvailableData)
+        guard case .failed(.noUsableBars(let message, _, _, _)) = outcome else {
+            return XCTFail("empty bars must be a technical failure, got \(outcome)")
+        }
+        XCTAssertTrue(message.contains("没有可用 K 线"))
     }
 
-    func testInsufficientClosedBarsAreIneligible() throws {
+    func testNineteenClosedBarsAreNonBlockingAndSkipModel() throws {
         let window = try closedWindow(for: shanghai, closedCount: 19)
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("insufficient_closed_bars"))
+        let snapshot = try eligible(outcome)
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("insufficient_closed_bars"))
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.insufficientClosedBars))
+        XCTAssertEqual(outcome.diagnostics.closedBarCount, 19)
+        XCTAssertEqual(snapshot.closedBars.count, 19)
+        XCTAssertFalse(outcome.diagnostics.entersModelStages)
+        XCTAssertTrue(outcome.diagnostics.continuedFromAvailableData)
+        XCTAssertTrue(outcome.diagnostics.continuationExplanation.contains("已基于现有数据继续分析"))
     }
 
-    func testOutOfOrderTimestampsAreIneligible() throws {
+    func testZeroClosedBarsAfterSanitizeAreTechnicalFailure() throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let bars = [
+            repoBar(date: date, open: .nan, high: .nan, low: .nan, close: .nan),
+        ]
+        let outcome = evaluate(security: shanghai, bars: bars, now: date.addingTimeInterval(86_400))
+        XCTAssertEqual(outcome.diagnostics.closedBarCount, 0)
+        XCTAssertTrue(outcome.issueCodes.contains(.nonFiniteOHLC) || outcome.issueCodes.contains(.emptyBars))
+        guard case .failed(.noUsableBars) = outcome else {
+            return XCTFail("zero usable bars must fail, got \(outcome)")
+        }
+    }
+
+    func testOutOfOrderTimestampsAreBlockingFailure() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars.removeLast()
         let previous = window.bars.removeLast()
         window.bars.append(last)
         window.bars.append(previous)
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("out_of_order_timestamps"))
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("out_of_order_timestamps"))
+        XCTAssertTrue(outcome.diagnostics.isBlocking(.outOfOrderTimestamps))
+        XCTAssertEqual(outcome.mapping.bars.count, window.bars.count)
+        guard case .failed(.noUsableBars) = outcome else {
+            return XCTFail("out-of-order series must fail as no usable bars, got \(outcome)")
+        }
     }
 
-    func testDuplicateTimestampsAreIneligible() throws {
+    func testDuplicateTimestampsAreBlockingFailure() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars[window.bars.count - 1]
         window.bars[window.bars.count - 2] = repoBar(date: last.date, open: 11, high: 12, low: 10, close: 11.5)
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("duplicate_timestamps"))
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("duplicate_timestamps"))
+        XCTAssertTrue(outcome.diagnostics.isBlocking(.duplicateTimestamps))
+        guard case .failed(.noUsableBars) = outcome else {
+            return XCTFail("duplicate timestamps must fail as no usable bars, got \(outcome)")
+        }
     }
 
-    func testNonFiniteOHLCIsIneligible() throws {
+    func testNonFiniteOHLCRemainsDiagnosticWhenUsableBarsRemain() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars.removeLast()
         window.bars.append(repoBar(date: last.date, open: last.open, high: last.high, low: last.low, close: .nan))
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("non_finite_ohlc"))
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("non_finite_ohlc"))
+        let snapshot = try eligible(outcome)
+        XCTAssertGreaterThanOrEqual(snapshot.closedBars.count, AgentKlineQualityDiagnostics.minimumModelClosedBarCount)
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.nonFiniteOHLC))
+        XCTAssertTrue(outcome.diagnostics.entersModelStages)
     }
 
-    func testInfiniteCloseIsIneligibleAfterSanitize() throws {
+    func testInfiniteCloseRemainsDiagnosticAfterSanitize() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars.removeLast()
         window.bars.append(repoBar(date: last.date, open: last.open, high: last.high, low: last.low, close: .infinity))
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("non_finite_ohlc"))
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("non_finite_ohlc"))
         XCTAssertEqual(outcome.mapping.rawNonFiniteOHLC, true)
         let sanitized = try XCTUnwrap(outcome.mapping.bars.first)
         XCTAssertTrue(sanitized.close.isFinite)
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.nonFiniteOHLC))
+        XCTAssertEqual(try eligible(outcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
     }
 
-    func testRawHighBelowLowIsIneligibleEvenAfterSanitize() throws {
+    func testRawHighBelowLowRemainsDiagnosticAfterSanitize() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars.removeLast()
         // Open/close sit inside the swapped range, so Core `normalized()` would hide high < low.
@@ -68,7 +109,9 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(window.bars.last!.normalizedCompatibleHigh, window.bars.last!.normalizedCompatibleLow)
 
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("invalid_ohlc_consistency"))
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("invalid_ohlc_consistency"))
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.invalidOHLCConsistency))
+        XCTAssertEqual(try eligible(outcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
 
         let unsanitized = KlineBar(
             seq: 1,
@@ -85,11 +128,59 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         )
     }
 
-    func testHaltLikeContinuityGapIsIneligible() throws {
+    func testHaltLikeContinuityGapIsDiagnosticAndContinues() throws {
         var window = try closedWindow(for: shanghai, closedCount: RepositoryKlineMapping.requiredClosedBarCount + 1)
         window.bars.remove(at: window.bars.count - 8)
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
-        XCTAssertTrue(try ineligible(outcome).issues.map(\.code.rawValue).contains("continuity_gap"))
+        let snapshot = try eligible(outcome)
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("continuity_gap"))
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.continuityGap))
+        XCTAssertGreaterThanOrEqual(snapshot.closedBars.count, AgentKlineQualityDiagnostics.minimumModelClosedBarCount)
+        XCTAssertTrue(outcome.diagnostics.entersModelStages)
+        XCTAssertTrue(outcome.diagnostics.continuationExplanation.contains("已基于现有数据继续分析"))
+    }
+
+    func testShortWindowBetween20And119ContinuesWithCountDiagnostic() throws {
+        let window = try closedWindow(for: shanghai, closedCount: 40)
+        let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
+        let snapshot = try eligible(outcome)
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("insufficient_closed_bars"))
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.insufficientClosedBars))
+        XCTAssertEqual(outcome.diagnostics.closedBarCount, 40)
+        XCTAssertEqual(snapshot.closedBars.count, 40)
+        XCTAssertTrue(outcome.diagnostics.entersModelStages)
+        XCTAssertTrue(outcome.diagnostics.continuedFromAvailableData)
+    }
+
+    func testStaleDataIsDiagnosticNotHardStop() throws {
+        let window = try closedWindow(for: shanghai)
+        let staleNow = window.now.addingTimeInterval(20 * 86_400)
+        let outcome = evaluate(security: shanghai, bars: window.bars, now: staleNow)
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("stale_data"))
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.staleData))
+        XCTAssertEqual(try eligible(outcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
+        XCTAssertTrue(outcome.diagnostics.entersModelStages)
+    }
+
+    func testUnknownCalendarOnBridgeIsDiagnosticNotHardStop() throws {
+        let window = try closedWindow(for: shanghai)
+        let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
+            security: shanghai,
+            dataSourceKind: .automatic,
+            repositoryName: "contract-repository",
+            repositoryCacheIdentity: "contract-repository"
+        ).get()
+        let outcome = RepositoryKlineQualityPipeline.evaluate(
+            bars: window.bars,
+            security: shanghai,
+            fetch: facts,
+            now: window.now,
+            calendar: UnknownSessionCalendar()
+        )
+        XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("unknown_calendar_cannot_assert_freshness"))
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.unknownCalendarCannotAssertFreshness))
+        XCTAssertEqual(try eligible(outcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
+        XCTAssertTrue(outcome.diagnostics.entersModelStages)
     }
 
     func testUnknownCalendarCannotAssertFreshness() throws {
@@ -247,7 +338,7 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         XCTAssertEqual(try eligible(consecutiveOutcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
     }
 
-    func testDefectsInsideNewestClosedWindowStillFail() throws {
+    func testDefectsInsideNewestClosedWindowRemainIdentifiable() throws {
         let packed = try closedWindow(
             for: shanghai,
             closedCount: RepositoryKlineMapping.fetchBarCount + 4
@@ -259,21 +350,27 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         var gapped = newest121
         gapped.remove(at: gapped.count - 8)
         let gapOutcome = evaluate(security: shanghai, bars: [extra] + gapped, now: now)
-        XCTAssertTrue(try ineligible(gapOutcome).issues.map(\.code.rawValue).contains("continuity_gap"))
+        XCTAssertTrue(gapOutcome.issueCodes.map(\.rawValue).contains("continuity_gap"))
+        XCTAssertFalse(gapOutcome.diagnostics.isBlocking(.continuityGap))
+        XCTAssertGreaterThanOrEqual(try eligible(gapOutcome).closedBars.count, AgentKlineQualityDiagnostics.minimumModelClosedBarCount)
 
         var inverted = Array(packed.bars.suffix(RepositoryKlineMapping.requiredClosedBarCount))
         let last = inverted.removeLast()
         inverted.append(repoBar(date: last.date, open: 10.2, high: 9.5, low: 11.0, close: 10.4))
         let invertOutcome = evaluate(security: shanghai, bars: [extra] + inverted, now: now)
         XCTAssertEqual(invertOutcome.mapping.rawHighBelowLow, true)
-        XCTAssertTrue(try ineligible(invertOutcome).issues.map(\.code.rawValue).contains("invalid_ohlc_consistency"))
+        XCTAssertTrue(invertOutcome.issueCodes.map(\.rawValue).contains("invalid_ohlc_consistency"))
+        XCTAssertFalse(invertOutcome.diagnostics.isBlocking(.invalidOHLCConsistency))
+        XCTAssertEqual(try eligible(invertOutcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
 
         var infinite = Array(packed.bars.suffix(RepositoryKlineMapping.requiredClosedBarCount))
         let newest = infinite.removeLast()
         infinite.append(repoBar(date: newest.date, open: newest.open, high: newest.high, low: newest.low, close: .infinity))
         let infOutcome = evaluate(security: shanghai, bars: [extra] + infinite, now: now)
         XCTAssertEqual(infOutcome.mapping.rawNonFiniteOHLC, true)
-        XCTAssertTrue(try ineligible(infOutcome).issues.map(\.code.rawValue).contains("non_finite_ohlc"))
+        XCTAssertTrue(infOutcome.issueCodes.map(\.rawValue).contains("non_finite_ohlc"))
+        XCTAssertFalse(infOutcome.diagnostics.isBlocking(.nonFiniteOHLC))
+        XCTAssertEqual(try eligible(infOutcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
     }
 
     func testFormingBarInSnapshotContractIsPreserved() throws {
@@ -398,7 +495,10 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         XCTAssertEqual(outcome.fetchFacts?.intendedSource, .tencent)
         XCTAssertEqual(outcome.fetchFacts?.adjustment, .qfq)
         XCTAssertEqual(outcome.fetchFacts?.priceAdjustmentPolicy, .forwardAdjusted)
-        XCTAssertEqual(try ineligible(outcome).issues.map(\.code), [.emptyBars])
+        XCTAssertEqual(outcome.issueCodes, [.emptyBars])
+        guard case .failed(.noUsableBars) = outcome else {
+            return XCTFail("empty fetch must be a technical failure, got \(outcome)")
+        }
     }
 
     func testFetchAndEvaluateEligibleSnapshotDropsFormingHead() async throws {
@@ -557,19 +657,11 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
     }
 
     private func eligible(_ outcome: RepositoryKlineQualityOutcome) throws -> AnalysisSnapshot {
-        guard case .eligible(let snapshot, _, _) = outcome else {
+        guard case .eligible(let snapshot, _, _, _) = outcome else {
             XCTFail("expected eligible, got \(outcome)")
             throw OutcomeError.unexpected
         }
         return snapshot
-    }
-
-    private func ineligible(_ outcome: RepositoryKlineQualityOutcome) throws -> DataQualityNoPlanOutcome {
-        guard case .ineligible(let noPlan, _, _) = outcome else {
-            XCTFail("expected ineligible, got \(outcome)")
-            throw OutcomeError.unexpected
-        }
-        return noPlan
     }
 
     private func closedWindow(
@@ -706,24 +798,8 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
     private enum OutcomeError: Error { case unexpected }
 }
 
-private extension RepositoryKlineQualityOutcome {
-    var fetchFacts: RepositoryKlineFetchFacts? {
-        switch self {
-        case .eligible(_, let fetch, _), .ineligible(_, let fetch, _):
-            return fetch
-        case .failed(let failure):
-            return failure.facts
-        }
-    }
-
-    var mapping: MappedRepositoryKlines {
-        switch self {
-        case .eligible(_, _, let mapping), .ineligible(_, _, let mapping):
-            return mapping
-        case .failed:
-            return MappedRepositoryKlines(bars: [], rawHighBelowLow: false, rawNonFiniteOHLC: false, hasFormingHead: false)
-        }
-    }
+private struct UnknownSessionCalendar: TradingCalendarProviding {
+    func isCalendarKnown(forExchange exchange: String) -> Bool { false }
 }
 
 private extension KLineBar {

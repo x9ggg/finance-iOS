@@ -23,6 +23,7 @@ struct AgentAnalysisPipelineStepStatus: Sendable, Equatable {
 
 struct AgentAnalysisPipelineProgress: Sendable, Equatable {
     private(set) var statuses: [AgentAnalysisPipelineStep: AgentAnalysisPipelineStepStatus]
+    private(set) var diagnostics: AgentKlineQualityDiagnostics
 
     static func fresh() -> AgentAnalysisPipelineProgress {
         var statuses: [AgentAnalysisPipelineStep: AgentAnalysisPipelineStepStatus] = [:]
@@ -30,7 +31,11 @@ struct AgentAnalysisPipelineProgress: Sendable, Equatable {
         for step in AgentAnalysisPipelineStep.allCases {
             statuses[step] = AgentAnalysisPipelineStepStatus(state: .waiting, detail: nil)
         }
-        return AgentAnalysisPipelineProgress(statuses: statuses)
+        return AgentAnalysisPipelineProgress(statuses: statuses, diagnostics: .none)
+    }
+
+    mutating func setDiagnostics(_ diagnostics: AgentKlineQualityDiagnostics) {
+        self.diagnostics = diagnostics
     }
 
     func status(for step: AgentAnalysisPipelineStep) -> AgentAnalysisPipelineStepStatus {

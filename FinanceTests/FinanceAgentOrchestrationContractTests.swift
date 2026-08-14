@@ -34,7 +34,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
                 XCTFail("fixture window missing for \(security.id)")
                 continue
             }
-            guard case .eligible(let snapshot, _, _) = outcome else {
+            guard case .eligible(let snapshot, _, _, _) = outcome else {
                 XCTFail("expected eligible fixture for \(security.id), got \(outcome)")
                 continue
             }
@@ -302,36 +302,6 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     // MARK: - No-Plan sources
 
-    func testDataQualityIneligibleNeverConstructsStreamingClient() async throws {
-        let loaded = try ineligibleLoad()
-        let client = AgentReplayStreamingClient(replies: [
-            AgentScriptedLLMReply(content: validStage1JSON()),
-            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
-        ])
-        var constructed = 0
-        let result = await AgentAnalysisPipeline.run(
-            loaded: loaded,
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
-            makeClient: {
-                constructed += 1
-                return client
-            },
-            traceDirectory: traceDirectory
-        )
-        XCTAssertEqual(constructed, 0)
-        XCTAssertEqual(client.callCount, 0)
-        guard case .ineligible(let quality) = result else {
-            return XCTFail("expected ineligible pipeline result, got \(result)")
-        }
-        XCTAssertTrue(quality.issues.map(\.code).contains(.emptyBars))
-        let card = try XCTUnwrap(AgentNoPlanPresentation.card(quality: quality))
-        XCTAssertEqual(card.productSource, .dataQuality)
-        XCTAssertEqual(card.machineCode, DataQualityIssueCode.emptyBars.rawValue)
-        XCTAssertEqual(card.machineCode, "empty_bars")
-    }
-
     func testStage1WaitNeverCallsStage2Client() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [
@@ -390,13 +360,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
     }
 
-    func testThreeNoPlanSourcesProduceDistinctMarks() async throws {
-        let quality = try ineligibleLoad()
-        guard case .ineligible(let qualityOutcome) = quality else {
-            return XCTFail("expected quality ineligible")
-        }
-        let qualityCard = try XCTUnwrap(AgentNoPlanPresentation.card(quality: qualityOutcome))
-
+    func testStageOneAndStageTwoNoPlanSourcesRemainDistinct() async throws {
         let wait = await submit(
             snapshot: try eligibleSnapshot(),
             client: AgentReplayStreamingClient(replies: [
@@ -414,13 +378,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         )
         let safetyCard = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: safety.outcome))
 
-        XCTAssertEqual(qualityCard.productSource, .dataQuality)
         XCTAssertEqual(waitCard.productSource, .stage1Gate)
         XCTAssertEqual(safetyCard.productSource, .stage2Safety)
-        XCTAssertEqual(
-            Set([qualityCard.machineCode, waitCard.machineCode, safetyCard.machineCode]).count,
-            3
-        )
+        XCTAssertNotEqual(waitCard.machineCode, safetyCard.machineCode)
+        XCTAssertNotEqual(waitCard.productSource, .dataQuality)
+        XCTAssertNotEqual(safetyCard.productSource, .dataQuality)
     }
 
     func testModelNoOrderRemainsConclusionNotNoPlanCard() async throws {
@@ -485,17 +447,17 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
     }
 
 #if DEBUG
-    func testAgentFixtureQualityOutcomeIsIneligibleForDataQualitySymbol() {
+    func testAgentFixtureQualityOutcomeIsTechnicalFailureForEmptySymbol() {
         let security = SecurityID(market: .sz, code: "000002")
         XCTAssertTrue(AgentUITestFixtures.isDataQualityNoPlanSecurity(security))
         guard let outcome = AgentUITestFixtures.qualityOutcome(for: security) else {
             return XCTFail("fixture missing for \(security.id)")
         }
-        guard case .ineligible(let noPlan, _, _) = outcome else {
-            return XCTFail("expected ineligible fixture for \(security.id), got \(outcome)")
+        guard case .failed(.noUsableBars(_, _, let issues, _)) = outcome else {
+            return XCTFail("expected technical failure fixture for \(security.id), got \(outcome)")
         }
-        XCTAssertEqual(noPlan.issues.map(\.code), [.emptyBars])
-        XCTAssertEqual(noPlan.issues.map(\.code.rawValue), ["empty_bars"])
+        XCTAssertEqual(issues.map(\.code), [.emptyBars])
+        XCTAssertEqual(issues.map(\.code.rawValue), ["empty_bars"])
     }
 #endif
 
@@ -645,33 +607,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             now: window.now,
             calendar: calendar
         )
-        guard case .eligible(let snapshot, _, _) = outcome else {
+        guard case .eligible(let snapshot, _, _, _) = outcome else {
             XCTFail("expected eligible snapshot, got \(outcome)")
             throw OutcomeError.unexpected
         }
         return snapshot
-    }
-
-    private func ineligibleLoad() throws -> AgentSnapshotLoadResult {
-        let security = SecurityID(market: .sz, code: "000002")
-        let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
-            security: security,
-            dataSourceKind: .automatic,
-            repositoryName: "orchestration-repository",
-            repositoryCacheIdentity: "orchestration-repository"
-        ).get()
-        let outcome = RepositoryKlineQualityPipeline.evaluate(
-            bars: [],
-            security: security,
-            fetch: facts,
-            now: Date(),
-            calendar: calendar
-        )
-        guard case .ineligible(let noPlan, _, _) = outcome else {
-            XCTFail("expected ineligible quality outcome, got \(outcome)")
-            throw OutcomeError.unexpected
-        }
-        return .ineligible(noPlan)
     }
 
     private func validStage1JSON(

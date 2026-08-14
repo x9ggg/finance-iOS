@@ -16,34 +16,160 @@ struct RepositoryKlineFetchFacts: Equatable, Sendable {
 enum RepositoryKlineBridgeFailure: Error, Equatable, Sendable, LocalizedError {
     case unsupported(capability: String, provider: String, facts: RepositoryKlineFetchFacts)
     case fetchFailed(message: String, facts: RepositoryKlineFetchFacts)
+    case noUsableBars(
+        message: String,
+        facts: RepositoryKlineFetchFacts,
+        issues: [DataQualityIssue],
+        mapping: MappedRepositoryKlines
+    )
 
     var errorDescription: String? {
         switch self {
         case .unsupported(let capability, let provider, _):
             return "\(provider) 数据源不提供「\(capability)」数据"
-        case .fetchFailed(let message, _):
+        case .fetchFailed(let message, _), .noUsableBars(let message, _, _, _):
             return message
         }
     }
 
     var facts: RepositoryKlineFetchFacts {
         switch self {
-        case .unsupported(_, _, let facts), .fetchFailed(_, let facts):
+        case .unsupported(_, _, let facts), .fetchFailed(_, let facts), .noUsableBars(_, let facts, _, _):
             return facts
+        }
+    }
+
+    var issueCodes: [DataQualityIssueCode] {
+        if case .noUsableBars(_, _, let issues, _) = self {
+            return issues.map(\.code)
+        }
+        return []
+    }
+
+    var issues: [DataQualityIssue] {
+        if case .noUsableBars(_, _, let issues, _) = self {
+            return issues
+        }
+        return []
+    }
+
+    var mapping: MappedRepositoryKlines? {
+        if case .noUsableBars(_, _, _, let mapping) = self {
+            return mapping
+        }
+        return nil
+    }
+}
+
+struct AgentKlineQualityDiagnostics: Equatable, Sendable {
+    static let minimumModelClosedBarCount = 20
+    static let continuationPhrase = "已基于现有数据继续分析"
+
+    var issues: [DataQualityIssue]
+    var closedBarCount: Int
+    var continuedFromAvailableData: Bool
+
+    static let none = AgentKlineQualityDiagnostics(
+        issues: [],
+        closedBarCount: 0,
+        continuedFromAvailableData: false
+    )
+
+    static func clean(closedBarCount: Int) -> AgentKlineQualityDiagnostics {
+        AgentKlineQualityDiagnostics(
+            issues: [],
+            closedBarCount: closedBarCount,
+            continuedFromAvailableData: closedBarCount > 0
+        )
+    }
+
+    var entersModelStages: Bool {
+        closedBarCount >= Self.minimumModelClosedBarCount
+    }
+
+    var issueCodes: [DataQualityIssueCode] {
+        issues.map(\.code)
+    }
+
+    var continuationExplanation: String {
+        "\(Self.continuationPhrase)（\(closedBarCount) 根已收盘日K）"
+    }
+
+    func contains(_ code: DataQualityIssueCode) -> Bool {
+        issues.contains { $0.code == code }
+    }
+
+    func isBlocking(_ code: DataQualityIssueCode) -> Bool {
+        guard contains(code) else { return false }
+        return Self.blocksRouting(code, closedBarCount: closedBarCount)
+    }
+
+    static func blocksRouting(_ code: DataQualityIssueCode, closedBarCount: Int) -> Bool {
+        switch code {
+        case .continuityGap, .insufficientClosedBars, .staleData, .unknownCalendarCannotAssertFreshness:
+            return false
+        case .emptyBars, .outOfOrderTimestamps, .duplicateTimestamps:
+            return true
+        case .nonFiniteOHLC, .invalidOHLCConsistency:
+            return closedBarCount == 0
+        case .formingBarInSnapshot:
+            return false
         }
     }
 }
 
 enum RepositoryKlineQualityOutcome: Equatable, Sendable {
-    case eligible(snapshot: AnalysisSnapshot, fetch: RepositoryKlineFetchFacts, mapping: MappedRepositoryKlines)
-    case ineligible(outcome: DataQualityNoPlanOutcome, fetch: RepositoryKlineFetchFacts, mapping: MappedRepositoryKlines)
+    case eligible(
+        snapshot: AnalysisSnapshot,
+        fetch: RepositoryKlineFetchFacts,
+        mapping: MappedRepositoryKlines,
+        diagnostics: AgentKlineQualityDiagnostics
+    )
     case failed(RepositoryKlineBridgeFailure)
 
     var issueCodes: [DataQualityIssueCode] {
-        if case .ineligible(let outcome, _, _) = self {
-            return outcome.issues.map(\.code)
+        switch self {
+        case .eligible(_, _, _, let diagnostics):
+            return diagnostics.issueCodes
+        case .failed(let failure):
+            return failure.issueCodes
         }
-        return []
+    }
+
+    var diagnostics: AgentKlineQualityDiagnostics {
+        switch self {
+        case .eligible(_, _, _, let diagnostics):
+            return diagnostics
+        case .failed(let failure):
+            return AgentKlineQualityDiagnostics(
+                issues: failure.issues,
+                closedBarCount: 0,
+                continuedFromAvailableData: false
+            )
+        }
+    }
+
+    var mapping: MappedRepositoryKlines {
+        switch self {
+        case .eligible(_, _, let mapping, _):
+            return mapping
+        case .failed(let failure):
+            return failure.mapping ?? MappedRepositoryKlines(
+                bars: [],
+                rawHighBelowLow: false,
+                rawNonFiniteOHLC: false,
+                hasFormingHead: false
+            )
+        }
+    }
+
+    var fetchFacts: RepositoryKlineFetchFacts? {
+        switch self {
+        case .eligible(_, let fetch, _, _):
+            return fetch
+        case .failed(let failure):
+            return failure.facts
+        }
     }
 }
 
@@ -128,12 +254,7 @@ enum RepositoryKlineQualityPipeline {
             adjustmentEpochUTC: adjustmentEpochUTC
         )
         let result = supplementHiddenSourceDefects(gated, mapping: mapping)
-        switch result {
-        case .eligible(let snapshot):
-            return .eligible(snapshot: snapshot, fetch: fetch, mapping: mapping)
-        case .ineligible(let outcome):
-            return .ineligible(outcome: outcome, fetch: fetch, mapping: mapping)
-        }
+        return route(result, fetch: fetch, mapping: mapping)
     }
 
     /// Production fetch: only the passed-in repository. Analysis window is 120 closed bars;
@@ -184,6 +305,97 @@ enum RepositoryKlineQualityPipeline {
                 return .failed(.fetchFailed(message: error.localizedDescription, facts: facts))
             }
         }
+    }
+
+    private static func route(
+        _ result: DataQualityGateResult,
+        fetch: RepositoryKlineFetchFacts,
+        mapping: MappedRepositoryKlines
+    ) -> RepositoryKlineQualityOutcome {
+        switch result {
+        case .eligible(let snapshot):
+            return .eligible(
+                snapshot: snapshot,
+                fetch: fetch,
+                mapping: mapping,
+                diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
+            )
+        case .ineligible(let outcome):
+            let usable = usableClosedBars(from: mapping, issues: outcome.issues)
+            if usable.isEmpty {
+                return .failed(.noUsableBars(
+                    message: noUsableMessage(issues: outcome.issues),
+                    facts: fetch,
+                    issues: outcome.issues,
+                    mapping: mapping
+                ))
+            }
+            let window = Array(usable.prefix(RepositoryKlineMapping.requiredClosedBarCount))
+            var issues = outcome.issues
+            if window.count < RepositoryKlineMapping.requiredClosedBarCount,
+               !issues.contains(where: { $0.code == .insufficientClosedBars }) {
+                issues.append(DataQualityIssue(
+                    code: .insufficientClosedBars,
+                    message: "已收盘棒不足：\(window.count) / 需要 \(RepositoryKlineMapping.requiredClosedBarCount)"
+                ))
+            }
+            let snapshot = AnalysisSnapshot(
+                series: outcome.series,
+                closedBars: window,
+                provenance: outcome.provenance,
+                k1OpenTimeUTCMs: window[0].tsOpen
+            )
+            return .eligible(
+                snapshot: snapshot,
+                fetch: fetch,
+                mapping: mapping,
+                diagnostics: AgentKlineQualityDiagnostics(
+                    issues: issues,
+                    closedBarCount: window.count,
+                    continuedFromAvailableData: true
+                )
+            )
+        }
+    }
+
+    private static func usableClosedBars(
+        from mapping: MappedRepositoryKlines,
+        issues: [DataQualityIssue]
+    ) -> [KlineBar] {
+        if issues.contains(where: {
+            $0.code == .outOfOrderTimestamps || $0.code == .duplicateTimestamps || $0.code == .emptyBars
+        }) {
+            return []
+        }
+        let closed = RepositoryKlineMapping.gateInput(from: mapping).filter(\.closed)
+        var usable: [KlineBar] = []
+        usable.reserveCapacity(closed.count)
+        for bar in closed {
+            let normalized = bar.normalized()
+            let values = [normalized.open, normalized.high, normalized.low, normalized.close]
+            if values.contains(where: { !$0.isFinite }) { continue }
+            if normalized.high < normalized.low { continue }
+            usable.append(normalized)
+        }
+        return usable.enumerated().map { index, bar in
+            var next = bar
+            next.seq = index + 1
+            next.closed = true
+            return next
+        }
+    }
+
+    private static func noUsableMessage(issues: [DataQualityIssue]) -> String {
+        if issues.contains(where: { $0.code == .emptyBars }) {
+            return "没有可用 K 线"
+        }
+        if issues.contains(where: { $0.code == .outOfOrderTimestamps }) {
+            return "K 线时间戳乱序，没有可用分析序列"
+        }
+        if issues.contains(where: { $0.code == .duplicateTimestamps }) {
+            return "K 线时间戳重复，没有可用分析序列"
+        }
+        return "净化后没有可用 K 线"
     }
 
     /// `normalized()` can hide raw `high < low` and some NaN/Inf. Flags are window-scoped.

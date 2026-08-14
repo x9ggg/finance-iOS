@@ -339,7 +339,7 @@ struct AgentConversationView: View {
                     repository: settings.repository,
                     dataSourceKind: settings.dataSourceKind
                 )
-                if case .eligible(_, let closedBarCount) = loaded {
+                if case .eligible(_, let closedBarCount, _) = loaded {
                     await MainActor.run {
                         guard generation == runGeneration else { return }
                         klineCount = closedBarCount
@@ -368,13 +368,15 @@ struct AgentConversationView: View {
             return
         }
         switch result {
-        case .ineligible(let outcome):
-            qualityOutcome = outcome
-            noPlan = AgentNoPlanPresentation.card(quality: outcome)
         case .failed(let message):
             blockedMessage = message
         case .finished(_, let outcome):
             apply(outcome, generation: generation)
+        case .locallyCompleted(let count, let snapshot):
+            klineCount = count
+            retainedSnapshot = snapshot
+            qualityOutcome = nil
+            noPlan = nil
         }
     }
 

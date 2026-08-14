@@ -1,9 +1,21 @@
 import Foundation
 
 enum AgentSnapshotLoadResult: Sendable {
-    case eligible(snapshot: AnalysisSnapshot, closedBarCount: Int)
-    case ineligible(DataQualityNoPlanOutcome)
+    case eligible(
+        snapshot: AnalysisSnapshot,
+        closedBarCount: Int,
+        diagnostics: AgentKlineQualityDiagnostics
+    )
     case failed(String)
+
+    var diagnostics: AgentKlineQualityDiagnostics {
+        switch self {
+        case .eligible(_, _, let diagnostics):
+            return diagnostics
+        case .failed:
+            return .none
+        }
+    }
 }
 
 enum AgentSnapshotLoader {
@@ -31,10 +43,12 @@ enum AgentSnapshotLoader {
         )
 #endif
         switch outcome {
-        case .eligible(let snapshot, _, _):
-            return .eligible(snapshot: snapshot, closedBarCount: snapshot.closedBars.count)
-        case .ineligible(let outcome, _, _):
-            return .ineligible(outcome)
+        case .eligible(let snapshot, _, _, let diagnostics):
+            return .eligible(
+                snapshot: snapshot,
+                closedBarCount: snapshot.closedBars.count,
+                diagnostics: diagnostics
+            )
         case .failed(let failure):
             return .failed(failure.localizedDescription)
         }
@@ -68,13 +82,19 @@ enum AgentOutboundPayloadBuilder {
                 repository: repository,
                 dataSourceKind: dataSourceKind
             ) {
-            case .eligible(let snapshot, _):
+            case .eligible(let snapshot, let closedBarCount, _):
+                if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
+                    return .willNotSend(
+                        recipient: recipient,
+                        reason: "本次不会发送模型请求 / 样本不足"
+                    )
+                }
                 let messages = PromptAssembler().buildStage1(
                     frame: snapshot.asKlineFrame(),
                     settings: settings
                 )
                 return .willSend(recipient: recipient, messages: messages)
-            case .ineligible, .failed:
+            case .failed:
                 return .willNotSend(
                     recipient: recipient,
                     reason: "本次不会发送模型请求 / 闸门未过"

@@ -99,7 +99,7 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
     func testUIFixtureSnapshotProducesWideGeometryRows() throws {
         let security = SecurityID(market: .sz, code: "000001")
         guard let loaded = AgentUITestFixtures.qualityOutcome(for: security),
-              case .eligible(let snapshot, _, _) = loaded
+              case .eligible(let snapshot, _, _, _) = loaded
         else {
             return XCTFail("expected eligible fixture snapshot")
         }
@@ -129,7 +129,7 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
             now: window.now,
             calendar: calendar
         )
-        guard case .eligible(let snapshot, _, _) = outcome else {
+        guard case .eligible(let snapshot, _, _, _) = outcome else {
             XCTFail("expected eligible snapshot, got \(outcome)")
             throw SnapshotError.unexpected
         }
