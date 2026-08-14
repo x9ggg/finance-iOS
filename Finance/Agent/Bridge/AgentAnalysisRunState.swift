@@ -197,6 +197,23 @@ struct AgentModelServiceReadiness: Sendable, Equatable {
     }
 }
 
+/// A configuration failure remains visible while settings are open. Once the
+/// sheet is dismissed, a new run is eligible only when the saved settings now
+/// pass the same readiness gate used by the runner.
+enum AgentConfigurationRecovery {
+    static func shouldStartNewAttempt(
+        settings: AgentCoreSettings,
+        providerKind: ProviderKind,
+        hasCredential: Bool
+    ) -> Bool {
+        AgentModelServiceReadiness(
+            settings: settings,
+            providerKind: providerKind,
+            hasCredential: hasCredential
+        ).failureMessage() == nil
+    }
+}
+
 actor AgentAnalysisRunSession {
     private(set) var generation = 0
     private(set) var progress = AgentAnalysisPipelineProgress.fresh()

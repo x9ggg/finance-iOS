@@ -190,6 +190,34 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(client.callCount, 0)
     }
 
+    func testConfigurationRecoveryStartsOnlyAfterSettingsBecomeEligible() {
+        var settings = coreSettings()
+        settings.provider.model = ""
+        XCTAssertFalse(
+            AgentConfigurationRecovery.shouldStartNewAttempt(
+                settings: settings,
+                providerKind: .deepseek,
+                hasCredential: true
+            )
+        )
+
+        settings.provider.model = "replay-model"
+        XCTAssertFalse(
+            AgentConfigurationRecovery.shouldStartNewAttempt(
+                settings: settings,
+                providerKind: .deepseek,
+                hasCredential: false
+            )
+        )
+        XCTAssertTrue(
+            AgentConfigurationRecovery.shouldStartNewAttempt(
+                settings: settings,
+                providerKind: .deepseek,
+                hasCredential: true
+            )
+        )
+    }
+
     func testStaleGenerationCannotWriteBackToSession() async throws {
         let snapshot = try eligibleSnapshot()
         let session = AgentAnalysisRunSession()

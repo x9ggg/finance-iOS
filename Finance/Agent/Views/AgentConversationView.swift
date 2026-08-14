@@ -143,6 +143,7 @@ struct AgentConversationView: View {
     @State private var analysisSession = AgentAnalysisRunSession()
     @State private var retryArtifacts: AgentAnalysisRetryArtifacts?
     @State private var showsAgentSettings = false
+    @State private var awaitingConfigurationRecovery = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -152,7 +153,10 @@ struct AgentConversationView: View {
                         progress: pipelineProgress,
                         modelName: agentSettings.model,
                         onRetry: { retryAnalysis(at: $0) },
-                        onSettings: { showsAgentSettings = true }
+                        onSettings: {
+                            awaitingConfigurationRecovery = true
+                            showsAgentSettings = true
+                        }
                     )
                     if let deterministicSummary {
                         AgentDeterministicSummaryView(summary: deterministicSummary, market: security.market)
@@ -252,6 +256,16 @@ struct AgentConversationView: View {
         .sheet(isPresented: $showsAgentSettings) {
             SmartAnalysisSettingsView()
                 .environmentObject(agentSettings)
+        }
+        .onChange(of: showsAgentSettings) { _, isPresented in
+            guard !isPresented, awaitingConfigurationRecovery else { return }
+            awaitingConfigurationRecovery = false
+            guard AgentConfigurationRecovery.shouldStartNewAttempt(
+                settings: agentSettings.coreSettings(),
+                providerKind: agentSettings.providerKind,
+                hasCredential: modelServiceCredentialIsReady
+            ) else { return }
+            Task { await startAnalysis() }
         }
     }
 
