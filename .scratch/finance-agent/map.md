@@ -20,7 +20,7 @@ Context: [spec.md](spec.md)
 | [08 — No-Plan 三来源与降级路径](issues/08-no-plan-sources-and-degradation.md) | 06 | resolved | [交付记录](issues/08-no-plan-sources-and-degradation.md#answer)：三来源卡 + 零调用/wait 短路专测 + UI 层改写 diff；246 总计 / 243 通过 / 3 跳过 / 0 失败 |
 | [09 — 分析依据折叠区](issues/09-analysis-basis-disclosure.md) | 06 | resolved | [交付记录](issues/09-analysis-basis-disclosure.md#answer)：六块原生证据进默认折叠区 + 16 列自身横向滚；251 总计 / 248 通过 / 3 跳过 / 0 失败 |
 | [10 — 追问、结果缓存与用量控制](issues/10-followups-caching-and-budget.md) | 06 | resolved | [交付记录](issues/10-followups-caching-and-budget.md#answer)：追问绕开 FreeChatSession + 四键内存缓存 + 清理留痕；262 总计 / 259 通过 / 3 跳过 / 0 失败 |
-| [11 — 收口：文档、无障碍、架构门禁与全量验收](issues/11-docs-gates-and-final-acceptance.md) | 01–10 | ready-for-agent | 横向要求统一收口 |
+| [11 — 收口：文档、无障碍、架构门禁与全量验收](issues/11-docs-gates-and-final-acceptance.md) | 01–10 | resolved | [交付记录](issues/11-docs-gates-and-final-acceptance.md#answer)：文档收口 + WhenUnlocked 钥匙串 + 载荷旅程；267 总计 / 264 通过 / 3 跳过 / 0 失败 |
 
 ## 依赖图
 
