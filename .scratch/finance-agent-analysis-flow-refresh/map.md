@@ -38,5 +38,9 @@ Ticket 04 is resolved. Its Answer records independent acceptance of the
 frozen-snapshot 3×3 summary and feature-tag presentation: focused unit coverage
 and the iPhone Air UI persistence journey passed with 0 open findings.
 
-Tickets 05 and 06 remain eligible in the required order. Ticket 07 remains the
-final documentation and acceptance follow-up.
+Ticket 05 is resolved. Its Answer records independent acceptance of typed and
+suggested follow-up message roles: 16 follow-up contracts and two iPhone Air UI
+journey passes, with 0 open findings.
+
+Ticket 06 remains eligible. Ticket 07 remains the final documentation and
+acceptance follow-up.
