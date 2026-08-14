@@ -1620,7 +1620,11 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertEqual(page.frame.width, windowWidth, accuracy: 1)
         XCTAssertEqual(disclosure.frame.minX, disclosureX, accuracy: 1, "Swiping the table must not pan the page")
         XCTAssertTrue(seqHeader.exists)
-        XCTAssertEqual(seqX, seqHeader.frame.minX, accuracy: 80)
+        XCTAssertLessThan(
+            seqHeader.frame.minX,
+            seqX,
+            "The wide table must scroll horizontally inside its own container"
+        )
     }
 
     func testAgentConversationExposesFollowUpChipsAndInput() {
