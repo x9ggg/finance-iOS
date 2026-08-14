@@ -8,6 +8,89 @@ enum AgentAnalysisPipelineStep: String, CaseIterable, Sendable, Equatable {
     case stage2
 }
 
+/// The boundary that owns a recoverable failure.  Keeping this typed in the
+/// Bridge prevents Views from guessing whether a retry needs Repository data
+/// or an already accepted model artifact.
+enum AgentAnalysisRetryBoundary: String, Sendable, Equatable {
+    case configuration
+    case dailyKline
+    case stage1
+    case stage2
+
+    var step: AgentAnalysisPipelineStep {
+        switch self {
+        case .configuration: return .configuration
+        case .dailyKline: return .dailyKline
+        case .stage1: return .stage1
+        case .stage2: return .stage2
+        }
+    }
+
+    var isRetryable: Bool { self != .configuration }
+}
+
+/// Validated artifacts retained by a page while a model boundary is failing.
+/// A retry can therefore begin at the failed boundary without asking the
+/// Repository for another snapshot.
+struct AgentAnalysisRetryArtifacts: Sendable, Equatable {
+    var boundary: AgentAnalysisRetryBoundary
+    var snapshot: AnalysisSnapshot?
+    var closedBarCount: Int?
+    var diagnostics: AgentKlineQualityDiagnostics
+    var acceptedStage1: JSONValue?
+
+    init(
+        boundary: AgentAnalysisRetryBoundary,
+        snapshot: AnalysisSnapshot? = nil,
+        closedBarCount: Int? = nil,
+        diagnostics: AgentKlineQualityDiagnostics = .none,
+        acceptedStage1: JSONValue? = nil
+    ) {
+        self.boundary = boundary
+        self.snapshot = snapshot
+        self.closedBarCount = closedBarCount
+        self.diagnostics = diagnostics
+        self.acceptedStage1 = acceptedStage1
+    }
+}
+
+/// Supplies the previously accepted Stage-One contract on a Stage-Two retry.
+/// The normalizer and safety authority still run, but no Stage-One provider
+/// request is made.  The wrapped client owns the actual failed boundary.
+final class AgentStage2RetryClient: LLMStreamingClient, @unchecked Sendable {
+    private let wrapped: any LLMStreamingClient
+    private let stage1JSON: String
+    private let lock = NSLock()
+    private var suppliedStage1 = false
+
+    init(wrapped: any LLMStreamingClient, stage1: JSONValue) {
+        self.wrapped = wrapped
+        self.stage1JSON = stage1.serialized()
+    }
+
+    func streamChat(
+        messages: [ChatMessage],
+        provider: ProviderSettings,
+        cancel: CancelToken,
+        onReasoning: @escaping @Sendable (String) -> Void,
+        onContent: @escaping @Sendable (String) -> Void
+    ) async throws -> AIReply {
+        lock.lock()
+        let shouldSupply = !suppliedStage1
+        if shouldSupply { suppliedStage1 = true }
+        lock.unlock()
+        guard shouldSupply else {
+            return try await wrapped.streamChat(
+                messages: messages, provider: provider, cancel: cancel,
+                onReasoning: onReasoning, onContent: onContent
+            )
+        }
+        guard !cancel.isCancelled else { throw LLMError.cancelled }
+        onContent(stage1JSON)
+        return AIReply(content: stage1JSON, reasoningContent: "", usage: AIUsage())
+    }
+}
+
 enum AgentAnalysisPipelineStepState: String, CaseIterable, Sendable, Equatable {
     case waiting
     case inProgress

@@ -141,6 +141,8 @@ struct AgentConversationView: View {
     @State private var showsPeerNotice = false
     @State private var isFollowUpStreaming = false
     @State private var analysisSession = AgentAnalysisRunSession()
+    @State private var retryArtifacts: AgentAnalysisRetryArtifacts?
+    @State private var showsAgentSettings = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -148,7 +150,9 @@ struct AgentConversationView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     AgentAnalysisPipelineCard(
                         progress: pipelineProgress,
-                        modelName: agentSettings.model
+                        modelName: agentSettings.model,
+                        onRetry: { retryAnalysis(at: $0) },
+                        onSettings: { showsAgentSettings = true }
                     )
                     if let deterministicSummary {
                         AgentDeterministicSummaryView(summary: deterministicSummary, market: security.market)
@@ -245,6 +249,10 @@ struct AgentConversationView: View {
             cancelInFlight()
             Task { await analysisSession.invalidate() }
         }
+        .sheet(isPresented: $showsAgentSettings) {
+            SmartAnalysisSettingsView()
+                .environmentObject(agentSettings)
+        }
     }
 
     private var showsFollowUp: Bool {
@@ -322,6 +330,7 @@ struct AgentConversationView: View {
 
     @MainActor
     private func startAnalysis() async {
+        let retry = retryArtifacts
         cancelInFlight()
         let generation = await analysisSession.beginVisit()
         runGeneration = generation
@@ -336,11 +345,14 @@ struct AgentConversationView: View {
         diagnosis = nil
         rewrites = []
         stage2RawResponse = nil
-        retainedSnapshot = nil
-        retainedOutcome = nil
+        if retry == nil {
+            retainedSnapshot = nil
+            retainedOutcome = nil
+        }
         basisModel = nil
         basisExpanded = false
         resetFollowUpState()
+        // Keep the artifact available to runAnalysis until the retry finishes.
 
         let task = analysisLifecycle.start { [self] token in
             await runAnalysis(generation: generation, token: token)
@@ -350,7 +362,30 @@ struct AgentConversationView: View {
     }
 
     @MainActor
+    private func retryAnalysis(at step: AgentAnalysisPipelineStep) {
+        let boundary: AgentAnalysisRetryBoundary
+        switch step {
+        case .configuration: return
+        case .dailyKline: boundary = .dailyKline
+        case .localFeatures: boundary = .dailyKline
+        case .stage1: boundary = .stage1
+        case .stage2: boundary = .stage2
+        }
+        guard boundary.isRetryable else { return }
+        let snapshot = retainedSnapshot
+        retryArtifacts = AgentAnalysisRetryArtifacts(
+            boundary: boundary,
+            snapshot: snapshot,
+            closedBarCount: snapshot?.closedBars.count,
+            diagnostics: pipelineProgress.diagnostics,
+            acceptedStage1: retainedOutcome?.stage1
+        )
+        Task { await startAnalysis() }
+    }
+
+    @MainActor
     private func runAnalysis(generation: Int, token: CancelToken) async {
+        let retry = retryArtifacts
         let core = agentSettings.coreSettings()
         let callbacks = StreamCallbacks(
             onEvent: { event in
@@ -383,17 +418,29 @@ struct AgentConversationView: View {
             cancel: token,
             callbacks: callbacks,
             load: {
-                try await AgentSnapshotLoader.load(
+                if let snapshot = retry?.snapshot,
+                   retry?.boundary == .stage1 || retry?.boundary == .stage2 {
+                    return .eligible(
+                        snapshot: snapshot,
+                        closedBarCount: retry?.closedBarCount ?? snapshot.closedBars.count,
+                        diagnostics: retry?.diagnostics ?? .none
+                    )
+                }
+                return try await AgentSnapshotLoader.load(
                     security: security,
                     repository: settings.repository,
                     dataSourceKind: settings.dataSourceKind
                 )
             },
             makeClient: {
-                AgentStreamingClientFactory.make(
+                let client = AgentStreamingClientFactory.make(
                     providerKind: agentSettings.providerKind,
                     security: security
                 )
+                if retry?.boundary == .stage2, let stage1 = retry?.acceptedStage1 {
+                    return AgentStage2RetryClient(wrapped: client, stage1: stage1)
+                }
+                return client
             },
             readiness: AgentModelServiceReadiness(
                 settings: core,
@@ -434,6 +481,7 @@ struct AgentConversationView: View {
             qualityOutcome = nil
             noPlan = nil
         }
+        retryArtifacts = nil
     }
 
     @MainActor

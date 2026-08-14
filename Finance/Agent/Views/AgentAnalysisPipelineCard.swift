@@ -3,6 +3,8 @@ import SwiftUI
 struct AgentAnalysisPipelineCard: View {
     let progress: AgentAnalysisPipelineProgress
     let modelName: String
+    var onRetry: ((AgentAnalysisPipelineStep) -> Void)? = nil
+    var onSettings: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -23,7 +25,9 @@ struct AgentAnalysisPipelineCard: View {
             ForEach(Array(AgentAnalysisPipelineStep.allCases.enumerated()), id: \.element) { index, step in
                 AgentAnalysisPipelineRow(
                     step: step,
-                    status: progress.status(for: step)
+                    status: progress.status(for: step),
+                    onRetry: onRetry,
+                    onSettings: onSettings
                 )
                 if index < AgentAnalysisPipelineStep.allCases.count - 1 {
                     AppHairlineDivider()
@@ -45,6 +49,8 @@ struct AgentAnalysisPipelineCard: View {
 private struct AgentAnalysisPipelineRow: View {
     let step: AgentAnalysisPipelineStep
     let status: AgentAnalysisPipelineStepStatus
+    let onRetry: ((AgentAnalysisPipelineStep) -> Void)?
+    let onSettings: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -60,6 +66,17 @@ private struct AgentAnalysisPipelineRow: View {
                     .font(DesignTypography.number(size: 11, weight: .medium))
                     .foregroundStyle(AgentAnalysisPipelinePresentation.detailColor(status.state))
                     .multilineTextAlignment(.trailing)
+            }
+            if status.state == .failed {
+                if step == .configuration, onSettings != nil {
+                    Button("前往设置") { onSettings?() }
+                        .font(DesignTypography.text(size: 11, weight: .semibold))
+                        .accessibilityIdentifier("agent.pipeline.settings")
+                } else if step != .configuration, onRetry != nil {
+                    Button("重试") { onRetry?(step) }
+                        .font(DesignTypography.text(size: 11, weight: .semibold))
+                        .accessibilityIdentifier("agent.pipeline.retry.\(step.rawValue)")
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -189,6 +206,8 @@ enum AgentAnalysisPipelinePresentation {
     static func localizedFailureMessage(_ message: String) -> String {
         switch message {
         case "请先配置模型": return String(localized: "请先配置模型")
+        case "请先填写 HTTPS 基址": return String(localized: "请先填写 HTTPS 基址")
+        case "请先输入 API Key": return String(localized: "请先输入 API Key")
         case "没有可用 K 线": return String(localized: "没有可用 K 线")
         case "K 线时间戳乱序，没有可用分析序列":
             return String(localized: "K 线时间戳乱序，没有可用分析序列")
