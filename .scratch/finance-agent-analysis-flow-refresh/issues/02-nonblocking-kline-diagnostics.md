@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — 新会话运行状态与结果缓存退场.
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] K 线仍只经 Repository 读取，目标仍为 120 根已收盘日 K，正在形成的头棒不进入 AnalysisSnapshot。
 - [x] Bridge 在计算可用根数前完成既有时间身份、顺序、重复、收盘状态和 OHLC 净化处理。
@@ -46,5 +46,22 @@
     总计 60 / 通过 60 / 失败 0 / 跳过 0 / 预期失败 0，`result=Passed`
   - 未改 `Finance/Agent/Core`、`Finance/DataSources`、`Finance/Services`；`objectVersion` 仍为 55；未碰用户 `Localizable.xcstrings`。
   - 未标 resolved，未写正式 Answer。
+- 2026-08-14 独立验收（`ticket_02_verify`，未改生产代码，不采信实现方自述，未复用 `/tmp/finance-refresh-ticket02-impl.xcresult`）：
+  - HEAD `44acc9427a6fa18ed9746b54857a98a79826404c`；实现 `bb2f83bbd7d7dc6b83871a2ef5f2e0163119f08f` 是其祖先。
+  - 设备：iPhone Air，iOS 26.5（osBuild 23F77），UDID `C3415024-7575-481B-93EB-D1723775456F`。
+  - 定向：`FinanceAgentKlineQualityContractTests` + `FinanceAgentOrchestrationContractTests` + `FinanceAgentKlineRoutingContractTests`。
+  - 结果包 `/tmp/finance-refresh-ticket02-verify.xcresult`：**总计 60 / 通过 60 / 失败 0 / 跳过 0 / 预期失败 0**，`result=Passed`。
+  - 覆盖问题码可观察性、非阻断路由、20 根边界、阶段调用次数。
+  - `git diff 316771d bb2f83b -- Finance/Agent/Core Finance/DataSources Finance/Services` 为空。
+  - 用户 `Localizable.xcstrings` SHA-256 仍为 `324b05da03385ad655956b9c6abfa666214fee4f85e93c1eddeb06ea19fa808a`。
+  - 黄色 3×3 提示 UI 按票面留空给 03/04；Bridge 已发布诊断 payload。
+  - 判定：**PASS**。
+
+## Answer
+
+Bridge 在不改 Core `DataQualityGate` 的前提下重映射非阻断质量问题。`continuity_gap`、不足 120、陈旧、未知日历在有可用已收盘棒时不再产出数据质量 No-Plan；≥20 根进入阶段一，1–19 根本地“部分完成”并跳过模型，0 根/空/解码失败为技术失败。问题码与继续分析说明由 `AgentKlineQualityDiagnostics` 发布。
+
+实现 SHA：`bb2f83bbd7d7dc6b83871a2ef5f2e0163119f08f`  
+独立定向验收：PASS（`/tmp/finance-refresh-ticket02-verify.xcresult`，60/60）
 
 
