@@ -48,31 +48,34 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         }
     }
 
-    func testOutOfOrderTimestampsAreBlockingFailure() throws {
+    func testOutOfOrderTimestampsAreNormalizedAndRemainDiagnostic() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars.removeLast()
         let previous = window.bars.removeLast()
         window.bars.append(last)
         window.bars.append(previous)
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
+        let snapshot = try eligible(outcome)
         XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("out_of_order_timestamps"))
-        XCTAssertTrue(outcome.diagnostics.isBlocking(.outOfOrderTimestamps))
-        XCTAssertEqual(outcome.mapping.bars.count, window.bars.count)
-        guard case .failed(.noUsableBars) = outcome else {
-            return XCTFail("out-of-order series must fail as no usable bars, got \(outcome)")
-        }
+        XCTAssertTrue(outcome.diagnostics.issues.contains { $0.code == .outOfOrderTimestamps && $0.message.contains("乱序") })
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.outOfOrderTimestamps))
+        XCTAssertEqual(snapshot.closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
+        XCTAssertEqual(snapshot.closedBars.map(\.tsOpen), snapshot.closedBars.map(\.tsOpen).sorted(by: >))
+        XCTAssertEqual(Set(snapshot.closedBars.map { Int64($0.tsOpen) }).count, snapshot.closedBars.count)
     }
 
-    func testDuplicateTimestampsAreBlockingFailure() throws {
+    func testDuplicateTimestampsAreDeterministicallyDeduplicatedAndRemainDiagnostic() throws {
         var window = try closedWindow(for: shanghai)
         let last = window.bars[window.bars.count - 1]
         window.bars[window.bars.count - 2] = repoBar(date: last.date, open: 11, high: 12, low: 10, close: 11.5)
         let outcome = evaluate(security: shanghai, bars: window.bars, now: window.now)
+        let snapshot = try eligible(outcome)
         XCTAssertTrue(outcome.issueCodes.map(\.rawValue).contains("duplicate_timestamps"))
-        XCTAssertTrue(outcome.diagnostics.isBlocking(.duplicateTimestamps))
-        guard case .failed(.noUsableBars) = outcome else {
-            return XCTFail("duplicate timestamps must fail as no usable bars, got \(outcome)")
-        }
+        XCTAssertTrue(outcome.diagnostics.issues.contains { $0.code == .duplicateTimestamps && $0.message.contains("重复") })
+        XCTAssertFalse(outcome.diagnostics.isBlocking(.duplicateTimestamps))
+        XCTAssertEqual(snapshot.closedBars.count, RepositoryKlineMapping.requiredClosedBarCount - 1)
+        XCTAssertEqual(try XCTUnwrap(snapshot.closedBars.first?.close), last.close, accuracy: 0.0001)
+        XCTAssertEqual(Set(snapshot.closedBars.map { Int64($0.tsOpen) }).count, snapshot.closedBars.count)
     }
 
     func testNonFiniteOHLCRemainsDiagnosticWhenUsableBarsRemain() throws {
@@ -97,7 +100,11 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         let sanitized = try XCTUnwrap(outcome.mapping.bars.first)
         XCTAssertTrue(sanitized.close.isFinite)
         XCTAssertFalse(outcome.diagnostics.isBlocking(.nonFiniteOHLC))
-        XCTAssertEqual(try eligible(outcome).closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
+        let snapshot = try eligible(outcome)
+        XCTAssertEqual(snapshot.closedBars.count, RepositoryKlineMapping.requiredClosedBarCount)
+        XCTAssertTrue(snapshot.closedBars.allSatisfy { bar in
+            [bar.open, bar.high, bar.low, bar.close].allSatisfy(\.isFinite)
+        })
     }
 
     func testRawHighBelowLowRemainsDiagnosticAfterSanitize() throws {
@@ -460,13 +467,13 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         }
     }
 
-    func testMappingDoesNotSortOrDedupeBeforeTheGate() throws {
+    func testMappingSortsAndDeduplicatesBeforeTheGate() throws {
         let window = try closedWindow(for: shanghai, closedCount: 3)
         let disordered = [window.bars[0], window.bars[2], window.bars[1]]
         let mapped = RepositoryKlineMapping.mapBars(disordered, market: .sh, now: window.now)
         XCTAssertEqual(
             mapped.bars.map(\.tsOpen),
-            disordered.reversed().map { $0.date.timeIntervalSince1970 * 1_000 }
+            disordered.sorted { $0.date < $1.date }.reversed().map { $0.date.timeIntervalSince1970 * 1_000 }
         )
         XCTAssertEqual(
             RepositoryKlineMapping.gateInput(from: mapped).map(\.tsOpen),

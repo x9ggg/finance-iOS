@@ -16,9 +16,17 @@ enum AgentAnalysisPipelineStepState: String, CaseIterable, Sendable, Equatable {
     case failed
 }
 
+enum AgentAnalysisPipelineStepDetail: Sendable, Equatable {
+    case candleCount(Int)
+    case partial
+    case watchAndWait
+    case skipped
+    case failure(String)
+}
+
 struct AgentAnalysisPipelineStepStatus: Sendable, Equatable {
     var state: AgentAnalysisPipelineStepState
-    var detail: String?
+    var detail: AgentAnalysisPipelineStepDetail?
 }
 
 struct AgentAnalysisPipelineProgress: Sendable, Equatable {
@@ -45,7 +53,7 @@ struct AgentAnalysisPipelineProgress: Sendable, Equatable {
     mutating func update(
         _ step: AgentAnalysisPipelineStep,
         state: AgentAnalysisPipelineStepState,
-        detail: String? = nil
+        detail: AgentAnalysisPipelineStepDetail? = nil
     ) {
         statuses[step] = AgentAnalysisPipelineStepStatus(state: state, detail: detail)
     }
@@ -63,7 +71,7 @@ struct AgentAnalysisPipelineProgress: Sendable, Equatable {
         }
     }
 
-    mutating func failInFlight(detail: String?) {
+    mutating func failInFlight(detail: AgentAnalysisPipelineStepDetail?) {
         for step in AgentAnalysisPipelineStep.allCases where status(for: step).state == .inProgress {
             update(step, state: .failed, detail: detail)
         }
@@ -109,7 +117,7 @@ struct AgentModelServiceReadiness: Sendable, Equatable {
 actor AgentAnalysisRunSession {
     private(set) var generation = 0
     private(set) var progress = AgentAnalysisPipelineProgress.fresh()
-    private(set) var result: AgentCachedAnalysisResult?
+    private(set) var result: AgentAnalysisResult?
 
     func beginVisit() -> Int {
         generation += 1
@@ -130,7 +138,7 @@ actor AgentAnalysisRunSession {
     }
 
     @discardableResult
-    func acceptResult(_ next: AgentCachedAnalysisResult, generation: Int) -> Bool {
+    func acceptResult(_ next: AgentAnalysisResult, generation: Int) -> Bool {
         guard generation == self.generation else { return false }
         result = next
         return true

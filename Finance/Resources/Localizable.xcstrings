@@ -2002,6 +2002,26 @@
         }
       }
     },
+    "K 线时间戳乱序，没有可用分析序列": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily candle timestamps were out of order; no usable analysis series"
+          }
+        }
+      }
+    },
+    "K 线时间戳重复，没有可用分析序列": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily candle timestamps were duplicated; no usable analysis series"
+          }
+        }
+      }
+    },
     "好": {
       "localizations": {
         "en": {
@@ -5907,6 +5927,16 @@
         }
       }
     },
+    "请先配置模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure a model first"
+          }
+        }
+      }
+    },
     "官方 Anthropic 端点暂不支持。请填写 HTTPS 的 OpenAI 兼容网关地址。": {
       "localizations": {
         "en": {
@@ -6603,6 +6633,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No reference plan"
+          }
+        }
+      }
+    },
+    "没有可用 K 线": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No usable daily candles"
+          }
+        }
+      }
+    },
+    "净化后没有可用 K 线": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No usable daily candles remain after sanitization"
           }
         }
       }

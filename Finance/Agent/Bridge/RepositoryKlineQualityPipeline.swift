@@ -109,7 +109,7 @@ struct AgentKlineQualityDiagnostics: Equatable, Sendable {
         case .continuityGap, .insufficientClosedBars, .staleData, .unknownCalendarCannotAssertFreshness:
             return false
         case .emptyBars, .outOfOrderTimestamps, .duplicateTimestamps:
-            return true
+            return closedBarCount == 0
         case .nonFiniteOHLC, .invalidOHLCConsistency:
             return closedBarCount == 0
         case .formingBarInSnapshot:
@@ -158,7 +158,8 @@ enum RepositoryKlineQualityOutcome: Equatable, Sendable {
                 bars: [],
                 rawHighBelowLow: false,
                 rawNonFiniteOHLC: false,
-                hasFormingHead: false
+                hasFormingHead: false,
+                sourceIssues: []
             )
         }
     }
@@ -362,9 +363,7 @@ enum RepositoryKlineQualityPipeline {
         from mapping: MappedRepositoryKlines,
         issues: [DataQualityIssue]
     ) -> [KlineBar] {
-        if issues.contains(where: {
-            $0.code == .outOfOrderTimestamps || $0.code == .duplicateTimestamps || $0.code == .emptyBars
-        }) {
+        if issues.contains(where: { $0.code == .emptyBars }) {
             return []
         }
         let closed = RepositoryKlineMapping.gateInput(from: mapping).filter(\.closed)
@@ -403,7 +402,7 @@ enum RepositoryKlineQualityPipeline {
         _ result: DataQualityGateResult,
         mapping: MappedRepositoryKlines
     ) -> DataQualityGateResult {
-        var extras: [DataQualityIssue] = []
+        var extras = mapping.sourceIssues
         if mapping.rawNonFiniteOHLC {
             extras.append(DataQualityIssue(
                 code: .nonFiniteOHLC,
@@ -422,7 +421,7 @@ enum RepositoryKlineQualityPipeline {
         case .eligible(let snapshot):
             return .ineligible(DataQualityNoPlanOutcome(
                 series: snapshot.series,
-                issues: extras,
+                issues: uniquedIssues(extras),
                 chartableBars: mapping.bars,
                 provenance: snapshot.provenance
             ))
@@ -432,5 +431,10 @@ enum RepositoryKlineQualityPipeline {
             }
             return .ineligible(outcome)
         }
+    }
+
+    private static func uniquedIssues(_ issues: [DataQualityIssue]) -> [DataQualityIssue] {
+        var seen = Set<DataQualityIssueCode>()
+        return issues.filter { seen.insert($0.code).inserted }
     }
 }

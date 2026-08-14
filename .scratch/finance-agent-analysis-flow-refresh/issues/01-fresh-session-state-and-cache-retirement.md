@@ -60,3 +60,4 @@
 实现 SHA：`e4df1b65180e5f0b71947312bd1d8b3347396933`  
 独立定向验收：PASS（`/tmp/finance-refresh-ticket01-verify.xcresult`，14/14）
 
+Map context: [map.md#ticket-01](../map.md#ticket-01)

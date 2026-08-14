@@ -67,3 +67,4 @@
 实现 SHA：`e03f26c1da97b9ab2c850acb79716d0a6f6aada3`  
 独立定向验收：PASS（核心 UI 6 + 返回抽查 + 单元 20，合计 27/27）
 
+Map context: [map.md#ticket-03](../map.md#ticket-03)

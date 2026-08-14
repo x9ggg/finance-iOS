@@ -28,8 +28,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         ])
         var constructed = 0
         let collector = ProgressCollector()
-        let result = await AgentCachedAnalysisRunner.run(
-            security: shenzhen,
+        let result = await AgentAnalysisRunner.run(
             settings: coreSettings(),
             cancel: CancelToken(),
             callbacks: StreamCallbacks(),
@@ -96,6 +95,76 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         XCTAssertEqual(last.status(for: .stage1).state, .completed)
     }
 
+    func testRecoveredOutOfOrderBarsWithAtLeast20ContinueThroughBothStages() async throws {
+        var window = try closedWindow(closedCount: 40)
+        let last = window.bars.removeLast()
+        let previous = window.bars.removeLast()
+        window.bars.append(last)
+        window.bars.append(previous)
+
+        let quality = evaluate(bars: window.bars, now: window.now)
+        guard case .eligible(let snapshot, _, _, let diagnostics) = quality else {
+            return XCTFail("recoverable out-of-order bars must remain eligible, got \(quality)")
+        }
+        XCTAssertTrue(diagnostics.contains(.outOfOrderTimestamps))
+        XCTAssertFalse(diagnostics.isBlocking(.outOfOrderTimestamps))
+        XCTAssertGreaterThanOrEqual(diagnostics.closedBarCount, AgentKlineQualityDiagnostics.minimumModelClosedBarCount)
+
+        var constructed = 0
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let result = await run(
+            snapshot: snapshot,
+            diagnostics: diagnostics,
+            client: client,
+            constructed: &constructed
+        )
+        XCTAssertEqual(constructed, 1)
+        XCTAssertEqual(client.callCount, 2)
+        guard case .finished = result else {
+            return XCTFail("recovered out-of-order bars must finish, got \(result)")
+        }
+    }
+
+    func testRecoveredDuplicateBarsWithOneToNineteenSkipBothStages() async throws {
+        var window = try closedWindow(closedCount: 19)
+        let last = try XCTUnwrap(window.bars.last)
+        window.bars[window.bars.count - 2] = last
+
+        let quality = evaluate(bars: window.bars, now: window.now)
+        guard case .eligible(let snapshot, _, _, let diagnostics) = quality else {
+            return XCTFail("recoverable duplicate bars must retain local output, got \(quality)")
+        }
+        XCTAssertTrue(diagnostics.contains(.duplicateTimestamps))
+        XCTAssertFalse(diagnostics.isBlocking(.duplicateTimestamps))
+        XCTAssertEqual(diagnostics.closedBarCount, 18)
+
+        var constructed = 0
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        let collector = ProgressCollector()
+        let result = await run(
+            snapshot: snapshot,
+            diagnostics: diagnostics,
+            client: client,
+            constructed: &constructed,
+            onProgress: { collector.append($0) }
+        )
+        XCTAssertEqual(constructed, 0)
+        XCTAssertEqual(client.callCount, 0)
+        guard case .locallyCompleted(let count, _) = result else {
+            return XCTFail("recovered sub-20 bars must complete locally, got \(result)")
+        }
+        XCTAssertEqual(count, 18)
+        let lastProgress = try XCTUnwrap(collector.snapshots.last)
+        XCTAssertEqual(lastProgress.status(for: .localFeatures).detail, .partial)
+        XCTAssertEqual(lastProgress.status(for: .stage1).state, .skipped)
+        XCTAssertEqual(lastProgress.status(for: .stage2).state, .skipped)
+    }
+
     func testTwentyTo119BarsContinueToStage1WithCount() async throws {
         let window = try closedWindow(closedCount: 40)
         let quality = evaluate(bars: window.bars, now: window.now)
@@ -154,7 +223,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         XCTAssertEqual(count, 19)
         let last = try XCTUnwrap(collector.snapshots.last)
         XCTAssertEqual(last.status(for: .localFeatures).state, .completed)
-        XCTAssertEqual(last.status(for: .localFeatures).detail, "部分完成")
+        XCTAssertEqual(last.status(for: .localFeatures).detail, .partial)
         XCTAssertEqual(last.status(for: .stage1).state, .skipped)
         XCTAssertEqual(last.status(for: .stage2).state, .skipped)
         XCTAssertTrue(last.diagnostics.contains(.insufficientClosedBars))
@@ -208,8 +277,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
         ])
-        let result = await AgentCachedAnalysisRunner.run(
-            security: shenzhen,
+        let result = await AgentAnalysisRunner.run(
             settings: coreSettings(),
             cancel: CancelToken(),
             callbacks: StreamCallbacks(),
@@ -233,10 +301,9 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         client: AgentReplayStreamingClient,
         constructed: inout Int,
         onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
-    ) async -> AgentCachedAnalysisResult {
+    ) async -> AgentAnalysisResult {
         let counter = CallCounter()
-        let result = await AgentCachedAnalysisRunner.run(
-            security: shenzhen,
+        let result = await AgentAnalysisRunner.run(
             settings: coreSettings(),
             cancel: CancelToken(),
             callbacks: StreamCallbacks(),

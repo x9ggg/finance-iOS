@@ -111,13 +111,13 @@ struct AgentConversationView: View {
                         rewriteBlock
                     }
                     if let blockedMessage {
-                        Text(LocalizedStringKey(blockedMessage))
+                        Text(AgentAnalysisPipelinePresentation.localizedFailureMessage(blockedMessage))
                             .font(DesignTypography.text(size: 13, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .accessibilityIdentifier("agent.conversation.blocked")
                     }
                     if let statusMessage, blockedMessage == nil, noPlan == nil, !showsConclusion {
-                        Text(LocalizedStringKey(statusMessage))
+                        Text(AgentAnalysisPipelinePresentation.localizedFailureMessage(statusMessage))
                             .font(DesignTypography.text(size: 12, weight: .medium))
                             .foregroundStyle(DesignTokens.fg3)
                     }
@@ -298,10 +298,8 @@ struct AgentConversationView: View {
                 }
             }
         )
-        let result = await AgentCachedAnalysisRunner.run(
-            security: security,
+        let result = await AgentAnalysisRunner.run(
             settings: core,
-            cache: .shared,
             cancel: token,
             callbacks: callbacks,
             load: {

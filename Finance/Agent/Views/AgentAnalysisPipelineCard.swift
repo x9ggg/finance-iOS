@@ -72,6 +72,21 @@ private struct AgentAnalysisPipelineRow: View {
     }
 }
 
+enum AgentAnalysisPipelineStatusTone: String, Sendable, Equatable {
+    case waiting
+    case skipped
+    case inProgress
+    case completed
+    case failed
+}
+
+enum AgentAnalysisPipelineToneColor: String, Sendable, Equatable {
+    case low
+    case blue
+    case green
+    case red
+}
+
 enum AgentAnalysisPipelinePresentation {
     static func title(_ step: AgentAnalysisPipelineStep) -> LocalizedStringKey {
         switch step {
@@ -92,10 +107,12 @@ enum AgentAnalysisPipelinePresentation {
         case .skipped:
             return String(localized: "已跳过")
         case .failed:
-            if let detail = status.detail, !detail.isEmpty { return detail }
+            if case .failure(let message) = status.detail, !message.isEmpty {
+                return localizedFailureMessage(message)
+            }
             return String(localized: "失败")
         case .completed:
-            return completedDetail(step: step, detail: status.detail)
+            return completedDetail(detail: status.detail)
         }
     }
 
@@ -104,43 +121,82 @@ enum AgentAnalysisPipelinePresentation {
     }
 
     static func indicatorColor(_ state: AgentAnalysisPipelineStepState) -> Color {
-        switch state {
-        case .waiting: return DesignTokens.raised
-        case .inProgress, .completed: return DesignTokens.acc
-        case .skipped: return DesignTokens.line2
-        case .failed: return DesignTokens.amber
+        switch toneColorRole(state) {
+        case .low:
+            return state == .waiting ? DesignTokens.raised : DesignTokens.line2
+        case .blue:
+            return DesignTokens.acc
+        case .green:
+            return DesignTokens.gainLossColor(for: .green)
+        case .red:
+            return DesignTokens.gainLossColor(for: .red)
         }
     }
 
     static func titleColor(_ state: AgentAnalysisPipelineStepState) -> Color {
-        switch state {
-        case .waiting, .skipped: return DesignTokens.fg3
-        case .inProgress, .completed: return DesignTokens.fg
-        case .failed: return DesignTokens.amber
+        switch toneColorRole(state) {
+        case .low: return DesignTokens.fg3
+        case .blue: return DesignTokens.fg
+        case .green: return DesignTokens.gainLossColor(for: .green)
+        case .red: return DesignTokens.gainLossColor(for: .red)
         }
     }
 
     static func detailColor(_ state: AgentAnalysisPipelineStepState) -> Color {
-        switch state {
-        case .failed: return DesignTokens.amber
-        case .inProgress: return DesignTokens.acc
-        default: return DesignTokens.fg2
+        switch toneColorRole(state) {
+        case .low: return DesignTokens.fg2
+        case .blue: return DesignTokens.acc
+        case .green: return DesignTokens.gainLossColor(for: .green)
+        case .red: return DesignTokens.gainLossColor(for: .red)
         }
     }
 
-    private static func completedDetail(step: AgentAnalysisPipelineStep, detail: String?) -> String {
-        guard let detail, !detail.isEmpty else {
-            return String(localized: "完成")
+    static func statusTone(_ state: AgentAnalysisPipelineStepState) -> AgentAnalysisPipelineStatusTone {
+        switch state {
+        case .waiting: return .waiting
+        case .skipped: return .skipped
+        case .inProgress: return .inProgress
+        case .completed: return .completed
+        case .failed: return .failed
         }
-        if step == .stage1, detail == "建议观望" || detail == "完成 · 建议观望" {
-            return String(localized: "完成 · 建议观望")
+    }
+
+    static func toneColorRole(_ state: AgentAnalysisPipelineStepState) -> AgentAnalysisPipelineToneColor {
+        switch state {
+        case .waiting, .skipped: return .low
+        case .inProgress: return .blue
+        case .completed: return .green
+        case .failed: return .red
         }
-        if step == .dailyKline, let count = Int(detail) {
+    }
+
+    private static func completedDetail(detail: AgentAnalysisPipelineStepDetail?) -> String {
+        guard let detail else { return String(localized: "完成") }
+        switch detail {
+        case .candleCount(let count):
             return String(format: String(localized: "已取 %lld 根"), Int64(count))
-        }
-        if detail == "部分完成" {
+        case .partial:
             return String(localized: "部分完成")
+        case .watchAndWait:
+            return String(localized: "完成 · 建议观望")
+        case .skipped:
+            return String(localized: "已跳过")
+        case .failure(let message):
+            return localizedFailureMessage(message)
         }
-        return detail
+    }
+
+    static func localizedFailureMessage(_ message: String) -> String {
+        switch message {
+        case "请先配置模型": return String(localized: "请先配置模型")
+        case "没有可用 K 线": return String(localized: "没有可用 K 线")
+        case "K 线时间戳乱序，没有可用分析序列":
+            return String(localized: "K 线时间戳乱序，没有可用分析序列")
+        case "K 线时间戳重复，没有可用分析序列":
+            return String(localized: "K 线时间戳重复，没有可用分析序列")
+        case "净化后没有可用 K 线": return String(localized: "净化后没有可用 K 线")
+        case "分析已取消": return String(localized: "分析已取消")
+        default: return String(localized: "失败")
+        }
     }
 }

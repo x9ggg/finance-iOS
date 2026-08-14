@@ -1518,9 +1518,18 @@ final class FinanceLaunchUITests: XCTestCase {
         }
 
         XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        let blocked = app.descendants(matching: .any)["agent.conversation.blocked"]
         XCTAssertTrue(
-            app.descendants(matching: .any)["agent.conversation.blocked"].waitForExistence(timeout: 8),
+            blocked.waitForExistence(timeout: 8),
             "Empty bars must surface a technical failure, not a diagnosis"
+        )
+        XCTAssertTrue(
+            blocked.label.localizedCaseInsensitiveContains("No usable"),
+            "English fixture must use the English failure resource: \(blocked.label)"
+        )
+        XCTAssertFalse(
+            blocked.label.contains("没有可用"),
+            "English fixture must not fall back to Chinese chrome: \(blocked.label)"
         )
         XCTAssertFalse(
             app.descendants(matching: .any)["agent.noplan.card"].waitForExistence(timeout: 1.5),
@@ -1535,6 +1544,7 @@ final class FinanceLaunchUITests: XCTestCase {
         let dailySpoken = "\(daily.label) \(daily.value ?? "")"
         XCTAssertTrue(
             dailySpoken.localizedCaseInsensitiveContains("Failed")
+                || dailySpoken.localizedCaseInsensitiveContains("No usable")
                 || dailySpoken.contains("失败")
                 || dailySpoken.contains("没有可用"),
             "Daily K-line row must expose a failure label: \(dailySpoken)"
@@ -1826,13 +1836,21 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(headerSubtitle.waitForExistence(timeout: 3))
         XCTAssertFalse(headerTitle.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         XCTAssertTrue(
-            headerSubtitle.label.contains("000001") || headerSubtitle.label.contains("deepseek"),
-            "Header subtitle must show the live market/code/model: \(headerSubtitle.label)"
+            headerSubtitle.label.contains("深"),
+            "Header subtitle must show the live market: \(headerSubtitle.label)"
+        )
+        XCTAssertTrue(
+            headerSubtitle.label.contains("000001"),
+            "Header subtitle must show the live code: \(headerSubtitle.label)"
         )
         XCTAssertTrue(app.descendants(matching: .any)["agent.pipeline"].waitForExistence(timeout: 3))
         let model = app.descendants(matching: .any)["agent.pipeline.model"]
         XCTAssertTrue(model.waitForExistence(timeout: 3))
         XCTAssertFalse(model.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        XCTAssertTrue(
+            headerSubtitle.label.contains(model.label),
+            "Header subtitle must show the configured model: \(headerSubtitle.label), model row: \(model.label)"
+        )
 
         for step in ["configuration", "dailyKline", "localFeatures", "stage1", "stage2"] {
             let row = app.descendants(matching: .any)["agent.pipeline.\(step)"]

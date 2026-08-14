@@ -7,9 +7,16 @@ struct MappedRepositoryKlines: Equatable, Sendable {
     var rawHighBelowLow: Bool
     var rawNonFiniteOHLC: Bool
     var hasFormingHead: Bool
+    var sourceIssues: [DataQualityIssue]
 }
 
 enum RepositoryKlineMapping {
+    private struct IndexedRepositoryBar {
+        let sourceIndex: Int
+        let timestamp: Double
+        let bar: KLineBar
+    }
+
     static let period: KLinePeriod = .day
     /// Eligible snapshot window. Fetch asks for one extra bar so a forming head can be dropped.
     static let requiredClosedBarCount = 120
@@ -61,9 +68,54 @@ enum RepositoryKlineMapping {
         )
     }
 
-    /// Field map only. Does not sort or drop duplicates; Core must still see those defects.
+    /// Canonicalise the Repository response before the Core quality gate sees it.
+    ///
+    /// The Repository normally returns oldest-first, but a public source can return
+    /// a recoverable permutation or duplicate timestamp. Keep one deterministic bar
+    /// per timestamp: the last occurrence in the original response wins, then sort
+    /// chronologically and reverse for the Core's newest-first contract. The source
+    /// defects are retained separately so diagnostics do not disappear after repair.
     static func mapBars(_ bars: [KLineBar], market: Market, now: Date) -> MappedRepositoryKlines {
-        var engineBars: [KlineBar] = bars.reversed().map { bar in
+        let indexed = bars.enumerated().compactMap { index, bar -> IndexedRepositoryBar? in
+            guard let timestamp = canonicalTimestampMilliseconds(for: bar) else { return nil }
+            return IndexedRepositoryBar(sourceIndex: index, timestamp: timestamp, bar: bar)
+        }
+        let sorted = indexed.sorted {
+            if $0.timestamp == $1.timestamp { return $0.sourceIndex < $1.sourceIndex }
+            return $0.timestamp < $1.timestamp
+        }
+
+        // Last response entry wins for an identical timestamp. This is stable for
+        // a fixed provider payload and avoids sending duplicate bars to the Core.
+        var uniqueChronological: [IndexedRepositoryBar] = []
+        uniqueChronological.reserveCapacity(sorted.count)
+        for item in sorted {
+            if let last = uniqueChronological.last, last.timestamp == item.timestamp {
+                uniqueChronological[uniqueChronological.index(before: uniqueChronological.endIndex)] = item
+            } else {
+                uniqueChronological.append(item)
+            }
+        }
+
+        let newestDate = uniqueChronological.last.map {
+            Date(timeIntervalSince1970: $0.timestamp / 1_000)
+        }
+        let formingCandidate = newestDate.map {
+            isFormingDailyHead(headDate: $0, market: market, now: now)
+        } ?? false
+        let analysisCount = formingCandidate ? fetchBarCount : requiredClosedBarCount
+        let analysisChronological = Array(uniqueChronological.suffix(analysisCount))
+        let selectedChronological = Array(uniqueChronological.suffix(fetchBarCount))
+        let selectedTimestamps = Set(analysisChronological.map { Int64($0.timestamp) })
+        let selectedSource = indexed.filter { selectedTimestamps.contains(Int64($0.timestamp)) }
+        let sourceIssues = timestampIssues(in: selectedSource)
+        let windowDefects = sourceDefects(in: selectedSource.map { $0.bar })
+
+        let sanitizedChronological = selectedChronological.compactMap { sanitize($0.bar) }
+        let hasFormingHead = formingCandidate
+            && sanitizedChronological.last?.date == newestDate
+
+        var engineBars: [KlineBar] = sanitizedChronological.reversed().map { bar in
             KlineBar(
                 seq: 0,
                 tsOpen: bar.date.timeIntervalSince1970 * 1_000,
@@ -78,11 +130,7 @@ enum RepositoryKlineMapping {
             )
         }
 
-        var hasFormingHead = false
-        if var head = engineBars.first,
-           let newestDate = bars.last?.date,
-           isFormingDailyHead(headDate: newestDate, market: market, now: now) {
-            hasFormingHead = true
+        if hasFormingHead, var head = engineBars.first {
             head.closed = false
             engineBars[0] = head
         }
@@ -100,12 +148,12 @@ enum RepositoryKlineMapping {
             engineBars[index] = engineBars[index].normalized()
         }
 
-        let windowDefects = sourceDefects(in: repositoryBarsMatchingGateInput(bars, hasFormingHead: hasFormingHead))
         return MappedRepositoryKlines(
             bars: engineBars,
             rawHighBelowLow: windowDefects.rawHighBelowLow,
             rawNonFiniteOHLC: windowDefects.rawNonFiniteOHLC,
-            hasFormingHead: hasFormingHead
+            hasFormingHead: hasFormingHead,
+            sourceIssues: sourceIssues
         )
     }
 
@@ -136,6 +184,62 @@ enum RepositoryKlineMapping {
             }
         }
         return (rawHighBelowLow, rawNonFiniteOHLC)
+    }
+
+    private static func canonicalTimestampMilliseconds(for bar: KLineBar) -> Double? {
+        let seconds = bar.date.timeIntervalSince1970
+        guard seconds.isFinite, seconds > 0 else { return nil }
+        return seconds * 1_000
+    }
+
+    private static func timestampIssues(in bars: [IndexedRepositoryBar]) -> [DataQualityIssue] {
+        var issues: [DataQualityIssue] = []
+        var seen = Set<Int64>()
+        var previous: IndexedRepositoryBar?
+        for item in bars {
+            let timestamp = Int64(item.timestamp)
+            if !seen.insert(timestamp).inserted,
+               !issues.contains(where: { $0.code == .duplicateTimestamps }) {
+                issues.append(DataQualityIssue(
+                    code: .duplicateTimestamps,
+                    message: "重复时间戳 \(timestamp)（UTC epoch ms），已按确定性规则保留一根"
+                ))
+            }
+            if let previous, item.timestamp < previous.timestamp,
+               !issues.contains(where: { $0.code == .outOfOrderTimestamps }) {
+                issues.append(DataQualityIssue(
+                    code: .outOfOrderTimestamps,
+                    message: "时间戳乱序：\(Int64(previous.timestamp)) 之后出现更早的 \(timestamp)，已排序恢复"
+                ))
+            }
+            previous = item
+        }
+        return issues
+    }
+
+    private static func sanitize(_ bar: KLineBar) -> KLineBar? {
+        let values = [bar.open, bar.high, bar.low, bar.close].filter(\.isFinite)
+        guard !values.isEmpty else { return nil }
+
+        var high = bar.high.isFinite ? bar.high : (values.max() ?? 0)
+        var low = bar.low.isFinite ? bar.low : (values.min() ?? 0)
+        if high < low { swap(&high, &low) }
+        guard high.isFinite, low.isFinite else { return nil }
+
+        let fallback = bar.close.isFinite ? bar.close : (bar.open.isFinite ? bar.open : (low + high) / 2)
+        let open = min(max(bar.open.isFinite ? bar.open : fallback, low), high)
+        let close = min(max(bar.close.isFinite ? bar.close : open, low), high)
+        guard [open, high, low, close].allSatisfy(\.isFinite) else { return nil }
+
+        return KLineBar(
+            date: bar.date,
+            open: open,
+            high: high,
+            low: low,
+            close: close,
+            volume: bar.volume.isFinite ? max(0, bar.volume) : 0,
+            amount: bar.amount?.isFinite == true ? max(0, bar.amount!) : 0
+        )
     }
 
     /// Daily repo timestamps are exchange midnights. Core `isBarStillForming("1d")` uses +24h, not session close.

@@ -28,6 +28,8 @@ struct AgentAnalysisCacheEntry: Sendable {
     var stage2RawResponse: String?
 }
 
+/// Maintenance-only store retained for explicit user cache clearing. The analysis
+/// runner never reads from or writes to this store, so it cannot restore a visit.
 actor AgentAnalysisResultCache {
     static let shared = AgentAnalysisResultCache()
 
@@ -85,18 +87,15 @@ enum AgentAnalysisTradingDay {
     }
 }
 
-enum AgentCachedAnalysisResult: Sendable {
+enum AgentAnalysisResult: Sendable {
     case failed(String)
     case finished(closedBarCount: Int, outcome: AnalysisOutcome)
     case locallyCompleted(closedBarCount: Int, snapshot: AnalysisSnapshot)
 }
 
-enum AgentCachedAnalysisRunner {
+enum AgentAnalysisRunner {
     static func run(
-        security: SecurityID,
         settings: AgentCoreSettings,
-        now: Date = Date(),
-        cache: AgentAnalysisResultCache = .shared,
         cancel: CancelToken,
         callbacks: StreamCallbacks,
         load: () async throws -> AgentSnapshotLoadResult,
@@ -106,23 +105,22 @@ enum AgentCachedAnalysisRunner {
         session: AgentAnalysisRunSession? = nil,
         generation: Int = 0,
         onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
-    ) async -> AgentCachedAnalysisResult {
-        _ = (security, now, cache)
+    ) async -> AgentAnalysisResult {
         let box = ProgressBox(onProgress: onProgress)
 
         func publish() async {
             await session?.acceptProgress(box.snapshot(), generation: generation)
         }
 
-        func finish(_ result: AgentCachedAnalysisResult) async -> AgentCachedAnalysisResult {
+        func finish(_ result: AgentAnalysisResult) async -> AgentAnalysisResult {
             await publish()
             await session?.acceptResult(result, generation: generation)
             return result
         }
 
-        func abort(_ message: String, failing step: AgentAnalysisPipelineStep) async -> AgentCachedAnalysisResult {
+        func abort(_ message: String, failing step: AgentAnalysisPipelineStep) async -> AgentAnalysisResult {
             box.mutate { progress in
-                progress.update(step, state: .failed, detail: message)
+                progress.update(step, state: .failed, detail: .failure(message))
                 progress.skipRemaining(after: step)
             }
             return await finish(.failed(message))
@@ -168,7 +166,7 @@ enum AgentCachedAnalysisRunner {
         case .eligible(let snapshot, let closedBarCount, let diagnostics):
             box.mutate {
                 $0.setDiagnostics(diagnostics)
-                $0.update(.dailyKline, state: .completed, detail: String(closedBarCount))
+                $0.update(.dailyKline, state: .completed, detail: .candleCount(closedBarCount))
             }
             await publish()
 
@@ -180,7 +178,7 @@ enum AgentCachedAnalysisRunner {
             _ = snapshot.asKlineFrame()
             if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
                 box.mutate { progress in
-                    progress.update(.localFeatures, state: .completed, detail: "部分完成")
+                    progress.update(.localFeatures, state: .completed, detail: .partial)
                     progress.update(.stage1, state: .skipped)
                     progress.update(.stage2, state: .skipped)
                 }
@@ -215,42 +213,42 @@ enum AgentCachedAnalysisRunner {
     private static func seal(
         _ result: AgentAnalysisSessionResult,
         box: ProgressBox
-    ) -> AgentCachedAnalysisResult {
+    ) -> AgentAnalysisResult {
         switch result {
         case .failed(let message):
             box.mutate { progress in
-                progress.failInFlight(detail: message)
+                progress.failInFlight(detail: .failure(message))
                 if progress.status(for: .stage1).state == .waiting {
-                    progress.update(.stage1, state: .failed, detail: message)
+                    progress.update(.stage1, state: .failed, detail: .failure(message))
                     progress.update(.stage2, state: .skipped)
                 } else if progress.status(for: .stage2).state == .waiting
                     || progress.status(for: .stage2).state == .inProgress {
-                    progress.update(.stage2, state: .failed, detail: message)
+                    progress.update(.stage2, state: .failed, detail: .failure(message))
                 }
             }
             return .failed(message)
         case .finished(let closedBarCount, let outcome):
             if outcome.terminalStatus?.rawValue == "cancelled" {
-                box.mutate { $0.failInFlight(detail: "分析已取消") }
+                box.mutate { $0.failInFlight(detail: .failure("分析已取消")) }
                 return .failed("分析已取消")
             }
             if outcome.terminalStatus?.rawValue == "failed" {
                 let message = outcome.errorMessage ?? "分析失败"
                 box.mutate { progress in
                     if outcome.stage1 == nil {
-                        progress.update(.stage1, state: .failed, detail: message)
+                        progress.update(.stage1, state: .failed, detail: .failure(message))
                         progress.update(.stage2, state: .skipped)
                     } else {
                         progress.update(.stage1, state: .completed)
-                        progress.update(.stage2, state: .failed, detail: message)
+                        progress.update(.stage2, state: .failed, detail: .failure(message))
                     }
                 }
                 return .finished(closedBarCount: closedBarCount, outcome: outcome)
             }
             box.mutate { progress in
                 if outcome.gateShortcircuited {
-                    progress.update(.stage1, state: .completed, detail: "建议观望")
-                    progress.update(.stage2, state: .skipped, detail: "已跳过")
+                    progress.update(.stage1, state: .completed, detail: .watchAndWait)
+                    progress.update(.stage2, state: .skipped, detail: .skipped)
                 } else {
                     progress.update(.stage1, state: .completed)
                     progress.update(.stage2, state: .completed)
@@ -290,7 +288,7 @@ enum AgentCachedAnalysisRunner {
                 case .stage1Done:
                     progress.update(.stage1, state: .completed)
                 case .stage1Failed(let message):
-                    progress.update(.stage1, state: .failed, detail: message)
+                    progress.update(.stage1, state: .failed, detail: .failure(message))
                     progress.update(.stage2, state: .skipped)
                 case .stage2Started:
                     progress.update(.stage2, state: .inProgress)
@@ -301,11 +299,11 @@ enum AgentCachedAnalysisRunner {
                         progress.update(.stage2, state: .completed)
                     }
                 case .stage2Failed(let message):
-                    progress.update(.stage2, state: .failed, detail: message)
+                    progress.update(.stage2, state: .failed, detail: .failure(message))
                 case .cancelled:
-                    progress.failInFlight(detail: "分析已取消")
+                    progress.failInFlight(detail: .failure("分析已取消"))
                 case .insufficientData(let message):
-                    progress.update(.localFeatures, state: .failed, detail: message)
+                    progress.update(.localFeatures, state: .failed, detail: .failure(message))
                     progress.update(.stage1, state: .skipped)
                     progress.update(.stage2, state: .skipped)
                 case .runCreated, .recordSaved:

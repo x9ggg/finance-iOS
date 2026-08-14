@@ -64,4 +64,5 @@ Bridge 在不改 Core `DataQualityGate` 的前提下重映射非阻断质量问�
 实现 SHA：`bb2f83bbd7d7dc6b83871a2ef5f2e0163119f08f`  
 独立定向验收：PASS（`/tmp/finance-refresh-ticket02-verify.xcresult`，60/60）
 
+Map context: [map.md#ticket-02](../map.md#ticket-02)
 
