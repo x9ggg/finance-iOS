@@ -73,8 +73,10 @@ struct RootTabView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var watchlist: WatchlistStore
     @State private var selectedSection: AppSection = .home
+    @State private var lockedSection: AppSection = .home
     @State private var shellReadyMetric = "pending"
     @State private var shellContentReady = false
+    @State private var hidesAppTabBar = false
 
     var body: some View {
 #if DEBUG
@@ -129,10 +131,22 @@ struct RootTabView: View {
                     .accessibilityHidden(true)
             }
         }
+        .environment(\.hidesAppTabBar, $hidesAppTabBar)
+        .onPreferenceChange(HidesAppTabBarPreference.self) { hidesAppTabBar = $0 }
+        .onChange(of: hidesAppTabBar) { hidden in
+            if hidden { lockedSection = selectedSection }
+        }
+        .onChange(of: selectedSection) { newValue in
+            if hidesAppTabBar, newValue != lockedSection {
+                selectedSection = lockedSection
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            AppTabBar(selection: $selectedSection)
-                .frame(maxWidth: AppLayout.maximumColumnWidth)
-                .frame(maxWidth: .infinity)
+            if !hidesAppTabBar {
+                AppTabBar(selection: $selectedSection)
+                    .frame(maxWidth: AppLayout.maximumColumnWidth)
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 

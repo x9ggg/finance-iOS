@@ -99,11 +99,16 @@ struct AgentFollowUpTranscript: View {
 struct AgentFollowUpInputBar: View {
     @Binding var draft: String
     var isEnabled: Bool
+    var placeholder: LocalizedStringKey = "继续追问"
     var onSubmit: () -> Void
 
+    private var canSend: Bool {
+        isEnabled && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            TextField("继续追问", text: $draft, axis: .vertical)
+        HStack(spacing: 10) {
+            TextField(placeholder, text: $draft, axis: .vertical)
                 .font(DesignTypography.text(size: 13, weight: .regular))
                 .foregroundStyle(DesignTokens.fg)
                 .lineLimit(1...4)
@@ -111,23 +116,34 @@ struct AgentFollowUpInputBar: View {
                 .disableAutocorrection(true)
                 .submitLabel(.send)
                 .onSubmit(onSubmit)
+                .disabled(!isEnabled)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(DesignTokens.raised)
+                .clipShape(Capsule())
                 .accessibilityIdentifier("agent.followup.input")
-            Button("发送", action: onSubmit)
-                .font(DesignTypography.text(size: 13, weight: .semibold))
-                .foregroundStyle(isEnabled && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? DesignTokens.acc
-                    : DesignTokens.fg3)
-                .disabled(!isEnabled || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityIdentifier("agent.followup.send")
+
+            Button(action: onSubmit) {
+                Image(systemName: "arrow.up")
+                    .font(DesignTypography.text(size: 15, weight: .bold))
+                    .foregroundStyle(DesignTokens.accInk)
+                    .frame(width: 36, height: 36)
+                    .background(canSend ? DesignTokens.acc : DesignTokens.fg3)
+                    .clipShape(Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSend)
+            .accessibilityLabel(Text("发送"))
+            .accessibilityIdentifier("agent.followup.send")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(DesignTokens.panel)
         .overlay(alignment: .top) {
-            Rectangle()
-                .fill(DesignTokens.line)
-                .frame(height: 1)
+            AppHairlineDivider()
         }
+        .accessibilityElement(children: .contain)
     }
 }

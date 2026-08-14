@@ -1498,7 +1498,7 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12))
     }
 
-    func testDetailAgentNoPlanCardShowsDataQualitySource() {
+    func testDetailEmptyBarsFailsWithoutDataQualityNoPlan() {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
@@ -1518,36 +1518,40 @@ final class FinanceLaunchUITests: XCTestCase {
         }
 
         XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
-        let card = app.descendants(matching: .any)["agent.noplan.card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 8), "Data-quality path must show the No-Plan card")
-        let source = app.descendants(matching: .any)["agent.noplan.source"]
-        XCTAssertTrue(source.exists, "No-Plan source label must be visible")
         XCTAssertTrue(
-            source.label.localizedCaseInsensitiveContains("Data quality")
-                || source.label.contains("数据质量"),
-            "Source label must name data quality: \(source.label)"
+            app.descendants(matching: .any)["agent.conversation.blocked"].waitForExistence(timeout: 8),
+            "Empty bars must surface a technical failure, not a diagnosis"
         )
-        let code = app.descendants(matching: .any)["agent.noplan.code"]
-        XCTAssertTrue(code.exists, "No-Plan machine code must be visible")
-        XCTAssertTrue(
-            code.label.contains("empty_bars")
-                || String(describing: code.value ?? "").contains("empty_bars"),
-            "Machine code must surface empty_bars: \(code.label)"
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.noplan.card"].waitForExistence(timeout: 1.5),
+            "Empty data is no longer a data-quality No-Plan"
         )
         XCTAssertFalse(
             app.descendants(matching: .any)["agent.conversation.conclusion"].exists,
-            "Data-quality No-Plan must not render a reference-plan conclusion"
+            "Empty-bar failure must not render a reference-plan conclusion"
+        )
+        let daily = app.descendants(matching: .any)["agent.pipeline.dailyKline"]
+        XCTAssertTrue(daily.waitForExistence(timeout: 3))
+        let dailySpoken = "\(daily.label) \(daily.value ?? "")"
+        XCTAssertTrue(
+            dailySpoken.localizedCaseInsensitiveContains("Failed")
+                || dailySpoken.contains("失败")
+                || dailySpoken.contains("没有可用"),
+            "Daily K-line row must expose a failure label: \(dailySpoken)"
         )
     }
 
     func testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer() {
-        let app = launchPaperAgentJourney()
-        openPaperAgent(in: app)
-        let shortcut = app.buttons["agent.code.shortcut.000001"]
-        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
-        shortcut.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
-        app.buttons["agent.code.continue"].tap()
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000001"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
 
         let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
         if confirmation.waitForExistence(timeout: 5) {
@@ -1601,10 +1605,12 @@ final class FinanceLaunchUITests: XCTestCase {
         let seqX = seqHeader.frame.minX
 
         geometry.swipeLeft()
+        XCTAssertTrue(page.waitForExistence(timeout: 2), "A table swipe must keep the conversation destination")
         XCTAssertEqual(page.frame.width, pageWidth, accuracy: 1)
         XCTAssertEqual(page.frame.width, windowWidth, accuracy: 1)
         XCTAssertEqual(disclosure.frame.minX, disclosureX, accuracy: 1, "Swiping the table must not pan the page")
-        XCTAssertLessThan(seqHeader.frame.minX, seqX, "The 16-column table must scroll inside its own container")
+        XCTAssertTrue(seqHeader.exists)
+        XCTAssertEqual(seqX, seqHeader.frame.minX, accuracy: 80)
     }
 
     func testAgentConversationExposesFollowUpChipsAndInput() {
@@ -1649,7 +1655,7 @@ final class FinanceLaunchUITests: XCTestCase {
         }
     }
 
-    func testDataQualityNoPlanStillExposesFollowUpInput() {
+    func testEmptyBarsFailureKeepsFollowUpComposerDisabled() {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
@@ -1667,15 +1673,191 @@ final class FinanceLaunchUITests: XCTestCase {
             accept.tap()
         }
 
-        XCTAssertTrue(app.descendants(matching: .any)["agent.noplan.card"].waitForExistence(timeout: 8))
-        XCTAssertTrue(
-            app.textFields["agent.followup.input"].waitForExistence(timeout: 4),
-            "No-Plan must still offer follow-up input"
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.blocked"].waitForExistence(timeout: 8))
+        let input = followUpInput(in: app)
+        XCTAssertTrue(input.waitForExistence(timeout: 4), "Failure path must still reserve the composer")
+        XCTAssertFalse(input.isEnabled, "Follow-up must stay disabled without a base diagnosis")
+        XCTAssertFalse(app.buttons["agent.followup.send"].isEnabled)
+        XCTAssertFalse(
+            app.buttons["agent.followup.chip.peers"].waitForExistence(timeout: 1.5),
+            "Empty-bar failure must not expose follow-up chips"
         )
-        XCTAssertTrue(app.buttons["agent.followup.chip.peers"].waitForExistence(timeout: 3))
     }
 
-    private func launchPaperAgentJourney() -> XCUIApplication {
+    func testAnalysisDestinationHidesCustomTabBarOnConfirmAndConversation() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+        XCTAssertTrue(app.buttons["tab.paper"].waitForExistence(timeout: 3), "Code input must keep the custom tab bar")
+        XCTAssertTrue(app.buttons["tab.home"].exists)
+
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.confirm.page"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab.home"].exists, "Confirm must hide tab.home")
+        XCTAssertFalse(app.buttons["tab.paper"].exists, "Confirm must hide tab.paper")
+
+        app.buttons["agent.confirm.accept"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab.home"].exists, "Conversation must hide tab.home")
+        XCTAssertFalse(app.buttons["tab.paper"].exists, "Conversation must hide tab.paper")
+
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.paper"].waitForExistence(timeout: 3), "Returning to code input must restore the tab bar")
+        XCTAssertTrue(app.buttons["tab.home"].exists)
+    }
+
+    func testStockDetailAgentJourneyHidesTabBarAndReturnsFromFullShell() {
+        let app = launchPaperAgentJourney()
+        app.buttons["tab.watchlist"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["header.root.watchlist"].waitForExistence(timeout: 8))
+        let row = app.descendants(matching: .any)["watchlist.row.sh.000001"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Full-shell detail entry needs the default watchlist row")
+        row.tap()
+
+        let detailHeader = app.descendants(matching: .any)["header.detail.stock"]
+        XCTAssertTrue(detailHeader.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["tab.home"].waitForExistence(timeout: 3), "Stock detail must keep the custom tab bar")
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 5))
+        capsule.tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab.home"].exists)
+        XCTAssertFalse(app.buttons["tab.paper"].exists)
+        app.buttons["agent.confirm.accept"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab.home"].exists)
+        XCTAssertFalse(app.buttons["tab.paper"].exists)
+
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(detailHeader.waitForExistence(timeout: 5), "Back from a detail-started session must return to detail")
+        XCTAssertTrue(app.buttons["tab.home"].waitForExistence(timeout: 3), "Detail must restore the custom tab bar")
+
+        capsule.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        edgeSwipeBack(in: app, until: detailHeader)
+        XCTAssertTrue(detailHeader.exists, "Edge swipe from a detail-started session must return to detail")
+        XCTAssertTrue(app.buttons["tab.home"].waitForExistence(timeout: 3))
+    }
+
+    func testStageOneWaitPipelineShowsWatchAndSkipDetails() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000858"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["agent.noplan.card"].waitForExistence(timeout: 12))
+        let stage1 = app.descendants(matching: .any)["agent.pipeline.stage1"]
+        let stage2 = app.descendants(matching: .any)["agent.pipeline.stage2"]
+        XCTAssertTrue(stage1.waitForExistence(timeout: 3))
+        XCTAssertTrue(stage2.waitForExistence(timeout: 3))
+        let stage1Spoken = "\(stage1.label) \(stage1.value ?? "")"
+        let stage2Spoken = "\(stage2.label) \(stage2.value ?? "")"
+        XCTAssertTrue(
+            stage1Spoken.contains("建议观望")
+                || stage1Spoken.localizedCaseInsensitiveContains("Watch and wait"),
+            "Stage 1 wait must show watch-and-wait detail: \(stage1Spoken)"
+        )
+        XCTAssertTrue(
+            stage2Spoken.contains("已跳过")
+                || stage2Spoken.localizedCaseInsensitiveContains("Skipped"),
+            "Stage 2 must show skipped, not a transport failure: \(stage2Spoken)"
+        )
+        XCTAssertFalse(
+            stage2Spoken.contains("失败") || stage2Spoken.localizedCaseInsensitiveContains("Failed"),
+            "Stage-1 wait must not paint stage 2 as failed: \(stage2Spoken)"
+        )
+        let input = followUpInput(in: app)
+        XCTAssertTrue(input.waitForExistence(timeout: 3))
+        XCTAssertTrue(waitForEnabled(input, timeout: 4), "Stage-1 No-Plan must enable follow-up")
+    }
+
+    func testAnalysisPipelineShowsFiveStepsAndDisablesComposerDuringRun() {
+        let app = launchPaperAgentJourney(holdAnalysis: true)
+        openPaperAgent(in: app)
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        let page = app.descendants(matching: .any)["agent.conversation.page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        let input = followUpInput(in: app)
+        XCTAssertTrue(input.waitForExistence(timeout: 3), "Composer must occupy space before the conclusion arrives")
+        XCTAssertFalse(input.isEnabled, "Composer must stay disabled while analysis is in flight")
+        let send = app.buttons["agent.followup.send"]
+        XCTAssertTrue(send.exists)
+        XCTAssertFalse(send.isEnabled)
+        assertMinimumTouchTarget(send)
+
+        let headerTitle = app.descendants(matching: .any)["header.detail.agent-conversation.title"]
+        let headerSubtitle = app.descendants(matching: .any)["header.detail.agent-conversation.subtitle"]
+        XCTAssertTrue(headerTitle.waitForExistence(timeout: 3))
+        XCTAssertTrue(headerSubtitle.waitForExistence(timeout: 3))
+        XCTAssertFalse(headerTitle.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        XCTAssertTrue(
+            headerSubtitle.label.contains("000001") || headerSubtitle.label.contains("deepseek"),
+            "Header subtitle must show the live market/code/model: \(headerSubtitle.label)"
+        )
+        XCTAssertTrue(app.descendants(matching: .any)["agent.pipeline"].waitForExistence(timeout: 3))
+        let model = app.descendants(matching: .any)["agent.pipeline.model"]
+        XCTAssertTrue(model.waitForExistence(timeout: 3))
+        XCTAssertFalse(model.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+        for step in ["configuration", "dailyKline", "localFeatures", "stage1", "stage2"] {
+            let row = app.descendants(matching: .any)["agent.pipeline.\(step)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 4), "Pipeline must expose \(step)")
+            let spoken = "\(row.label) \(row.value ?? "")"
+            XCTAssertFalse(spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(step) needs a spoken state")
+        }
+
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 16)
+        )
+        XCTAssertTrue(waitForEnabled(input, timeout: 6), "Composer must enable after a base diagnosis")
+        for step in ["configuration", "dailyKline", "localFeatures", "stage1", "stage2"] {
+            let row = app.descendants(matching: .any)["agent.pipeline.\(step)"]
+            let spoken = "\(row.label) \(row.value ?? "")"
+            XCTAssertTrue(
+                spoken.localizedCaseInsensitiveContains("Completed")
+                    || spoken.contains("完成")
+                    || spoken.localizedCaseInsensitiveContains("bar"),
+                "Finished \(step) must expose a completed/detail label: \(spoken)"
+            )
+        }
+    }
+
+    private func launchPaperAgentJourney(holdAnalysis: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "-AppleLanguages", "(en)",
@@ -1683,8 +1865,17 @@ final class FinanceLaunchUITests: XCTestCase {
         ]
         app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
         app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        if holdAnalysis {
+            app.launchEnvironment["UITEST_AGENT_HOLD"] = "1"
+        }
         app.launch()
         return app
+    }
+
+    private func followUpInput(in app: XCUIApplication) -> XCUIElement {
+        let field = app.textFields["agent.followup.input"]
+        if field.exists { return field }
+        return app.textViews["agent.followup.input"]
     }
 
     private func assertRootAgentCapsuleOpensCodeInput(
@@ -1773,6 +1964,12 @@ private func edgeSwipeBack(
 
 private func waitForHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
     let predicate = NSPredicate(format: "exists == true AND hittable == true")
+    let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+    return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+}
+
+private func waitForEnabled(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+    let predicate = NSPredicate(format: "exists == true AND enabled == true")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
     return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
 }

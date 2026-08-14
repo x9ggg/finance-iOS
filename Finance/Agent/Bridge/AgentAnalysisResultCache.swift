@@ -248,10 +248,11 @@ enum AgentCachedAnalysisRunner {
                 return .finished(closedBarCount: closedBarCount, outcome: outcome)
             }
             box.mutate { progress in
-                progress.update(.stage1, state: .completed)
                 if outcome.gateShortcircuited {
-                    progress.update(.stage2, state: .skipped)
+                    progress.update(.stage1, state: .completed, detail: "建议观望")
+                    progress.update(.stage2, state: .skipped, detail: "已跳过")
                 } else {
+                    progress.update(.stage1, state: .completed)
                     progress.update(.stage2, state: .completed)
                 }
             }

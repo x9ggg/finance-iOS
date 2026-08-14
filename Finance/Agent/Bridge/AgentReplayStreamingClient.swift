@@ -5,6 +5,7 @@ struct AgentScriptedLLMReply: Sendable {
     var reasoning: String = ""
     var chunks: [String]?
     var error: LLMError?
+    var delayNanoseconds: UInt64 = 0
 }
 
 final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable {
@@ -43,6 +44,14 @@ final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable 
 
         if cancel.isCancelled { throw LLMError.cancelled }
         guard let reply else { throw LLMError.transport("replay exhausted") }
+        if reply.delayNanoseconds > 0 {
+            do {
+                try await Task.sleep(nanoseconds: reply.delayNanoseconds)
+            } catch is CancellationError {
+                throw LLMError.cancelled
+            }
+        }
+        if cancel.isCancelled { throw LLMError.cancelled }
         if let error = reply.error { throw error }
 
         if !reply.reasoning.isEmpty { onReasoning(reply.reasoning) }

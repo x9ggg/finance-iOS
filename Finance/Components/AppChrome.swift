@@ -9,10 +9,27 @@ private struct AppSectionSelectionKey: EnvironmentKey {
     static let defaultValue: Binding<AppSection> = .constant(.home)
 }
 
+private struct HidesAppTabBarBindingKey: EnvironmentKey {
+    static let defaultValue: Binding<Bool> = .constant(false)
+}
+
+enum HidesAppTabBarPreference: PreferenceKey {
+    static var defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 extension EnvironmentValues {
     var appSectionSelection: Binding<AppSection> {
         get { self[AppSectionSelectionKey.self] }
         set { self[AppSectionSelectionKey.self] = newValue }
+    }
+
+    var hidesAppTabBar: Binding<Bool> {
+        get { self[HidesAppTabBarBindingKey.self] }
+        set { self[HidesAppTabBarBindingKey.self] = newValue }
     }
 }
 
@@ -186,10 +203,12 @@ struct AppDetailPageHeader: View {
                     .foregroundStyle(DesignTokens.fg)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("header.detail.\(identifier).title")
                 subtitle
                     .font(DesignTypography.text(size: 11, weight: .medium))
                     .foregroundStyle(DesignTokens.fg2)
                     .lineLimit(1)
+                    .accessibilityIdentifier("header.detail.\(identifier).subtitle")
             }
 
             Spacer(minLength: 4)
@@ -285,6 +304,28 @@ extension View {
             identifier: identifier,
             actions: AnyView(actions())
         ))
+    }
+
+    func hidesAppTabBar(_ hidden: Bool = true) -> some View {
+        modifier(HidesAppTabBarModifier(hidden: hidden))
+    }
+}
+
+private struct HidesAppTabBarModifier: ViewModifier {
+    @Environment(\.hidesAppTabBar) private var hidesAppTabBar
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                Color.clear.preference(key: HidesAppTabBarPreference.self, value: hidden)
+            }
+            .onAppear {
+                if hidden { hidesAppTabBar.wrappedValue = true }
+            }
+            .onDisappear {
+                if hidden { hidesAppTabBar.wrappedValue = false }
+            }
     }
 }
 

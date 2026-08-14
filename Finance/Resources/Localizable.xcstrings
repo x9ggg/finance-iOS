@@ -1520,6 +1520,26 @@
         }
       }
     },
+    "分析管线": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis pipeline"
+          }
+        }
+      }
+    },
+    "分析进行中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis in progress"
+          }
+        }
+      }
+    },
     "分红": {
       "extractionState": "stale",
       "localizations": {
@@ -1972,6 +1992,16 @@
         }
       }
     },
+    "失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
     "好": {
       "localizations": {
         "en": {
@@ -1999,6 +2029,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quarterly"
+          }
+        }
+      }
+    },
+    "完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        }
+      }
+    },
+    "完成 · 建议观望": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed · Watch and wait"
           }
         }
       }
@@ -2133,6 +2183,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Market Closed"
+          }
+        }
+      }
+    },
+    "已跳过": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped"
           }
         }
       }
@@ -2346,6 +2406,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delayed ~"
+          }
+        }
+      }
+    },
+    "建议观望": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch and wait"
           }
         }
       }
@@ -3493,6 +3563,16 @@
         }
       }
     },
+    "本地特征计算": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local feature computation"
+          }
+        }
+      }
+    },
     "本地练习委托，不会发送到任何券商。": {
       "localizations": {
         "en": {
@@ -3635,6 +3715,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The module slot remains so missing HK/US capital-flow coverage is explicit."
+          }
+        }
+      }
+    },
+    "模型服务配置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model service setup"
           }
         }
       }
@@ -4583,6 +4673,16 @@
         }
       }
     },
+    "等待": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        }
+      }
+    },
     "策略": {
       "extractionState": "stale",
       "localizations": {
@@ -4994,6 +5094,16 @@
         }
       }
     },
+    "读取日 K": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read daily candles"
+          }
+        }
+      }
+    },
     "财务": {
       "extractionState": "stale",
       "localizations": {
@@ -5323,6 +5433,16 @@
         }
       }
     },
+    "进行中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        }
+      }
+    },
     "连板": {
       "localizations": {
         "en": {
@@ -5359,6 +5479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time & sales / Rankings / Sectors"
+          }
+        }
+      }
+    },
+    "部分完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partially complete"
           }
         }
       }
@@ -5449,6 +5579,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Long-press and drag to inspect any point"
+          }
+        }
+      }
+    },
+    "阶段一": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage 1"
+          }
+        }
+      }
+    },
+    "阶段二": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage 2"
           }
         }
       }

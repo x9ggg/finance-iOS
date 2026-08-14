@@ -142,7 +142,9 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertTrue(outcome.gateShortcircuited)
         let last = try XCTUnwrap(collector.snapshots.last)
         XCTAssertEqual(last.status(for: .stage1).state, .completed)
+        XCTAssertEqual(last.status(for: .stage1).detail, "建议观望")
         XCTAssertEqual(last.status(for: .stage2).state, .skipped)
+        XCTAssertEqual(last.status(for: .stage2).detail, "已跳过")
     }
 
     func testMissingModelConfigurationFailsBeforeLoadOrClient() async throws {

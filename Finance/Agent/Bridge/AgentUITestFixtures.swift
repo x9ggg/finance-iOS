@@ -39,22 +39,27 @@ enum AgentUITestFixtures {
     }
 
     static func makeReplayClient(for security: SecurityID = SecurityID(market: .sz, code: "000001")) -> AgentReplayStreamingClient {
+        let hold = holdDelayNanoseconds
         switch (security.market, security.code) {
         case (.sz, "000858"):
             return AgentReplayStreamingClient(replies: [
-                AgentScriptedLLMReply(content: waitStage1JSON),
+                AgentScriptedLLMReply(content: waitStage1JSON, delayNanoseconds: hold),
             ])
         case (.sh, "600519"):
             return AgentReplayStreamingClient(replies: [
-                AgentScriptedLLMReply(content: validStage1JSON),
+                AgentScriptedLLMReply(content: validStage1JSON, delayNanoseconds: hold),
                 AgentScriptedLLMReply(content: safetyVetoStage2JSON),
             ])
         default:
             return AgentReplayStreamingClient(replies: [
-                AgentScriptedLLMReply(content: validStage1JSON),
+                AgentScriptedLLMReply(content: validStage1JSON, delayNanoseconds: hold),
                 AgentScriptedLLMReply(content: validStage2JSON, chunks: tokenChunks(validStage2JSON)),
             ])
         }
+    }
+
+    private static var holdDelayNanoseconds: UInt64 {
+        ProcessInfo.processInfo.environment["UITEST_AGENT_HOLD"] == "1" ? 8_000_000_000 : 0
     }
 
     private static func closedRepositoryWindow(

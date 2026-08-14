@@ -4,6 +4,7 @@ struct AgentAnalysisFlowView: View {
     let security: SecurityID
     let name: String
 
+    @EnvironmentObject private var agentSettings: AgentSettingsStore
     @State private var confirmed: Bool
 
     init(security: SecurityID, name: String) {
@@ -23,18 +24,22 @@ struct AgentAnalysisFlowView: View {
                 }
             }
         }
+        .hidesAppTabBar()
         .appDetailChrome(
-            title: Text(confirmed ? LocalizedStringKey(name) : "数据出境确认"),
-            subtitle: Text(security.code),
+            title: headerTitle,
+            subtitle: headerSubtitle,
             identifier: confirmed ? "agent-conversation" : "agent-confirm"
         )
     }
-}
 
-private enum AgentPipelineStep: String {
-    case kline
-    case stage1
-    case stage2
+    private var headerTitle: Text {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Text(verbatim: trimmed.isEmpty ? security.code : trimmed)
+    }
+
+    private var headerSubtitle: Text {
+        Text(verbatim: "\(security.market.displayName) · \(security.code) · \(agentSettings.model)")
+    }
 }
 
 struct AgentConversationView: View {
@@ -47,8 +52,7 @@ struct AgentConversationView: View {
     @State private var cancelToken = CancelToken()
     @State private var analysisTask: Task<Void, Never>?
     @State private var runGeneration = 0
-    @State private var litSteps: Set<AgentPipelineStep> = []
-    @State private var klineCount: Int?
+    @State private var pipelineProgress = AgentAnalysisPipelineProgress.fresh()
     @State private var streamText = ""
     @State private var blockedMessage: String?
     @State private var showsConclusion = false
@@ -62,7 +66,6 @@ struct AgentConversationView: View {
     @State private var retainedOutcome: AnalysisOutcome?
     @State private var basisModel: AgentBasisDisclosureModel?
     @State private var basisExpanded = false
-    @State private var pageWidth: CGFloat = 0
     @State private var askedSuggestionIDs: Set<String> = []
     @State private var followUpDraft = ""
     @State private var followUpTurns: [AgentFollowUpTurn] = []
@@ -76,89 +79,87 @@ struct AgentConversationView: View {
     @State private var analysisSession = AgentAnalysisRunSession()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                pipeline
-                if let basisModel {
-                    AgentBasisDisclosureView(
-                        model: basisModel,
-                        contentWidth: max(pageWidth - 32, 0),
-                        isExpanded: $basisExpanded
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    AgentAnalysisPipelineCard(
+                        progress: pipelineProgress,
+                        modelName: agentSettings.model
                     )
-                }
-                if !streamText.isEmpty {
-                    Text(streamText)
-                        .font(DesignTypography.text(size: 13, weight: .regular))
-                        .foregroundStyle(DesignTokens.fg)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("agent.conversation.stream")
-                }
-                if let diagnosis {
-                    diagnosisBlock(diagnosis)
-                }
-                if let noPlan {
-                    AgentNoPlanCard(model: noPlan)
-                }
-                if !rewrites.isEmpty {
-                    rewriteBlock
-                }
-                if let blockedMessage {
-                    Text(LocalizedStringKey(blockedMessage))
-                        .font(DesignTypography.text(size: 13, weight: .medium))
-                        .foregroundStyle(DesignTokens.amber)
-                        .accessibilityIdentifier("agent.conversation.blocked")
-                }
-                if let statusMessage, blockedMessage == nil, noPlan == nil, !showsConclusion {
-                    Text(LocalizedStringKey(statusMessage))
-                        .font(DesignTypography.text(size: 12, weight: .medium))
-                        .foregroundStyle(DesignTokens.fg3)
-                }
-                if showsConclusion {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(AgentReferencePlanCopy.planLabel)
-                            .font(DesignTypography.text(size: 12, weight: .semibold))
-                            .foregroundStyle(DesignTokens.amber)
-                            .accessibilityIdentifier("agent.conversation.plan-label")
-                        Text(AgentReferencePlanCopy.disclaimer)
-                            .font(DesignTypography.text(size: 11, weight: .medium))
-                            .foregroundStyle(DesignTokens.fg3)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("agent.conversation.disclaimer")
+                    if let basisModel {
+                        AgentBasisDisclosureView(
+                            model: basisModel,
+                            contentWidth: max(proxy.size.width - 32, 0),
+                            isExpanded: $basisExpanded
+                        )
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("agent.conversation.conclusion")
+                    if !streamText.isEmpty {
+                        Text(streamText)
+                            .font(DesignTypography.text(size: 13, weight: .regular))
+                            .foregroundStyle(DesignTokens.fg)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("agent.conversation.stream")
+                    }
+                    if let diagnosis {
+                        diagnosisBlock(diagnosis)
+                    }
+                    if let noPlan {
+                        AgentNoPlanCard(model: noPlan)
+                    }
+                    if !rewrites.isEmpty {
+                        rewriteBlock
+                    }
+                    if let blockedMessage {
+                        Text(LocalizedStringKey(blockedMessage))
+                            .font(DesignTypography.text(size: 13, weight: .medium))
+                            .foregroundStyle(DesignTokens.amber)
+                            .accessibilityIdentifier("agent.conversation.blocked")
+                    }
+                    if let statusMessage, blockedMessage == nil, noPlan == nil, !showsConclusion {
+                        Text(LocalizedStringKey(statusMessage))
+                            .font(DesignTypography.text(size: 12, weight: .medium))
+                            .foregroundStyle(DesignTokens.fg3)
+                    }
+                    if showsConclusion {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(AgentReferencePlanCopy.planLabel)
+                                .font(DesignTypography.text(size: 12, weight: .semibold))
+                                .foregroundStyle(DesignTokens.amber)
+                                .accessibilityIdentifier("agent.conversation.plan-label")
+                            Text(AgentReferencePlanCopy.disclaimer)
+                                .font(DesignTypography.text(size: 11, weight: .medium))
+                                .foregroundStyle(DesignTokens.fg3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("agent.conversation.disclaimer")
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("agent.conversation.conclusion")
+                    }
+                    if showsFollowUp {
+                        AgentFollowUpTranscript(
+                            turns: followUpTurns,
+                            streamingText: followUpStreaming,
+                            showsPeerNotice: showsPeerNotice,
+                            remainingSuggestions: remainingSuggestions,
+                            isStreaming: isFollowUpStreaming,
+                            onAsk: { askFollowUp($0.text) }
+                        )
+                    }
                 }
-                if showsFollowUp {
-                    AgentFollowUpTranscript(
-                        turns: followUpTurns,
-                        streamingText: followUpStreaming,
-                        showsPeerNotice: showsPeerNotice,
-                        remainingSuggestions: remainingSuggestions,
-                        isStreaming: isFollowUpStreaming,
-                        onAsk: { askFollowUp($0.text) }
-                    )
-                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
+                .frame(width: proxy.size.width, alignment: .leading)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-            .frame(width: pageWidth > 0 ? pageWidth : nil, alignment: .leading)
+            .background(DesignTokens.bg)
         }
-        .background(DesignTokens.bg)
-        .background {
-            GeometryReader { geo in
-                Color.clear.preference(key: AgentConversationPageWidthKey.self, value: geo.size.width)
-            }
-        }
-        .onPreferenceChange(AgentConversationPageWidthKey.self) { pageWidth = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsFollowUp {
-                AgentFollowUpInputBar(
-                    draft: $followUpDraft,
-                    isEnabled: !isFollowUpStreaming,
-                    onSubmit: submitFollowUpDraft
-                )
-            }
+            AgentFollowUpInputBar(
+                draft: $followUpDraft,
+                isEnabled: followUpComposerEnabled,
+                placeholder: followUpComposerEnabled || showsFollowUp ? "继续追问" : "分析进行中",
+                onSubmit: submitFollowUpDraft
+            )
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent.conversation.page")
@@ -175,21 +176,12 @@ struct AgentConversationView: View {
         blockedMessage == nil && (showsConclusion || noPlan != nil)
     }
 
-    private var remainingSuggestions: [AgentFollowUpSuggestion] {
-        AgentFollowUpSuggestion.allCases.filter { !askedSuggestionIDs.contains($0.id) }
+    private var followUpComposerEnabled: Bool {
+        showsFollowUp && !isFollowUpStreaming
     }
 
-    private var pipeline: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            pipelineRow(
-                step: .kline,
-                title: "拉取 K 线",
-                detail: klineCount.map { String(localized: "已取 \($0) 根") }
-            )
-            pipelineRow(step: .stage1, title: "阶段一诊断", detail: nil)
-            pipelineRow(step: .stage2, title: "阶段二决策", detail: nil)
-        }
-        .accessibilityIdentifier("agent.pipeline")
+    private var remainingSuggestions: [AgentFollowUpSuggestion] {
+        AgentFollowUpSuggestion.allCases.filter { !askedSuggestionIDs.contains($0.id) }
     }
 
     private func diagnosisBlock(_ model: AgentStage1DiagnosisModel) -> some View {
@@ -246,26 +238,6 @@ struct AgentConversationView: View {
         .accessibilityIdentifier("agent.rewrite.list")
     }
 
-    private func pipelineRow(step: AgentPipelineStep, title: LocalizedStringKey, detail: String?) -> some View {
-        let lit = litSteps.contains(step)
-        return HStack {
-            Circle()
-                .fill(lit ? DesignTokens.acc : DesignTokens.raised)
-                .frame(width: 8, height: 8)
-            Text(title)
-                .font(DesignTypography.text(size: 13, weight: .semibold))
-                .foregroundStyle(lit ? DesignTokens.fg : DesignTokens.fg3)
-            Spacer()
-            if let detail {
-                Text(detail)
-                    .font(DesignTypography.number(size: 11, weight: .medium))
-                    .foregroundStyle(DesignTokens.fg2)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("agent.pipeline.\(step.rawValue)")
-    }
-
     private var modelServiceCredentialIsReady: Bool {
 #if DEBUG
         if AgentUITestFixtures.isEnabled { return true }
@@ -280,8 +252,7 @@ struct AgentConversationView: View {
         runGeneration = generation
         let token = CancelToken()
         cancelToken = token
-        litSteps = []
-        klineCount = nil
+        pipelineProgress = .fresh()
         streamText = ""
         blockedMessage = nil
         showsConclusion = false
@@ -334,19 +305,11 @@ struct AgentConversationView: View {
             cancel: token,
             callbacks: callbacks,
             load: {
-                let loaded = try await AgentSnapshotLoader.load(
+                try await AgentSnapshotLoader.load(
                     security: security,
                     repository: settings.repository,
                     dataSourceKind: settings.dataSourceKind
                 )
-                if case .eligible(_, let closedBarCount, _) = loaded {
-                    await MainActor.run {
-                        guard generation == runGeneration else { return }
-                        klineCount = closedBarCount
-                        litSteps.insert(.kline)
-                    }
-                }
-                return loaded
             },
             makeClient: {
                 AgentStreamingClientFactory.make(
@@ -360,7 +323,13 @@ struct AgentConversationView: View {
                 hasCredential: modelServiceCredentialIsReady
             ),
             session: analysisSession,
-            generation: generation
+            generation: generation,
+            onProgress: { next in
+                Task { @MainActor in
+                    guard generation == runGeneration else { return }
+                    pipelineProgress = next
+                }
+            }
         )
         guard generation == runGeneration else { return }
         if token.isCancelled || Task.isCancelled {
@@ -372,8 +341,7 @@ struct AgentConversationView: View {
             blockedMessage = message
         case .finished(_, let outcome):
             apply(outcome, generation: generation)
-        case .locallyCompleted(let count, let snapshot):
-            klineCount = count
+        case .locallyCompleted(_, let snapshot):
             retainedSnapshot = snapshot
             qualityOutcome = nil
             noPlan = nil
@@ -384,17 +352,8 @@ struct AgentConversationView: View {
     private func apply(_ event: OrchestratorEvent, generation: Int) {
         guard generation == runGeneration else { return }
         switch event {
-        case .stage1Started:
-            litSteps.insert(.stage1)
-        case .stage1Done:
-            litSteps.insert(.stage1)
-        case .stage2Started:
-            litSteps.insert(.stage2)
+        case .stage2Started, .stage2Retry:
             streamText = ""
-        case .stage2Retry:
-            streamText = ""
-        case .stage2Done:
-            litSteps.insert(.stage2)
         case .cancelled:
             applyCancellation(generation: generation)
         case .stage1Failed(let message), .stage2Failed(let message), .insufficientData(let message):
@@ -569,12 +528,5 @@ struct AgentConversationView: View {
         )
         followUpSession = session
         return session
-    }
-}
-
-private struct AgentConversationPageWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
     }
 }
