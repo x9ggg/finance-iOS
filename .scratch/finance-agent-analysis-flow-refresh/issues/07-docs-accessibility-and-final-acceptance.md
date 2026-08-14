@@ -21,3 +21,10 @@
 - [ ] 只有 01–07 全部实现并完成独立定向验收后，才运行一次默认离线 Finance 全量测试。
 - [ ] 最终验收记录总数、通过、跳过、失败、预期失败、设备和结果包，并说明 live Provider 测试未纳入默认门禁。
 - [ ] 发布前确认没有覆盖或夹带与本功能无关的既有工作区改动。
+
+## Acceptance-finding fix handoff — 2026-08-15
+
+- 修复提交：`2c5d9c0693efd26f0b7159f9bc34a673484a5dda`（在追加本记录后 amend）；`AgentAnalysisPipelineCard` 的模型行现在把实际配置模型直接暴露为 VoiceOver/XCTest label，以“模型”提示补充语义，稳定 identifier 保持不变。
+- 定向 UI：`FinanceLaunchUITests/testAnalysisPipelineShowsFiveStepsAndDisablesComposerDuringRun`，1/1 passed，iPhone Air / iOS 26.5，设备 `C3415024-7575-481B-93EB-D1723775456F`；结果包：`/tmp/finance-refresh-ticket07-fix-ui.xcresult`。
+- `Finance/Resources/Localizable.xcstrings` 未触碰，SHA-256 仍为 `6098283a1390cce4eafdc92487c8f026084434d5b80a9d532677de1382911ca6`；既有 `Finance.xcodeproj/project.pbxproj` 工作区改动保持未暂存。
+- 本记录仅为修复交接，未标记 resolved、未更新 map；待独立只读验收确认 0 open findings。

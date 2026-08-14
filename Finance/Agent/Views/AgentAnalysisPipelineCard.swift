@@ -15,8 +15,10 @@ struct AgentAnalysisPipelineCard: View {
                 Text(verbatim: modelName)
                     .font(DesignTypography.number(size: 11, weight: .medium))
                     .foregroundStyle(DesignTokens.fg2)
-                    .accessibilityLabel(Text("模型"))
-                    .accessibilityValue(Text(verbatim: modelName))
+                    // Keep the configured model in the spoken label so VoiceOver and
+                    // XCTest expose the same dynamic value as the visible row.
+                    .accessibilityLabel(Text(verbatim: modelName))
+                    .accessibilityHint(Text("模型"))
                     .accessibilityIdentifier("agent.pipeline.model")
             }
             .padding(.horizontal, 12)
