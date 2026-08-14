@@ -6,6 +6,7 @@ struct AgentScriptedLLMReply: Sendable {
     var chunks: [String]?
     var error: LLMError?
     var delayNanoseconds: UInt64 = 0
+    var chunkDelayNanoseconds: UInt64 = 0
 }
 
 final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable {
@@ -56,9 +57,16 @@ final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable 
 
         if !reply.reasoning.isEmpty { onReasoning(reply.reasoning) }
         let chunks = reply.chunks ?? (reply.content.isEmpty ? [] : [reply.content])
-        for chunk in chunks {
+        for (index, chunk) in chunks.enumerated() {
             if cancel.isCancelled { throw LLMError.cancelled }
             if !chunk.isEmpty { onContent(chunk) }
+            if index < chunks.count - 1, reply.chunkDelayNanoseconds > 0 {
+                do {
+                    try await Task.sleep(nanoseconds: reply.chunkDelayNanoseconds)
+                } catch is CancellationError {
+                    throw LLMError.cancelled
+                }
+            }
         }
         return AIReply(content: reply.content, reasoningContent: reply.reasoning, usage: AIUsage())
     }

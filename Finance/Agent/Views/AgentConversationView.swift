@@ -577,7 +577,9 @@ struct AgentConversationView: View {
         } else {
             followUpTurns.append(
                 AgentFollowUpTurn(
-                    id: UUID().uuidString,
+                    // A visit-local ordinal keeps VoiceOver/UI-test identifiers
+                    // stable while preserving one turn identity for retry.
+                    id: "turn-\(followUpTurns.count + 1)",
                     userText: trimmed,
                     assistantText: "",
                     isPeerComparison: isPeer
@@ -642,7 +644,7 @@ struct AgentConversationView: View {
             sourceSnapshot: retainedSnapshot,
             settings: agentSettings.coreSettings(),
             sourceRunID: retainedOutcome?.runID,
-            client: AgentStreamingClientFactory.make(
+                client: AgentStreamingClientFactory.makeFollowUp(
                 providerKind: agentSettings.providerKind,
                 security: security
             )

@@ -156,4 +156,16 @@ enum AgentStreamingClientFactory {
 #endif
         return AgentAuthorizedStreamingClient(providerKind: providerKind)
     }
+
+    static func makeFollowUp(
+        providerKind: ProviderKind,
+        security: SecurityID
+    ) -> any LLMStreamingClient {
+#if DEBUG
+        if AgentUITestFixtures.isEnabled {
+            return AgentUITestFixtures.makeFollowUpReplayClient(for: security)
+        }
+#endif
+        return AgentAuthorizedStreamingClient(providerKind: providerKind)
+    }
 }

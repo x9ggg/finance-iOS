@@ -67,6 +67,23 @@ enum AgentUITestFixtures {
         }
     }
 
+    static func makeFollowUpReplayClient(for security: SecurityID) -> AgentReplayStreamingClient {
+        AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(
+                content: "夹具回复：方向依据来自均线斜率与通道结构。",
+                chunks: ["夹具回复：方向依据来自均线斜率", "与通道结构。"],
+                delayNanoseconds: 3_000_000_000,
+                chunkDelayNanoseconds: 3_000_000_000
+            ),
+            AgentScriptedLLMReply(
+                content: "夹具回复：结构仍在有效范围内，请等待确认。",
+                chunks: ["夹具回复：结构仍在有效范围内", "，请等待确认。"],
+                delayNanoseconds: 3_000_000_000,
+                chunkDelayNanoseconds: 3_000_000_000
+            ),
+        ])
+    }
+
     private static var holdDelayNanoseconds: UInt64 {
         ProcessInfo.processInfo.environment["UITEST_AGENT_HOLD"] == "1" ? 8_000_000_000 : 0
     }

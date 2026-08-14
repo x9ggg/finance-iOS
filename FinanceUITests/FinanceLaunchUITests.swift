@@ -1665,6 +1665,53 @@ final class FinanceLaunchUITests: XCTestCase {
         }
     }
 
+    func testFollowUpJourneySendsFreeTextAndSuggestionSerially() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+        app.buttons["agent.code.shortcut.000001"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            app.buttons["agent.confirm.accept"].tap()
+        }
+
+        let page = app.descendants(matching: .any)["agent.conversation.page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 16))
+        let input = followUpInput(in: app)
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        XCTAssertTrue(waitForEnabled(input, timeout: 4))
+
+        input.tap()
+        input.typeText("请说明方向依据")
+        let send = app.buttons["agent.followup.send"]
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+
+        let firstUser = app.descendants(matching: .any)["agent.followup.user-bubble.turn-1"]
+        XCTAssertTrue(firstUser.waitForExistence(timeout: 4), "Free text must render as a user bubble")
+        XCTAssertGreaterThan(firstUser.frame.minX, page.frame.midX - 24, "User bubble must trail on the right")
+        XCTAssertTrue(waitForDisabled(input, timeout: 2), "Composer must be disabled while follow-up streams")
+        XCTAssertTrue(waitForDisabled(send, timeout: 2))
+        let firstAssistant = app.descendants(matching: .any)["agent.followup.assistant-message.turn-1"]
+        XCTAssertTrue(firstAssistant.waitForExistence(timeout: 8), "Fixture must provide an assistant reply")
+        XCTAssertLessThan(firstAssistant.frame.midX, page.frame.midX + 24, "Assistant reply must lead on the left")
+
+        let directionChip = app.buttons["agent.followup.chip.direction"]
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        for _ in 0..<8 where !directionChip.exists { page.swipeUp() }
+        XCTAssertTrue(directionChip.waitForExistence(timeout: 3), "Unsent suggestion must return after streaming")
+        directionChip.tap()
+        let secondUser = app.descendants(matching: .any)["agent.followup.user-bubble.turn-2"]
+        XCTAssertTrue(secondUser.waitForExistence(timeout: 4), "Suggestion must use the user bubble renderer")
+        XCTAssertGreaterThan(secondUser.frame.minX, page.frame.midX - 24)
+        XCTAssertFalse(directionChip.exists, "Consumed suggestion must disappear")
+        XCTAssertFalse(input.isEnabled)
+        XCTAssertTrue(app.descendants(matching: .any)["agent.followup.assistant-message.turn-2"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["agent.followup.chip.invalidation"].waitForExistence(timeout: 3))
+    }
+
     func testEmptyBarsFailureKeepsFollowUpComposerDisabled() {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2096,6 +2143,12 @@ private func waitForHittable(_ element: XCUIElement, timeout: TimeInterval) -> B
 
 private func waitForEnabled(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
     let predicate = NSPredicate(format: "exists == true AND enabled == true")
+    let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+    return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+}
+
+private func waitForDisabled(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+    let predicate = NSPredicate(format: "exists == true AND enabled == false")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
     return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
 }
