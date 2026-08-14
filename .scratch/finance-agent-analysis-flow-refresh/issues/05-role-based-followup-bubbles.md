@@ -4,7 +4,11 @@
 
 **Blocked by:** 08 — 01–03 审查修复门禁（执行顺序前置）.
 
-**Status:** ready-for-agent
+**Status:** claimed
+
+## Comments
+
+- 2026-08-14 — Claimed for implementation after ticket 04 acceptance commit `8cd4bb3`. Scope is role-based follow-up rendering, serial composer state, suggestion consumption, and retry without duplicate user bubbles.
 
 - [ ] 手动发送的非空文本立即显示为右对齐蓝色圆角用户气泡。
 - [ ] 点击任一推荐追问后，该文案通过同一用户消息渲染路径成为右侧气泡。

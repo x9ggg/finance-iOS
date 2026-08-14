@@ -217,7 +217,8 @@ struct AgentConversationView: View {
                             showsPeerNotice: showsPeerNotice,
                             remainingSuggestions: remainingSuggestions,
                             isStreaming: isFollowUpStreaming,
-                            onAsk: { askFollowUp($0.text) }
+                            onAsk: { askFollowUp($0.text) },
+                            onRetry: retryFollowUp
                         )
                     }
                 }
@@ -546,19 +547,44 @@ struct AgentConversationView: View {
         let isPeer = AgentFollowUpCopy.isPeerComparison(trimmed)
         if isPeer { showsPeerNotice = true }
 
+        sendFollowUp(trimmed, isPeer: isPeer)
+    }
+
+    private func retryFollowUp(_ turnID: String) {
+        guard !isFollowUpStreaming,
+              let index = followUpTurns.firstIndex(where: { $0.id == turnID }) else { return }
+        let turn = followUpTurns[index]
+        guard turn.failureMessage != nil else { return }
+        followUpTurns[index].failureMessage = nil
+        followUpTurns[index].assistantText = ""
+        sendFollowUp(turn.userText, isPeer: turn.isPeerComparison, existingTurnIndex: index)
+    }
+
+    private func sendFollowUp(
+        _ trimmed: String,
+        isPeer: Bool,
+        existingTurnIndex: Int? = nil
+    ) {
+        guard !trimmed.isEmpty, showsFollowUp, !isFollowUpStreaming else { return }
+
         followUpGeneration += 1
         let generation = followUpGeneration
         followUpStreaming = ""
         isFollowUpStreaming = true
-        followUpTurns.append(
-            AgentFollowUpTurn(
-                id: UUID().uuidString,
-                userText: trimmed,
-                assistantText: "",
-                isPeerComparison: isPeer
+        let turnIndex: Int
+        if let existingTurnIndex {
+            turnIndex = existingTurnIndex
+        } else {
+            followUpTurns.append(
+                AgentFollowUpTurn(
+                    id: UUID().uuidString,
+                    userText: trimmed,
+                    assistantText: "",
+                    isPeerComparison: isPeer
+                )
             )
-        )
-        let turnIndex = followUpTurns.count - 1
+            turnIndex = followUpTurns.count - 1
+        }
         let session = existingOrNewFollowUpSession()
         let task = followUpLifecycle.start { [self] token in
             do {
@@ -579,6 +605,7 @@ struct AgentConversationView: View {
                       self.followUpLifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex) {
                     followUpTurns[turnIndex].assistantText = reply.reply
+                    followUpTurns[turnIndex].failureMessage = nil
                 }
                 followUpStreaming = ""
                 isFollowUpStreaming = false
@@ -594,7 +621,7 @@ struct AgentConversationView: View {
                 guard generation == self.followUpGeneration,
                       self.followUpLifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex) {
-                    followUpTurns[turnIndex].assistantText = error.localizedDescription
+                    followUpTurns[turnIndex].failureMessage = error.localizedDescription
                 }
                 followUpStreaming = ""
                 isFollowUpStreaming = false

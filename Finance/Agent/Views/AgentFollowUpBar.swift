@@ -5,6 +5,7 @@ struct AgentFollowUpTurn: Identifiable, Equatable {
     var userText: String
     var assistantText: String
     var isPeerComparison: Bool
+    var failureMessage: String? = nil
 }
 
 struct AgentFollowUpTranscript: View {
@@ -14,6 +15,7 @@ struct AgentFollowUpTranscript: View {
     let remainingSuggestions: [AgentFollowUpSuggestion]
     let isStreaming: Bool
     let onAsk: (AgentFollowUpSuggestion) -> Void
+    let onRetry: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,15 +31,49 @@ struct AgentFollowUpTranscript: View {
             }
             ForEach(Array(turns.enumerated()), id: \.element.id) { _, turn in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: turn.userText)
-                        .font(DesignTypography.text(size: 13, weight: .semibold))
-                        .foregroundStyle(DesignTokens.fg)
-                    if !turn.assistantText.isEmpty {
-                        Text(turn.assistantText)
-                            .font(DesignTypography.text(size: 13, weight: .regular))
-                            .foregroundStyle(DesignTokens.fg)
+                    HStack {
+                        Spacer(minLength: 24)
+                        Text(verbatim: turn.userText)
+                            .font(DesignTypography.text(size: 13, weight: .semibold))
+                            .foregroundStyle(DesignTokens.accInk)
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(DesignTokens.acc)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .frame(maxWidth: 300, alignment: .trailing)
+                            .accessibilityLabel(Text("用户消息：\(turn.userText)"))
+                            .accessibilityIdentifier("agent.followup.user-bubble.\(turn.id)")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("agent.followup.user-message.\(turn.id)")
+                    if !turn.assistantText.isEmpty {
+                        HStack {
+                            Text(turn.assistantText)
+                                .font(DesignTypography.text(size: 13, weight: .regular))
+                                .foregroundStyle(DesignTokens.fg)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: 300, alignment: .leading)
+                                .accessibilityLabel(Text("AI 回复：\(turn.assistantText)"))
+                                .accessibilityIdentifier("agent.followup.assistant-message.\(turn.id)")
+                            Spacer(minLength: 24)
+                        }
+                    }
+                    if let failureMessage = turn.failureMessage {
+                        HStack(spacing: 8) {
+                            Text(failureMessage)
+                                .font(DesignTypography.text(size: 11, weight: .medium))
+                                .foregroundStyle(DesignTokens.amber)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .accessibilityIdentifier("agent.followup.error.\(turn.id)")
+                        Button("重试") { onRetry(turn.id) }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("agent.followup.retry.\(turn.id)")
                     }
                     if turn.isPeerComparison {
                         Text(AgentFollowUpCopy.crossSectionNotice)
@@ -49,12 +85,17 @@ struct AgentFollowUpTranscript: View {
                 .accessibilityElement(children: .contain)
             }
             if isStreaming {
-                Text(streamingText)
-                    .font(DesignTypography.text(size: 13, weight: .regular))
-                    .foregroundStyle(DesignTokens.fg)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("agent.followup.stream")
+                HStack {
+                    Text(streamingText)
+                        .font(DesignTypography.text(size: 13, weight: .regular))
+                        .foregroundStyle(DesignTokens.fg)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: 300, alignment: .leading)
+                        .accessibilityLabel(Text("AI 回复：\(streamingText)"))
+                        .accessibilityIdentifier("agent.followup.stream")
+                    Spacer(minLength: 24)
+                }
             }
             if !remainingSuggestions.isEmpty, !isStreaming {
                 suggestionChips
@@ -121,6 +162,7 @@ struct AgentFollowUpInputBar: View {
                 .padding(.vertical, 10)
                 .background(DesignTokens.raised)
                 .clipShape(Capsule())
+                .accessibilityLabel(Text(isEnabled ? "追问输入" : "追问输入（暂不可用）"))
                 .accessibilityIdentifier("agent.followup.input")
 
             Button(action: onSubmit) {
@@ -136,6 +178,7 @@ struct AgentFollowUpInputBar: View {
             .buttonStyle(.plain)
             .disabled(!canSend)
             .accessibilityLabel(Text("发送"))
+            .accessibilityValue(Text(canSend ? "可用" : "不可用"))
             .accessibilityIdentifier("agent.followup.send")
         }
         .padding(.horizontal, 16)
@@ -145,5 +188,6 @@ struct AgentFollowUpInputBar: View {
             AppHairlineDivider()
         }
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent.followup.composer")
     }
 }
