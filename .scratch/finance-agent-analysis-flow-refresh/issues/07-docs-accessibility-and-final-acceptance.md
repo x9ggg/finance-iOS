@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 — 3×3 指标摘要与几何特征标签; 05 — 角色化追问气泡与串行输入; 06 — 失败边界重试与设置修复路径.
 
-**Status:** claimed
+**Status:** resolved
 
 - [ ] 领域词表明确区分非阻断数据质量诊断、阶段一闸门和阶段二安全闸门，不再声称所有数据质量问题都会在模型前短路。
 - [ ] 架构文档记录 Bridge 的新路由边界、20 根模型前提、Repository 短时缓存保留及跨页面分析结果不恢复。
@@ -28,3 +28,7 @@
 - 定向 UI：`FinanceLaunchUITests/testAnalysisPipelineShowsFiveStepsAndDisablesComposerDuringRun`，1/1 passed，iPhone Air / iOS 26.5，设备 `C3415024-7575-481B-93EB-D1723775456F`；结果包：`/tmp/finance-refresh-ticket07-fix-ui.xcresult`。
 - `Finance/Resources/Localizable.xcstrings` 未触碰，SHA-256 仍为 `6098283a1390cce4eafdc92487c8f026084434d5b80a9d532677de1382911ca6`；既有 `Finance.xcodeproj/project.pbxproj` 工作区改动保持未暂存。
 - 本记录仅为修复交接，未标记 resolved、未更新 map；待独立只读验收确认 0 open findings。
+
+## Answer
+
+Resolved 2026-08-15. Directional acceptance passed: 17/17 architecture/docs and 3/3 iPhone Air UI tests, 0 open findings (`/tmp/ticket07-reaccept-unit.xcresult`, `/tmp/ticket07-reaccept-ui.xcresult`). Final default offline Finance acceptance passed after `79853f8774657f49a5d113c83744534216fa7898`: iPhone Air iOS 26.5, **294 total / 291 passed / 3 skipped / 0 failed / 0 expected failures**, result `/tmp/finance-refresh-final-offline-20260815.xcresult`. Live Provider was not run. Ticket 04–07 directional acceptance evidence is recorded in their Answers. User-owned `Finance/Resources/Localizable.xcstrings` was never staged or committed and remains SHA-256 `6098283a1390cce4eafdc92487c8f026084434d5b80a9d532677de1382911ca6`.
