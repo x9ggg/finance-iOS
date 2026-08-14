@@ -1700,9 +1700,15 @@ final class FinanceLaunchUITests: XCTestCase {
 
         let directionChip = app.buttons["agent.followup.chip.direction"]
         // The composer keeps focus after the first send, so dismiss the keyboard
-        // before asking the outer scroll view to realize the chip grid.
-        if app.keyboards.buttons["Send"].exists {
-            app.keyboards.buttons["Send"].tap()
+        // before asking the outer scroll view to realize the chip grid.  Do not
+        // tap the software keyboard's localized Send key: on iOS 26.5 the key
+        // can be reported as existing but is not hittable while the keyboard is
+        // scrolling it into view (kAXErrorCannotComplete).  Tapping the stable,
+        // visible conversation surface resigns the field without bypassing the
+        // real typed-send interaction above.
+        if app.keyboards.element.exists {
+            let surface = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            surface.tap()
         }
         for _ in 0..<10 where !directionChip.waitForExistence(timeout: 1) {
             app.swipeUp()
