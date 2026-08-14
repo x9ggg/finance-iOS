@@ -73,6 +73,7 @@ struct AgentConversationView: View {
     @State private var followUpCancel = CancelToken()
     @State private var showsPeerNotice = false
     @State private var isFollowUpStreaming = false
+    @State private var analysisSession = AgentAnalysisRunSession()
 
     var body: some View {
         ScrollView {
@@ -166,6 +167,7 @@ struct AgentConversationView: View {
         }
         .onDisappear {
             cancelInFlight()
+            Task { await analysisSession.invalidate() }
         }
     }
 
@@ -264,11 +266,18 @@ struct AgentConversationView: View {
         .accessibilityIdentifier("agent.pipeline.\(step.rawValue)")
     }
 
+    private var modelServiceCredentialIsReady: Bool {
+#if DEBUG
+        if AgentUITestFixtures.isEnabled { return true }
+#endif
+        return agentSettings.credentialStatus.exists
+    }
+
     @MainActor
     private func startAnalysis() async {
         cancelInFlight()
-        runGeneration += 1
-        let generation = runGeneration
+        let generation = await analysisSession.beginVisit()
+        runGeneration = generation
         let token = CancelToken()
         cancelToken = token
         litSteps = []
@@ -344,7 +353,14 @@ struct AgentConversationView: View {
                     providerKind: agentSettings.providerKind,
                     security: security
                 )
-            }
+            },
+            readiness: AgentModelServiceReadiness(
+                settings: core,
+                providerKind: agentSettings.providerKind,
+                hasCredential: modelServiceCredentialIsReady
+            ),
+            session: analysisSession,
+            generation: generation
         )
         guard generation == runGeneration else { return }
         if token.isCancelled || Task.isCancelled {
@@ -352,8 +368,6 @@ struct AgentConversationView: View {
             return
         }
         switch result {
-        case .hit(let entry):
-            applyCacheHit(entry, generation: generation)
         case .ineligible(let outcome):
             qualityOutcome = outcome
             noPlan = AgentNoPlanPresentation.card(quality: outcome)
@@ -421,16 +435,6 @@ struct AgentConversationView: View {
         if let message = outcome.errorMessage, !message.isEmpty {
             statusMessage = message
         }
-    }
-
-    @MainActor
-    private func applyCacheHit(_ entry: AgentAnalysisCacheEntry, generation: Int) {
-        guard generation == runGeneration else { return }
-        klineCount = entry.closedBarCount
-        litSteps = [.kline, .stage1, .stage2]
-        streamText = entry.streamText
-        stage2RawResponse = entry.stage2RawResponse
-        apply(entry.outcome, generation: generation)
     }
 
     @MainActor

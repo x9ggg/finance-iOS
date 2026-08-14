@@ -20,10 +20,12 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    func testCacheHitReusesFourKeyEntryWithoutReloadOrClient() async throws {
+    func testIndependentRunsBothExecuteEligibleModelStages() async throws {
         let snapshot = try eligibleSnapshot()
         let cache = AgentAnalysisResultCache()
         let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
@@ -36,7 +38,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             loads: &loads,
             constructed: &constructed
         )
-        guard case .finished = first else {
+        guard case .finished(let firstCount, let firstOutcome) = first else {
             return XCTFail("first run must finish, got \(first)")
         }
         let second = await runCached(
@@ -46,15 +48,185 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             loads: &loads,
             constructed: &constructed
         )
-        guard case .hit(let entry) = second else {
-            return XCTFail("second run must hit cache, got \(second)")
+        guard case .finished(let secondCount, let secondOutcome) = second else {
+            return XCTFail("second independent run must execute, got \(second)")
         }
-        XCTAssertEqual(loads, 1)
+        XCTAssertEqual(loads, 2)
+        XCTAssertEqual(constructed, 2)
+        XCTAssertEqual(client.callCount, 4)
+        XCTAssertEqual(firstCount, snapshot.closedBars.count)
+        XCTAssertEqual(secondCount, snapshot.closedBars.count)
+        XCTAssertEqual(firstOutcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(secondOutcome.terminalStatus?.rawValue, "succeeded")
+    }
+
+    func testPipelineProgressExpressesFiveStepsAndFiveStates() {
+        XCTAssertEqual(
+            AgentAnalysisPipelineStep.allCases.map(\.rawValue),
+            ["configuration", "dailyKline", "localFeatures", "stage1", "stage2"]
+        )
+        XCTAssertEqual(
+            Set(AgentAnalysisPipelineStepState.allCases.map(\.rawValue)),
+            Set(["waiting", "inProgress", "completed", "skipped", "failed"])
+        )
+        var progress = AgentAnalysisPipelineProgress.fresh()
+        for step in AgentAnalysisPipelineStep.allCases {
+            XCTAssertEqual(progress.status(for: step).state, .waiting)
+            XCTAssertNil(progress.status(for: step).detail)
+        }
+        for state in AgentAnalysisPipelineStepState.allCases {
+            progress.update(.stage1, state: state, detail: state.rawValue)
+            XCTAssertEqual(progress.status(for: .stage1).state, state)
+            XCTAssertEqual(progress.status(for: .stage1).detail, state.rawValue)
+        }
+    }
+
+    func testFinishedRunPublishesCompletedFiveStepProgress() async throws {
+        let snapshot = try eligibleSnapshot()
+        let cache = AgentAnalysisResultCache()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let collector = ProgressCollector()
+        var loads = 0
+        var constructed = 0
+        let result = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            loads: &loads,
+            constructed: &constructed,
+            onProgress: { collector.append($0) }
+        )
+        guard case .finished = result else {
+            return XCTFail("expected finished run, got \(result)")
+        }
+        let last = try XCTUnwrap(collector.snapshots.last)
+        XCTAssertEqual(last.status(for: .configuration).state, .completed)
+        XCTAssertEqual(last.status(for: .dailyKline).state, .completed)
+        XCTAssertEqual(last.status(for: .localFeatures).state, .completed)
+        XCTAssertEqual(last.status(for: .stage1).state, .completed)
+        XCTAssertEqual(last.status(for: .stage2).state, .completed)
+        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .configuration).state == .inProgress })
+        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .dailyKline).state == .inProgress })
+        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .localFeatures).state == .inProgress })
+        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .stage1).state == .inProgress })
+        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .stage2).state == .inProgress })
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
-        XCTAssertEqual(entry.outcome.terminalStatus?.rawValue, "succeeded")
-        XCTAssertEqual(entry.closedBarCount, snapshot.closedBars.count)
-        XCTAssertFalse(entry.streamText.isEmpty)
+    }
+
+    func testStageOneWaitSkipsStageTwoAndStillConstructsClient() async throws {
+        let snapshot = try eligibleSnapshot()
+        let cache = AgentAnalysisResultCache()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: waitStage1JSON()),
+        ])
+        let collector = ProgressCollector()
+        var loads = 0
+        var constructed = 0
+        let result = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            loads: &loads,
+            constructed: &constructed,
+            onProgress: { collector.append($0) }
+        )
+        guard case .finished(_, let outcome) = result else {
+            return XCTFail("expected finished wait path, got \(result)")
+        }
+        XCTAssertEqual(constructed, 1)
+        XCTAssertEqual(client.callCount, 1)
+        XCTAssertTrue(outcome.gateShortcircuited)
+        let last = try XCTUnwrap(collector.snapshots.last)
+        XCTAssertEqual(last.status(for: .stage1).state, .completed)
+        XCTAssertEqual(last.status(for: .stage2).state, .skipped)
+    }
+
+    func testMissingModelConfigurationFailsBeforeLoadOrClient() async throws {
+        var settings = coreSettings()
+        settings.provider.model = ""
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        var loads = 0
+        var constructed = 0
+        let result = await AgentCachedAnalysisRunner.run(
+            security: shenzhen,
+            settings: settings,
+            cache: AgentAnalysisResultCache(),
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            load: {
+                loads += 1
+                throw OutcomeError.unexpected
+            },
+            makeClient: {
+                constructed += 1
+                return client
+            },
+            traceDirectory: traceDirectory,
+            readiness: AgentModelServiceReadiness(
+                settings: settings,
+                providerKind: .deepseek,
+                hasCredential: true
+            )
+        )
+        guard case .failed(let message) = result else {
+            return XCTFail("expected configuration failure, got \(result)")
+        }
+        XCTAssertEqual(message, "请先配置模型")
+        XCTAssertEqual(loads, 0)
+        XCTAssertEqual(constructed, 0)
+        XCTAssertEqual(client.callCount, 0)
+    }
+
+    func testStaleGenerationCannotWriteBackToSession() async throws {
+        let snapshot = try eligibleSnapshot()
+        let session = AgentAnalysisRunSession()
+        let entered = AsyncSignal()
+        let gate = ReleaseGate()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        let firstGeneration = await session.beginVisit()
+        let task = Task {
+            await AgentCachedAnalysisRunner.run(
+                security: shenzhen,
+                settings: coreSettings(),
+                cache: AgentAnalysisResultCache(),
+                cancel: CancelToken(),
+                callbacks: StreamCallbacks(),
+                load: {
+                    await entered.ping()
+                    await gate.wait()
+                    return .eligible(snapshot: snapshot, closedBarCount: snapshot.closedBars.count)
+                },
+                makeClient: { client },
+                traceDirectory: traceDirectory,
+                session: session,
+                generation: firstGeneration
+            )
+        }
+        await entered.wait()
+        _ = await session.beginVisit()
+        let midResult = await session.result
+        let midProgress = await session.progress
+        XCTAssertNil(midResult)
+        XCTAssertEqual(midProgress.status(for: .configuration).state, .waiting)
+        await gate.open()
+        let returned = await task.value
+        guard case .finished = returned else {
+            return XCTFail("stale run still computes, got \(returned)")
+        }
+        let finalResult = await session.result
+        let finalProgress = await session.progress
+        XCTAssertNil(finalResult)
+        XCTAssertEqual(finalProgress.status(for: .configuration).state, .waiting)
+        XCTAssertEqual(client.callCount, 2)
     }
 
     func testEachCacheKeyChangeMissesAndRecomputes() async throws {
@@ -388,7 +560,8 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         settings: AgentCoreSettings? = nil,
         now: Date = Date(),
         loads: inout Int,
-        constructed: inout Int
+        constructed: inout Int,
+        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
     ) async -> AgentCachedAnalysisResult {
         let target = security ?? shenzhen
         let counters = CallCounters()
@@ -407,7 +580,8 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 counters.constructed += 1
                 return client
             },
-            traceDirectory: traceDirectory
+            traceDirectory: traceDirectory,
+            onProgress: onProgress
         )
         loads += counters.loads
         constructed += counters.constructed
@@ -417,6 +591,53 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
     private final class CallCounters: @unchecked Sendable {
         var loads = 0
         var constructed = 0
+    }
+
+    private final class ProgressCollector: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [AgentAnalysisPipelineProgress] = []
+
+        var snapshots: [AgentAnalysisPipelineProgress] {
+            lock.lock(); defer { lock.unlock() }
+            return values
+        }
+
+        func append(_ value: AgentAnalysisPipelineProgress) {
+            lock.lock(); values.append(value); lock.unlock()
+        }
+    }
+
+    private actor AsyncSignal {
+        private var continuation: CheckedContinuation<Void, Never>?
+        private var pinged = false
+
+        func ping() {
+            pinged = true
+            continuation?.resume()
+            continuation = nil
+        }
+
+        func wait() async {
+            if pinged { return }
+            await withCheckedContinuation { continuation = $0 }
+        }
+    }
+
+    private actor ReleaseGate {
+        private var opened = false
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+
+        func wait() async {
+            if opened { return }
+            await withCheckedContinuation { waiters.append($0) }
+        }
+
+        func open() {
+            opened = true
+            let pending = waiters
+            waiters.removeAll()
+            pending.forEach { $0.resume() }
+        }
     }
 
     private func followupFiles(in directory: URL) -> Set<String> {
@@ -481,6 +702,31 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             throw OutcomeError.unexpected
         }
         return .ineligible(noPlan)
+    }
+
+    private func waitStage1JSON() -> String {
+        compactJSON([
+            "cycle_position": "normal_channel",
+            "direction": "bearish",
+            "diagnosis_confidence": 0.55,
+            "market_phase": "trending",
+            "detected_patterns": [] as [String],
+            "key_signals": ["ema_slope"],
+            "htf_context": "日线",
+            "entry_setup": "等待",
+            "strategy_files_needed": [] as [String],
+            "bar_by_bar_summary": [[
+                "bar": "K1",
+                "role": "structure",
+                "bar_type": "other",
+                "context_effect": "neutral",
+                "follow_through": "pending",
+                "trapped_side": "unknown",
+                "reason": "fixture",
+            ]],
+            "gate_trace": [] as [Any],
+            "gate_result": "wait",
+        ])
     }
 
     private func validStage1JSON() -> String {

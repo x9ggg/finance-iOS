@@ -86,7 +86,6 @@ enum AgentAnalysisTradingDay {
 }
 
 enum AgentCachedAnalysisResult: Sendable {
-    case hit(AgentAnalysisCacheEntry)
     case ineligible(DataQualityNoPlanOutcome)
     case failed(String)
     case finished(closedBarCount: Int, outcome: AnalysisOutcome)
@@ -102,97 +101,221 @@ enum AgentCachedAnalysisRunner {
         callbacks: StreamCallbacks,
         load: () async throws -> AgentSnapshotLoadResult,
         makeClient: () -> any LLMStreamingClient,
-        traceDirectory: URL? = AgentCorePaths.recordsPendingDir
+        traceDirectory: URL? = AgentCorePaths.recordsPendingDir,
+        readiness: AgentModelServiceReadiness? = nil,
+        session: AgentAnalysisRunSession? = nil,
+        generation: Int = 0,
+        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
     ) async -> AgentCachedAnalysisResult {
-        let key = AgentAnalysisCacheKey.make(security: security, settings: settings, now: now)
-        if let hit = await cache.lookup(key) {
-            return .hit(hit)
+        _ = (security, now, cache)
+        let box = ProgressBox(onProgress: onProgress)
+
+        func publish() async {
+            await session?.acceptProgress(box.snapshot(), generation: generation)
+        }
+
+        func finish(_ result: AgentCachedAnalysisResult) async -> AgentCachedAnalysisResult {
+            await publish()
+            await session?.acceptResult(result, generation: generation)
+            return result
+        }
+
+        func abort(_ message: String, failing step: AgentAnalysisPipelineStep) async -> AgentCachedAnalysisResult {
+            box.mutate { progress in
+                progress.update(step, state: .failed, detail: message)
+                progress.skipRemaining(after: step)
+            }
+            return await finish(.failed(message))
+        }
+
+        box.mutate { $0.update(.configuration, state: .inProgress) }
+        await publish()
+        if cancel.isCancelled {
+            return await abort("分析已取消", failing: .configuration)
+        }
+        let resolvedReadiness = readiness ?? AgentModelServiceReadiness(
+            settings: settings,
+            providerKind: .generic,
+            hasCredential: true
+        )
+        if let failure = resolvedReadiness.failureMessage() {
+            return await abort(failure, failing: .configuration)
+        }
+        box.mutate { $0.update(.configuration, state: .completed) }
+        await publish()
+
+        box.mutate { $0.update(.dailyKline, state: .inProgress) }
+        await publish()
+        if cancel.isCancelled {
+            return await abort("分析已取消", failing: .dailyKline)
         }
 
         let loaded: AgentSnapshotLoadResult
         do {
             loaded = try await load()
         } catch is CancellationError {
-            return .failed("分析已取消")
+            return await abort("分析已取消", failing: .dailyKline)
         } catch {
-            return .failed(error.localizedDescription)
+            return await abort(error.localizedDescription, failing: .dailyKline)
+        }
+        if cancel.isCancelled {
+            return await abort("分析已取消", failing: .dailyKline)
         }
 
-        let capture = StreamCapture()
-        let wrapped = StreamCallbacks(
-            onEvent: callbacks.onEvent,
-            onReasoningToken: callbacks.onReasoningToken,
-            onContentToken: { stage, chunk in
-                if stage == .stage2 { capture.append(chunk) }
-                callbacks.onContentToken(stage, chunk)
-            },
-            onRoundRecorded: { round in
-                if round.stage == .stage2 { capture.stage2Raw = round.rawResponse }
-                callbacks.onRoundRecorded(round)
-            },
-            onUsage: callbacks.onUsage
-        )
+        switch loaded {
+        case .failed(let message):
+            return await abort(message, failing: .dailyKline)
+        case .ineligible(let outcome):
+            box.mutate { progress in
+                progress.update(.dailyKline, state: .completed)
+                progress.update(.localFeatures, state: .skipped)
+                progress.update(.stage1, state: .skipped)
+                progress.update(.stage2, state: .skipped)
+            }
+            return await finish(.ineligible(outcome))
+        case .eligible(let snapshot, let closedBarCount):
+            box.mutate {
+                $0.update(.dailyKline, state: .completed, detail: String(closedBarCount))
+            }
+            await publish()
 
-        let result = await AgentAnalysisPipeline.run(
-            loaded: loaded,
-            settings: settings,
-            cancel: cancel,
-            callbacks: wrapped,
-            makeClient: makeClient,
-            traceDirectory: traceDirectory
-        )
+            box.mutate { $0.update(.localFeatures, state: .inProgress) }
+            await publish()
+            if cancel.isCancelled {
+                return await abort("分析已取消", failing: .localFeatures)
+            }
+            _ = snapshot.asKlineFrame()
+            box.mutate { $0.update(.localFeatures, state: .completed) }
+            await publish()
+
+            let wrapped = StreamCallbacks(
+                onEvent: { event in
+                    box.apply(event)
+                    callbacks.onEvent(event)
+                },
+                onReasoningToken: callbacks.onReasoningToken,
+                onContentToken: callbacks.onContentToken,
+                onRoundRecorded: callbacks.onRoundRecorded,
+                onUsage: callbacks.onUsage
+            )
+
+            let result = await AgentAnalysisPipeline.run(
+                loaded: loaded,
+                settings: settings,
+                cancel: cancel,
+                callbacks: wrapped,
+                makeClient: makeClient,
+                traceDirectory: traceDirectory
+            )
+            return await finish(seal(result, box: box))
+        }
+    }
+
+    private static func seal(
+        _ result: AgentAnalysisSessionResult,
+        box: ProgressBox
+    ) -> AgentCachedAnalysisResult {
         switch result {
         case .ineligible(let outcome):
+            box.mutate { progress in
+                progress.update(.stage1, state: .skipped)
+                progress.update(.stage2, state: .skipped)
+            }
             return .ineligible(outcome)
         case .failed(let message):
+            box.mutate { progress in
+                progress.failInFlight(detail: message)
+                if progress.status(for: .stage1).state == .waiting {
+                    progress.update(.stage1, state: .failed, detail: message)
+                    progress.update(.stage2, state: .skipped)
+                } else if progress.status(for: .stage2).state == .waiting
+                    || progress.status(for: .stage2).state == .inProgress {
+                    progress.update(.stage2, state: .failed, detail: message)
+                }
+            }
             return .failed(message)
         case .finished(let closedBarCount, let outcome):
-            if shouldCache(outcome) {
-                await cache.store(
-                    key,
-                    entry: AgentAnalysisCacheEntry(
-                        outcome: outcome,
-                        closedBarCount: closedBarCount,
-                        streamText: capture.streamText,
-                        stage2RawResponse: capture.stage2Raw
-                    )
-                )
+            if outcome.terminalStatus?.rawValue == "cancelled" {
+                box.mutate { $0.failInFlight(detail: "分析已取消") }
+                return .failed("分析已取消")
+            }
+            if outcome.terminalStatus?.rawValue == "failed" {
+                let message = outcome.errorMessage ?? "分析失败"
+                box.mutate { progress in
+                    if outcome.stage1 == nil {
+                        progress.update(.stage1, state: .failed, detail: message)
+                        progress.update(.stage2, state: .skipped)
+                    } else {
+                        progress.update(.stage1, state: .completed)
+                        progress.update(.stage2, state: .failed, detail: message)
+                    }
+                }
+                return .finished(closedBarCount: closedBarCount, outcome: outcome)
+            }
+            box.mutate { progress in
+                progress.update(.stage1, state: .completed)
+                if outcome.gateShortcircuited {
+                    progress.update(.stage2, state: .skipped)
+                } else {
+                    progress.update(.stage2, state: .completed)
+                }
             }
             return .finished(closedBarCount: closedBarCount, outcome: outcome)
         }
     }
 
-    private final class StreamCapture: @unchecked Sendable {
+    private final class ProgressBox: @unchecked Sendable {
         private let lock = NSLock()
-        private var tokens = ""
-        private var raw: String?
+        private var progress = AgentAnalysisPipelineProgress.fresh()
+        private let onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)?
 
-        var streamText: String {
+        init(onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)?) {
+            self.onProgress = onProgress
+        }
+
+        func snapshot() -> AgentAnalysisPipelineProgress {
             lock.lock(); defer { lock.unlock() }
-            return tokens
+            return progress
         }
 
-        var stage2Raw: String? {
-            get {
-                lock.lock(); defer { lock.unlock() }
-                return raw
+        func mutate(_ body: (inout AgentAnalysisPipelineProgress) -> Void) {
+            lock.lock()
+            body(&progress)
+            let next = progress
+            lock.unlock()
+            onProgress?(next)
+        }
+
+        func apply(_ event: OrchestratorEvent) {
+            mutate { progress in
+                switch event {
+                case .stage1Started, .stage1Retry:
+                    progress.update(.stage1, state: .inProgress)
+                case .stage1Done:
+                    progress.update(.stage1, state: .completed)
+                case .stage1Failed(let message):
+                    progress.update(.stage1, state: .failed, detail: message)
+                    progress.update(.stage2, state: .skipped)
+                case .stage2Started:
+                    progress.update(.stage2, state: .inProgress)
+                case .stage2Retry:
+                    progress.update(.stage2, state: .inProgress)
+                case .stage2Done:
+                    if progress.status(for: .stage2).state != .skipped {
+                        progress.update(.stage2, state: .completed)
+                    }
+                case .stage2Failed(let message):
+                    progress.update(.stage2, state: .failed, detail: message)
+                case .cancelled:
+                    progress.failInFlight(detail: "分析已取消")
+                case .insufficientData(let message):
+                    progress.update(.localFeatures, state: .failed, detail: message)
+                    progress.update(.stage1, state: .skipped)
+                    progress.update(.stage2, state: .skipped)
+                case .runCreated, .recordSaved:
+                    break
+                }
             }
-            set {
-                lock.lock(); raw = newValue; lock.unlock()
-            }
-        }
-
-        func append(_ chunk: String) {
-            lock.lock(); tokens += chunk; lock.unlock()
-        }
-    }
-
-    private static func shouldCache(_ outcome: AnalysisOutcome) -> Bool {
-        switch outcome.terminalStatus {
-        case .succeeded:
-            return true
-        case .failed, .cancelled, .none:
-            return false
         }
     }
 }

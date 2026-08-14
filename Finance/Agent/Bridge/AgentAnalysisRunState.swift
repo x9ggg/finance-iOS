@@ -1,0 +1,133 @@
+import Foundation
+
+enum AgentAnalysisPipelineStep: String, CaseIterable, Sendable, Equatable {
+    case configuration
+    case dailyKline
+    case localFeatures
+    case stage1
+    case stage2
+}
+
+enum AgentAnalysisPipelineStepState: String, CaseIterable, Sendable, Equatable {
+    case waiting
+    case inProgress
+    case completed
+    case skipped
+    case failed
+}
+
+struct AgentAnalysisPipelineStepStatus: Sendable, Equatable {
+    var state: AgentAnalysisPipelineStepState
+    var detail: String?
+}
+
+struct AgentAnalysisPipelineProgress: Sendable, Equatable {
+    private(set) var statuses: [AgentAnalysisPipelineStep: AgentAnalysisPipelineStepStatus]
+
+    static func fresh() -> AgentAnalysisPipelineProgress {
+        var statuses: [AgentAnalysisPipelineStep: AgentAnalysisPipelineStepStatus] = [:]
+        statuses.reserveCapacity(AgentAnalysisPipelineStep.allCases.count)
+        for step in AgentAnalysisPipelineStep.allCases {
+            statuses[step] = AgentAnalysisPipelineStepStatus(state: .waiting, detail: nil)
+        }
+        return AgentAnalysisPipelineProgress(statuses: statuses)
+    }
+
+    func status(for step: AgentAnalysisPipelineStep) -> AgentAnalysisPipelineStepStatus {
+        statuses[step] ?? AgentAnalysisPipelineStepStatus(state: .waiting, detail: nil)
+    }
+
+    mutating func update(
+        _ step: AgentAnalysisPipelineStep,
+        state: AgentAnalysisPipelineStepState,
+        detail: String? = nil
+    ) {
+        statuses[step] = AgentAnalysisPipelineStepStatus(state: state, detail: detail)
+    }
+
+    mutating func skipRemaining(after step: AgentAnalysisPipelineStep) {
+        var passed = false
+        for candidate in AgentAnalysisPipelineStep.allCases {
+            if candidate == step {
+                passed = true
+                continue
+            }
+            if passed {
+                statuses[candidate] = AgentAnalysisPipelineStepStatus(state: .skipped, detail: nil)
+            }
+        }
+    }
+
+    mutating func failInFlight(detail: String?) {
+        for step in AgentAnalysisPipelineStep.allCases where status(for: step).state == .inProgress {
+            update(step, state: .failed, detail: detail)
+        }
+    }
+}
+
+struct AgentModelServiceReadiness: Sendable, Equatable {
+    var baseURL: String
+    var model: String
+    var providerKind: ProviderKind
+    var hasCredential: Bool
+
+    init(
+        settings: AgentCoreSettings,
+        providerKind: ProviderKind,
+        hasCredential: Bool
+    ) {
+        self.baseURL = settings.provider.baseURL
+        self.model = settings.provider.model
+        self.providerKind = providerKind
+        self.hasCredential = hasCredential
+    }
+
+    func failureMessage() -> String? {
+        if model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "请先配置模型"
+        }
+        switch AgentEndpointURL.validate(baseURL, provider: providerKind) {
+        case .accepted:
+            break
+        case .emptyPending:
+            return "请先填写 HTTPS 基址"
+        case .rejected(let reason):
+            return reason
+        }
+        if !hasCredential {
+            return "请先输入 API Key"
+        }
+        return nil
+    }
+}
+
+actor AgentAnalysisRunSession {
+    private(set) var generation = 0
+    private(set) var progress = AgentAnalysisPipelineProgress.fresh()
+    private(set) var result: AgentCachedAnalysisResult?
+
+    func beginVisit() -> Int {
+        generation += 1
+        progress = .fresh()
+        result = nil
+        return generation
+    }
+
+    func invalidate() {
+        generation += 1
+    }
+
+    @discardableResult
+    func acceptProgress(_ next: AgentAnalysisPipelineProgress, generation: Int) -> Bool {
+        guard generation == self.generation else { return false }
+        progress = next
+        return true
+    }
+
+    @discardableResult
+    func acceptResult(_ next: AgentCachedAnalysisResult, generation: Int) -> Bool {
+        guard generation == self.generation else { return false }
+        result = next
+        return true
+    }
+}
