@@ -27,7 +27,10 @@ composer shell.
 normalisation seam, typed progress details, status-tone semantics, cancellation
 evidence, UI assertions, localisation coverage, and tracker context before the
 downstream tickets proceed. The independent acceptance record and final gate
-decision are recorded in the ticket Answer.
+decision are recorded in the ticket Answer. A subsequent standards follow-up
+moved page lifecycle ownership into Views, removed the retired result-cache
+abstraction while retaining trace cleanup, and isolated K-line canonicalisation;
+its independent acceptance is recorded alongside the original gate evidence.
 
 ## Downstream
 
