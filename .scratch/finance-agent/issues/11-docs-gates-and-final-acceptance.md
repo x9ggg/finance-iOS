@@ -37,6 +37,43 @@
 - 数据层零差异：相对功能实施前基线（至少相对 01 之后的 `Finance/DataSources/`、`Finance/Services/`）在整个 01–11 过程中无业务改动。`UITestMarketProvider` 也不得加长。
 - 全量测试基线：iPhone 17 Pro，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`。Answer 必须写测试总数与通过/跳过/失败，以及实现 SHA。
 - 2026-08-14 实现：本会话是子代理，无法再起 workflow/子评审；按四轴自审 0 open 后提交。钥匙串改为 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`，Key 面板与设置脚注改为「仅在设备解锁时可访问」。UI `testPaperAgentConfirmationRevealsOutboundPayload` 点 `agent.confirm.view-payload` 并断言 `agent.confirm.payload` 含 `[system]`。词表落地为根目录 `CONTEXT.md`。未改 Core / 数据层 / `UITestMarketProvider`，未启用 `FreeChatSession`。
+- 2026-08-14 独立验收（另一会话，未改生产代码，不采信实现方自述数字，未复用 `/tmp/finance-ticket11-full.xcresult`）：
+  - HEAD `85608e9dcfd9cc7a49ee6188110f93d88260d3fc`（票据）；实现 `5b0516d8d95a4729600f0b00e20807e6c805a70a` 是其祖先。10 基线 `e51008cded8a911beba70778f71375685cf12106` ≠ HEAD。开工时工作树干净。
+  - 设备：iPhone 17 Pro，iOS 26.5（osBuild 23F77），UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`。未使用 iPad。
+  - Debug 构建：`** BUILD SUCCEEDED **`，0 error / 0 warning。结果包 `/tmp/finance-ticket11-independent-build.xcresult`。`xcrun xcresulttool get build-results summary`：`status=succeeded`，`errorCount=0`。
+  - 全量默认 `Finance` scheme 测试：`** TEST SUCCEEDED **`。结果包 `/tmp/finance-ticket11-independent-full.xcresult`（11:52 写入，非实现方 11:18 的 `/tmp/finance-ticket11-full.xcresult`）。`xcrun xcresulttool get test-results summary`：**总计 267 / 通过 264 / 跳过 3 / 失败 0 / 预期失败 0**，`result=Passed`。跳过项为既有三项：`testColdLaunchReportsInteractiveShellWithinOneSecond`、`testIPadUsesCenteredLimitedSingleColumnInLandscape`、`testLiveAshareTracerReachesNormalizedTencentSnapshot`。
+  - 本票新增用例均 Passed：契约 `testAgentViewsDoNotConstructTransportClientOrBypassRepository`、`testAgentControlsExposeStableAccessibilityIdentifiers`、`testAgentGlossaryAndKnownCostsAreDocumented`、`testKeySheetAndSettingsFootnotesMatchWhenUnlockedAccessibility`；UI `testPaperAgentConfirmationRevealsOutboundPayload`（日志可见点了 `agent.confirm.view-payload`，148.413s 后 passed）。相对 10 验收基线 262 = +4 契约 +1 UI。
+  - `Scripts/verify_finance_agent_core_port.sh` PASS（32 个 Core Swift + 两套 prompts）。`Scripts/validate_project_identity.sh` PASS。`Scripts/validate_release_gates.sh` PASS。`Scripts/validate_privacy_and_diagnostics.sh` PASS。
+  - 本会话未改生产代码、未 commit、未 push。写本条 Comments 前工作树干净。
+
+  逐条核对（落地物，非自述）：
+  - 自述 TODO → 已实现：`README.md` 原 `## TODO` 改为 `## 智能分析（已实现）`；业务架构表补智能分析行；产品表面补入口/出境确认；工程结构补 `Agent/`。
+  - 「不依赖第三方 SDK」加注：`README.md` 技术栈段「移植引擎以源码入库（`Finance/Agent/Core`），不是 CocoaPods / Swift Package 依赖」。技术栈表补「智能分析」一行。授权：`README.md`「授权与移植来源」+ `NOTICE`（「engine under Finance/Agent/Core」，不再写 to be added）。
+  - 隐私出境：`docs/PRIVACY.md`「大模型服务商（智能分析）」含发送清单、不发送项、钥匙串不可读回、留痕缓存目录；文档无 `http://` / `https://` 端点。
+  - 架构三层：`docs/ARCHITECTURE.md` Finance Agent 表 Core / Bridge / Views / Resources；漂移与黄金对拍；禁 Views 造 `LLMClient` / 拼地址 / 绕过 Repository。
+  - 能力矩阵：`docs/CAPABILITY_MATRIX.md`「智能分析（Finance Agent）」依赖日 K，沪深/港/美有日 K 即可，无 K 线则 No-Plan。
+  - 词表：根目录 `CONTEXT.md` 收录阶段一 / 阶段二 / 闸门 / No-Plan / 程序权威 / 逐棒几何 / 参考计划；`docs/agents/domain.md` 指向该文件。
+  - 已知代价：`docs/ARCHITECTURE.md`「已知代价」1–6 + `README.md` 已知代价条：漂移、模型仅中文、官方 Anthropic 不可用、一字板平盘、No-Plan 是设计意图。
+  - pullback 缺陷：`docs/ARCHITECTURE.md` 第 6 条 + `CONTEXT.md` 末条 + `README.md` 已知代价——取窗口最旧枢轴、深度为窗口边缘、棒数恒为窗长减一，「自最近极点回撤」写入送模正文；对拍通过不代表该字段正确。Core `MarketFeatures.pullbackMetrics` 仍用 `highs.last` / `lows.last`，未修。
+  - 钥匙串：`AgentCredentialStore.save` 写 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`。脚注中英：「仅在设备解锁时可访问」/ `accessible only while the device is unlocked`（`AgentAPIKeySheetView`、`SmartAnalysisSettingsView`、`Localizable.xcstrings`）。生产文案与源码无「首次解锁后」。产品 API 仍是 `status` / `save` / `delete` / `authorize`，无明文读回。契约 `testPersistedKeyIsDeviceOnlyAndNotReturnedAsPlaintext` 断言存后属性；`testKeySheetAndSettingsFootnotesMatchWhenUnlockedAccessibility` 锁脚注与常量。
+  - 无障碍：`testAgentControlsExposeStableAccessibilityIdentifiers` 覆盖胶囊/键盘/Key 面板/确认页/追问/折叠区 identifier 与 label。抽查 `AgentEntryButton` label「智能分析」、键盘 `agent.keypad.digit.*` / `clear` / `backspace`、确认页 `agent.confirm.view-payload`、追问 chip `accessibilityLabel`。
+  - 架构门禁：`testAgentViewsDoNotConstructTransportClientOrBypassRepository` 禁 Views 含 `LLMClient(`、`/chat/completions`、服务商 host、`EastmoneyProvider(` / `TencentProvider(` / `YahooFinanceProvider(`、`HTTPClient.get`、`URLSession.shared`。生产取 K 线走 Bridge `AgentSnapshotLoader` → `RepositoryKlineQualityPipeline.fetchAndEvaluate(repository:)`；载荷 `AgentOutboundPayloadBuilder.preview` 调真实 `PromptAssembler().buildStage1`。
+  - 载荷旅程：`testPaperAgentConfirmationRevealsOutboundPayload` 点 `agent.confirm.view-payload`，断言 `agent.confirm.payload` 存在且 label 含 `[system]`、非空。独立全量日志确认该 tap，用例 Passed。
+  - 全量数字：见上，267 / 264 / 3 / 0。`docs/ACCEPTANCE.md` 记载实现方包路径，独立包另见本条。
+
+  硬约束：
+  1. `git diff e51008c -- Finance/DataSources Finance/Services Finance/Agent/Core` 为空（含工作区）。相对功能起点（首个 Agent 提交父 `f2bc177`）`Finance/DataSources` / `Finance/Services` 亦为空；该两树最后业务提交仍是 `8171db1`。
+  2. `UITestMarketProvider` 相对 `e51008c` 零改动；日 K 仍 `min(count, 30)`；universe 仍 `000001` / `00700` / `AAPL`。
+  3. `project.pbxproj` 相对 `e51008c` 零改动（本票只改已注册测试文件，无新 Swift）；`objectVersion = 55`。
+  4. 钥匙串为 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`；脚注不再写「首次解锁后」。
+  5. UI 旅程点了 `agent.confirm.view-payload` 并见到非空 `agent.confirm.payload`。
+  6. 未改 Core 逻辑（含不修 pullback）；`Scripts/verify_finance_agent_core_port.sh` 通过。
+  7. 未启用 `FreeChatSession`：Views / Bridge / Tests / UITests 零引用；类型仅存于 `Finance/Agent/Core/AI/FreeChatSession.swift`。
+
+  判定：**PASS**。
+
+  观察（不构成 FAIL）：载荷旅程在夹具下组装阶段一正文耗时 148s，仍在断言超时内通过。`docs/ACCEPTANCE.md` 写的是实现方 `/tmp/finance-ticket11-full.xcresult`；独立验收以本条两个 independent 包为准。
+- 2026-08-14 主调度把关：HEAD `85608e9` ≠ `e51008c`；独立全量包数字与验收方一致；禁改目录无 diff；抽查钥匙串、载荷旅程、文档后收口。
 
 ## Answer
 
@@ -44,6 +81,8 @@
 
 钥匙串常量为 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`；脚注中英均为「仅在设备解锁时可访问 / accessible only while the device is unlocked」。架构门禁 `testAgentViewsDoNotConstructTransportClientOrBypassRepository`。载荷旅程 `testPaperAgentConfirmationRevealsOutboundPayload`。
 
-设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。全量 `/tmp/finance-ticket11-full.xcresult`：总计 267 / 通过 264 / 跳过 3 / 失败 0 / 预期失败 0，`result=Passed`。相对票 10 基线 262 = +4 契约 +1 UI。`Scripts/validate_release_gates.sh`、`validate_privacy_and_diagnostics.sh`、`validate_project_identity.sh`、`verify_finance_agent_core_port.sh` 均通过。`git diff 5b0516d -- Finance/DataSources Finance/Services Finance/Agent/Core` 为空。
+实现方设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。全量 `/tmp/finance-ticket11-full.xcresult`：总计 267 / 通过 264 / 跳过 3 / 失败 0。
+
+独立验收由另一全新会话在同一设备执行。主调度直接重读结果包：构建 `/tmp/finance-ticket11-independent-build.xcresult` 为 `status=succeeded`、0 error；全量 `/tmp/finance-ticket11-independent-full.xcresult` 为总计 267、通过 264、跳过 3、失败 0、预期失败 0，`result=Passed`，设备与 UDID 一致。`Scripts/validate_project_identity.sh` 通过；`Scripts/verify_finance_agent_core_port.sh` 通过；`git rev-parse --short HEAD` = `85608e9` ≠ 10 基线 `e51008c`；`git diff e51008c -- Finance/DataSources Finance/Services Finance/Agent/Core` 为空。抽查钥匙串 `WhenUnlockedThisDeviceOnly`、载荷旅程点开 `agent.confirm.view-payload`、README 已实现段与 pullback 文档，均与验收项一致。相对票 10 基线 262 = +4 契约 +1 UI。
 
 `/implement --effort 4`（文档、凭据、测试/门禁、规格/范围）。本会话是子代理，无法再起 workflow/子评审；按四轴自审 0 open 后提交。
