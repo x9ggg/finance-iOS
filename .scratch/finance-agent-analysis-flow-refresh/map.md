@@ -42,5 +42,8 @@ Ticket 05 is resolved. Its Answer records independent acceptance of typed and
 suggested follow-up message roles: 16 follow-up contracts and two iPhone Air UI
 journey passes, with 0 open findings.
 
-Ticket 06 remains eligible. Ticket 07 remains the final documentation and
-acceptance follow-up.
+Ticket 06 is resolved. Its Answer records independent acceptance of retry and
+Settings recovery: 79 targeted contracts and 15 relevant UI journeys passed,
+with 0 open findings.
+
+Ticket 07 remains the final documentation and acceptance follow-up.
