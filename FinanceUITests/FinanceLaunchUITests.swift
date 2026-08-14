@@ -1699,8 +1699,14 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertLessThan(firstAssistant.frame.midX, page.frame.midX + 24, "Assistant reply must lead on the left")
 
         let directionChip = app.buttons["agent.followup.chip.direction"]
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        for _ in 0..<8 where !directionChip.exists { page.swipeUp() }
+        // The composer keeps focus after the first send, so dismiss the keyboard
+        // before asking the outer scroll view to realize the chip grid.
+        if app.keyboards.buttons["Send"].exists {
+            app.keyboards.buttons["Send"].tap()
+        }
+        for _ in 0..<10 where !directionChip.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
         XCTAssertTrue(directionChip.waitForExistence(timeout: 3), "Unsent suggestion must return after streaming")
         directionChip.tap()
         let secondUser = app.descendants(matching: .any)["agent.followup.user-bubble.turn-2"]
