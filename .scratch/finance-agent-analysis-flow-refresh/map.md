@@ -23,14 +23,14 @@ composer shell.
 
 ## Ticket 08
 
-`issues/08-review-remediation-gate.md` is claimed. This gate repairs the Bridge
+`issues/08-review-remediation-gate.md` is resolved. This gate repaired the Bridge
 normalisation seam, typed progress details, status-tone semantics, cancellation
 evidence, UI assertions, localisation coverage, and tracker context before the
-downstream tickets proceed. The coordinator records the later independent
-acceptance and final gate decision.
+downstream tickets proceed. The independent acceptance record and final gate
+decision are recorded in the ticket Answer.
 
 ## Downstream
 
-Tickets 04, 05, and 06 remain blocked by ticket 08. Ticket 07 remains the final
-documentation and acceptance follow-up; this implementation does not claim or
-resolve it.
+Tickets 04, 05, and 06 were blocked by ticket 08 and are now eligible in the
+required order. Ticket 07 remains the final documentation and acceptance
+follow-up; this implementation does not claim or resolve it.
