@@ -10,6 +10,8 @@
 
 - 2026-08-14 implementation claimed from baseline `b590030`; implementation handoff is included in the ticket 04 commit. Independent acceptance remains pending.
 
+- 2026-08-14 acceptance-finding fix handoff: absolute EMA20/ATR14 values now use the established market price formatter while unavailable/nonfinite values remain unavailable; feature tags expose stable per-tag accessibility identifiers. Added a fixture-driven UI journey covering all 3×3 metric identifiers, five tag identifiers, bounded summary width, and summary/tag persistence before and after completion. Focused verification passed: `FinanceAgentDeterministicSummaryTests` 3/3 and `FinanceLaunchUITests/testDeterministicSummaryIdentifiersStayVisibleBeforeAndAfterCompletion` 1/1 on iPhone Air (iOS 26.5). Independent acceptance remains pending; this handoff does not resolve the ticket.
+
 - [ ] 本地特征步骤完成后显示 3×3 数值摘要，数据全部来自本次冻结 AnalysisSnapshot 和现有确定性特征。
 - [ ] 第一行依次显示现价、EMA20、ATR14。
 - [ ] 第二行依次显示最近可用且最多 40 棒区间的高点、低点和收盘分位。

@@ -1934,6 +1934,55 @@ final class FinanceLaunchUITests: XCTestCase {
         }
     }
 
+    func testDeterministicSummaryIdentifiersStayVisibleBeforeAndAfterCompletion() {
+        let app = launchPaperAgentJourney(holdAnalysis: true)
+        openPaperAgent(in: app)
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        let summary = app.descendants(matching: .any)["agent.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch
+        XCTAssertLessThanOrEqual(summary.frame.maxX, window.frame.maxX + 1)
+        XCTAssertLessThanOrEqual(summary.frame.minX, window.frame.maxX)
+        for kind in [
+            "currentPrice", "ema20", "atr14", "rangeHigh", "rangeLow",
+            "closePosition", "rangeWidthAtr", "distanceToHighAtr", "distanceToLowAtr",
+        ] {
+            let metric = app.descendants(matching: .any)["agent.summary.metric.\(kind)"]
+            XCTAssertTrue(metric.waitForExistence(timeout: 3), "Missing summary metric identifier \(kind)")
+            XCTAssertLessThanOrEqual(metric.frame.maxX, window.frame.maxX + 1)
+        }
+        let tags = app.descendants(matching: .any)["agent.summary.feature-tags"]
+        XCTAssertTrue(tags.exists)
+        let tagIdentifiers = [
+            "zone", "swing_structure", "hl_count", "barbwire", "breakout_events",
+        ]
+        for (index, source) in tagIdentifiers.enumerated() {
+            let tagIndex = source == "breakout_events" ? 4 : index
+            XCTAssertTrue(
+                app.descendants(matching: .any)["agent.summary.tag.\(source).\(tagIndex)"].exists,
+                "Missing feature tag identifier for \(source)"
+            )
+        }
+
+        let conclusion = app.descendants(matching: .any)["agent.conversation.conclusion"]
+        XCTAssertTrue(conclusion.waitForExistence(timeout: 18))
+        XCTAssertTrue(summary.exists, "Summary must remain visible after analysis completion")
+        XCTAssertTrue(tags.exists, "Feature tags must remain visible after analysis completion")
+        XCTAssertLessThanOrEqual(summary.frame.maxX, window.frame.maxX + 1)
+    }
+
     private func launchPaperAgentJourney(holdAnalysis: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [

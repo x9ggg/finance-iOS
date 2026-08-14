@@ -114,7 +114,7 @@ struct AgentDeterministicSummaryView: View {
                 }
             }
             LazyVGrid(columns: [GridItem(.flexible(minimum: 0), spacing: 6), GridItem(.flexible(minimum: 0), spacing: 6)], alignment: .leading, spacing: 6) {
-                ForEach(summary.tags) { tag in
+                ForEach(Array(summary.tags.enumerated()), id: \.element.id) { index, tag in
                     Text(tag.text)
                         .font(DesignTypography.text(size: 10, weight: .medium))
                         .foregroundStyle(DesignTokens.fg2)
@@ -123,6 +123,7 @@ struct AgentDeterministicSummaryView: View {
                         .background(DesignTokens.raised)
                         .clipShape(Capsule())
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("agent.summary.tag.\(tag.source).\(index)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,7 +141,7 @@ struct AgentDeterministicSummaryView: View {
     private func display(_ metric: AgentSummaryMetric) -> String {
         guard let value = metric.value else { return "不可用" }
         switch metric.kind {
-        case .currentPrice, .rangeHigh, .rangeLow:
+        case .currentPrice, .ema20, .atr14, .rangeHigh, .rangeLow:
             return Format.price(value, market: market)
         case .closePosition:
             return Format.percent(value * 100)
