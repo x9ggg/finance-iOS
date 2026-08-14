@@ -7326,6 +7326,56 @@
           }
         }
       }
+    },
+    "追问": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-up"
+          }
+        }
+      }
+    },
+    "继续追问": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask a follow-up"
+          }
+        }
+      }
+    },
+    "发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        }
+      }
+    },
+    "本次分析未纳入板块横截面数据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This analysis did not include sector cross-section data."
+          }
+        }
+      }
+    },
+    "查看公开数据的时效与隐私边界；清理缓存会移除已保存的行情响应、失败记录与智能分析留痕。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review freshness and privacy limits of public data. Clearing the cache removes saved market responses, failure records, and smart-analysis traces."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1,0 +1,597 @@
+import XCTest
+@testable import Finance
+
+final class FinanceAgentFollowUpCacheTests: XCTestCase {
+    private let shenzhen = SecurityID(market: .sz, code: "000001")
+    private let calendar = CompositeTradingCalendar()
+    private var traceDirectory: URL!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        traceDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fa10-followup-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: traceDirectory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        if let traceDirectory {
+            try? FileManager.default.removeItem(at: traceDirectory)
+        }
+        try super.tearDownWithError()
+    }
+
+    func testCacheHitReusesFourKeyEntryWithoutReloadOrClient() async throws {
+        let snapshot = try eligibleSnapshot()
+        let cache = AgentAnalysisResultCache()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        var loads = 0
+        var constructed = 0
+        let first = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            loads: &loads,
+            constructed: &constructed
+        )
+        guard case .finished = first else {
+            return XCTFail("first run must finish, got \(first)")
+        }
+        let second = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            loads: &loads,
+            constructed: &constructed
+        )
+        guard case .hit(let entry) = second else {
+            return XCTFail("second run must hit cache, got \(second)")
+        }
+        XCTAssertEqual(loads, 1)
+        XCTAssertEqual(constructed, 1)
+        XCTAssertEqual(client.callCount, 2)
+        XCTAssertEqual(entry.outcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(entry.closedBarCount, snapshot.closedBars.count)
+        XCTAssertFalse(entry.streamText.isEmpty)
+    }
+
+    func testEachCacheKeyChangeMissesAndRecomputes() async throws {
+        let snapshot = try eligibleSnapshot()
+        let cache = AgentAnalysisResultCache()
+        let baseSettings = coreSettings()
+        let now = Date()
+        let baseKey = AgentAnalysisCacheKey.make(
+            security: shenzhen,
+            settings: baseSettings,
+            now: now,
+            calendar: calendar
+        )
+        await cache.store(
+            baseKey,
+            entry: AgentAnalysisCacheEntry(
+                outcome: AnalysisOutcome(snapshot: snapshot),
+                closedBarCount: snapshot.closedBars.count,
+                streamText: "cached",
+                stage2RawResponse: nil
+            )
+        )
+
+        let baseHit = await cache.lookup(baseKey)
+        XCTAssertNotNil(baseHit)
+
+        var otherCode = baseKey
+        otherCode.code = SecurityID(market: .sz, code: "000858").id
+        let otherCodeHit = await cache.lookup(otherCode)
+        XCTAssertNil(otherCodeHit)
+
+        var otherDay = baseKey
+        otherDay.tradingDay = "1999-01-01"
+        let otherDayHit = await cache.lookup(otherDay)
+        XCTAssertNil(otherDayHit)
+
+        var otherModel = baseKey
+        otherModel.model = "other-model"
+        let otherModelHit = await cache.lookup(otherModel)
+        XCTAssertNil(otherModelHit)
+
+        var otherStance = baseKey
+        otherStance.stance = DecisionStance.aggressive.rawValue
+        let otherStanceHit = await cache.lookup(otherStance)
+        XCTAssertNil(otherStanceHit)
+
+        XCTAssertEqual(otherCode.tradingDay, baseKey.tradingDay)
+        XCTAssertEqual(otherModel.stance, baseKey.stance)
+        XCTAssertEqual(baseKey.stance, "conservative")
+        XCTAssertNotEqual(baseKey.stance, DecisionStance.balanced.rawValue)
+    }
+
+    func testRunnerInvalidatesWhenModelOrStanceOrDayOrCodeChanges() async throws {
+        let snapshot = try eligibleSnapshot()
+        let cache = AgentAnalysisResultCache()
+        var loads = 0
+        var constructed = 0
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+
+        _ = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            loads: &loads,
+            constructed: &constructed
+        )
+        XCTAssertEqual(constructed, 1)
+
+        var otherModel = coreSettings()
+        otherModel.provider.model = "other-model"
+        _ = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            settings: otherModel,
+            loads: &loads,
+            constructed: &constructed
+        )
+        XCTAssertEqual(constructed, 2)
+
+        var otherStance = coreSettings()
+        otherStance.general.decisionStance = .aggressive
+        _ = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            settings: otherStance,
+            loads: &loads,
+            constructed: &constructed
+        )
+        XCTAssertEqual(constructed, 3)
+
+        _ = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            security: SecurityID(market: .sz, code: "000858"),
+            loads: &loads,
+            constructed: &constructed
+        )
+        XCTAssertEqual(constructed, 4)
+
+        _ = await runCached(
+            cache: cache,
+            client: client,
+            snapshot: snapshot,
+            now: Date(timeIntervalSince1970: 1_000_000_000),
+            loads: &loads,
+            constructed: &constructed
+        )
+        XCTAssertEqual(constructed, 5)
+        XCTAssertEqual(loads, 5)
+        XCTAssertEqual(client.callCount, 10)
+    }
+
+    func testCacheStoreDoesNotWriteDiskAndClearRemovesTraces() async throws {
+        let key = AgentAnalysisCacheKey(
+            code: "sz.000001",
+            tradingDay: "2026-08-14",
+            model: "m",
+            stance: "conservative"
+        )
+        let marker = AgentCorePaths.recordsPendingDir
+            .appendingPathComponent("ticket10-trace-\(UUID().uuidString).json")
+        try FileManager.default.createDirectory(
+            at: AgentCorePaths.recordsPendingDir,
+            withIntermediateDirectories: true
+        )
+        try Data("trace".utf8).write(to: marker)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
+
+        await AgentAnalysisResultCache.shared.store(
+            key,
+            entry: AgentAnalysisCacheEntry(
+                outcome: AnalysisOutcome(),
+                closedBarCount: 120,
+                streamText: "x",
+                stage2RawResponse: nil
+            )
+        )
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
+        let stored = await AgentAnalysisResultCache.shared.lookup(key)
+        XCTAssertNotNil(stored)
+
+        await AgentCacheMaintenance.clearUserCaches()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        let cleared = await AgentAnalysisResultCache.shared.lookup(key)
+        XCTAssertNil(cleared)
+    }
+
+    func testFollowUpUsesFrozenSnapshotAndDoesNotWriteFollowupsFile() async throws {
+        let snapshot = try eligibleSnapshot()
+        let identity = AnalysisSnapshotIdentity(snapshot: snapshot)
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: "方向由五信号投票裁定。", chunks: ["方向", "由五信号投票裁定。"]),
+        ])
+        let session = AgentFollowUpSession(
+            record: AgentFollowUpRecord.make(
+                security: shenzhen,
+                settings: coreSettings(),
+                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot),
+                quality: nil
+            ),
+            sourceSnapshot: snapshot,
+            settings: coreSettings(),
+            sourceRunID: AnalysisRunID(),
+            client: client
+        )
+
+        let pending = AgentCorePaths.recordsPendingDir
+        let before = followupFiles(in: pending)
+        var streamed = ""
+        let reply = try await session.send(
+            userText: AgentFollowUpSuggestion.direction.text,
+            cancel: CancelToken(),
+            onReasoning: { _ in },
+            onContent: { streamed += $0 }
+        )
+        XCTAssertEqual(reply.reply, "方向由五信号投票裁定。")
+        XCTAssertEqual(streamed, "方向由五信号投票裁定。")
+        XCTAssertEqual(client.callCount, 1)
+        let payload = client.recordedUserTexts(at: 0).joined(separator: "\n")
+        XCTAssertTrue(payload.contains(identity.barsFingerprint), payload)
+        XCTAssertTrue(payload.contains("禁止刷新行情"), payload)
+        let frozen = await session.frozenSnapshotIdentity
+        XCTAssertEqual(frozen?.barsFingerprint, identity.barsFingerprint)
+        XCTAssertEqual(followupFiles(in: pending), before)
+        XCTAssertEqual(coreSettings().provider.apiKey, "")
+    }
+
+    func testPeerFollowUpDeclaresMissingCrossSection() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: "本次分析未纳入板块横截面数据。"),
+        ])
+        let session = AgentFollowUpSession(
+            record: AgentFollowUpRecord.make(
+                security: shenzhen,
+                settings: coreSettings(),
+                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot),
+                quality: nil
+            ),
+            sourceSnapshot: snapshot,
+            settings: coreSettings(),
+            sourceRunID: AnalysisRunID(),
+            client: client
+        )
+        _ = try await session.send(
+            userText: AgentFollowUpSuggestion.peers.text,
+            cancel: CancelToken(),
+            onReasoning: { _ in },
+            onContent: { _ in }
+        )
+        let payload = client.recordedUserTexts(at: 0).joined(separator: "\n")
+        XCTAssertTrue(payload.contains("未纳入板块横截面数据"), payload)
+        XCTAssertTrue(AgentFollowUpCopy.isPeerComparison(AgentFollowUpSuggestion.peers.text))
+        XCTAssertEqual(AgentFollowUpSuggestion.allCases.count, 4)
+        XCTAssertEqual(Set(AgentFollowUpSuggestion.allCases.map(\.text)).count, 4)
+        XCTAssertTrue(AgentFollowUpSuggestion.allCases.contains(where: \.isPeerComparison))
+        let system = client.recordedMessages[0].first { $0.role == "system" }?.content ?? ""
+        XCTAssertTrue(system.contains("板块横截面"), system)
+        XCTAssertEqual(AgentFollowUpCopy.crossSectionNotice, String(localized: "本次分析未纳入板块横截面数据。"))
+    }
+
+    func testPrefixChainStage2OmitsKlineTables() throws {
+        let snapshot = try eligibleSnapshot()
+        let frame = snapshot.asKlineFrame()
+        let assembler = PromptAssembler()
+        var settings = coreSettings()
+        settings.provider.baseURL = ProviderKind.deepseek.defaultBaseURL
+        settings.provider.model = ProviderKind.deepseek.defaultModel
+        XCTAssertTrue(supportsKvPrefixChain(settings.provider))
+
+        let stage1 = assembler.buildStage1(frame: frame, settings: settings)
+        let stage2 = assembler.buildStage2(
+            stage1Messages: stage1,
+            stage1JSON: .object(["gate_result": .string("proceed")]),
+            frame: frame,
+            strategyFiles: [],
+            settings: settings
+        )
+        let user = try XCTUnwrap(stage2.last?.content)
+        XCTAssertTrue(user.contains("已包含在上方阶段一"), user)
+        XCTAssertFalse(user.contains("## K线数据(共"), user)
+        XCTAssertFalse(user.contains("## K线几何特征(程序预计算，仅作逐棒客观辅助"), user)
+
+        settings.provider.baseURL = ProviderKind.openai.defaultBaseURL
+        settings.provider.model = ProviderKind.openai.defaultModel
+        XCTAssertFalse(supportsKvPrefixChain(settings.provider))
+        let standalone = assembler.buildStage2(
+            stage1Messages: stage1,
+            stage1JSON: .object(["gate_result": .string("proceed")]),
+            frame: frame,
+            strategyFiles: [],
+            settings: settings
+        )
+        let standaloneUser = try XCTUnwrap(standalone.last?.content)
+        XCTAssertTrue(standaloneUser.contains("## K线数据(共"), standaloneUser)
+        XCTAssertTrue(standaloneUser.contains("## K线几何特征(程序预计算，仅作逐棒客观辅助"), standaloneUser)
+    }
+
+    func testIneligibleResultIsNotCached() async throws {
+        let cache = AgentAnalysisResultCache()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+        ])
+        var loads = 0
+        var constructed = 0
+        let first = await AgentCachedAnalysisRunner.run(
+            security: shenzhen,
+            settings: coreSettings(),
+            cache: cache,
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            load: {
+                loads += 1
+                return try ineligibleLoad()
+            },
+            makeClient: {
+                constructed += 1
+                return client
+            },
+            traceDirectory: traceDirectory
+        )
+        _ = await AgentCachedAnalysisRunner.run(
+            security: shenzhen,
+            settings: coreSettings(),
+            cache: cache,
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            load: {
+                loads += 1
+                return try ineligibleLoad()
+            },
+            makeClient: {
+                constructed += 1
+                return client
+            },
+            traceDirectory: traceDirectory
+        )
+        XCTAssertEqual(loads, 2)
+        XCTAssertEqual(constructed, 0)
+        XCTAssertEqual(client.callCount, 0)
+        guard case .ineligible = first else {
+            return XCTFail("expected ineligible, got \(first)")
+        }
+    }
+
+    func testCoreSettingsKeepAPIKeyEmptyForFollowUp() {
+        let settings = coreSettings()
+        XCTAssertEqual(settings.provider.apiKey, "")
+        XCTAssertEqual(settings.general.decisionStance, .conservative)
+    }
+
+    private func runCached(
+        cache: AgentAnalysisResultCache,
+        client: AgentReplayStreamingClient,
+        snapshot: AnalysisSnapshot,
+        security: SecurityID? = nil,
+        settings: AgentCoreSettings? = nil,
+        now: Date = Date(),
+        loads: inout Int,
+        constructed: inout Int
+    ) async -> AgentCachedAnalysisResult {
+        let target = security ?? shenzhen
+        let counters = CallCounters()
+        let result = await AgentCachedAnalysisRunner.run(
+            security: target,
+            settings: settings ?? coreSettings(),
+            now: now,
+            cache: cache,
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            load: {
+                counters.loads += 1
+                return .eligible(snapshot: snapshot, closedBarCount: snapshot.closedBars.count)
+            },
+            makeClient: {
+                counters.constructed += 1
+                return client
+            },
+            traceDirectory: traceDirectory
+        )
+        loads += counters.loads
+        constructed += counters.constructed
+        return result
+    }
+
+    private final class CallCounters: @unchecked Sendable {
+        var loads = 0
+        var constructed = 0
+    }
+
+    private func followupFiles(in directory: URL) -> Set<String> {
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return Set(items.filter { $0.hasSuffix(".followups.jsonl") })
+    }
+
+    private func coreSettings() -> AgentCoreSettings {
+        var settings = AgentCoreSettings()
+        settings.provider.model = "replay-model"
+        settings.provider.baseURL = "https://example.invalid/v1"
+        settings.provider.apiKey = ""
+        settings.provider.contextWindow = 128_000
+        settings.general.decisionStance = .conservative
+        settings.general.enableNextBarPrediction = false
+        settings.validation.retryEnabled = true
+        settings.validation.retryMax = 2
+        settings.validation.retryMaxSemantic = 1
+        settings.validation.retryStage2 = true
+        return settings
+    }
+
+    private func eligibleSnapshot() throws -> AnalysisSnapshot {
+        let window = try closedWindow(for: shenzhen)
+        let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
+            security: shenzhen,
+            dataSourceKind: .automatic,
+            repositoryName: "followup-repository",
+            repositoryCacheIdentity: "followup-repository"
+        ).get()
+        let outcome = RepositoryKlineQualityPipeline.evaluate(
+            bars: window.bars,
+            security: shenzhen,
+            fetch: facts,
+            now: window.now,
+            calendar: calendar
+        )
+        guard case .eligible(let snapshot, _, _) = outcome else {
+            XCTFail("expected eligible snapshot, got \(outcome)")
+            throw OutcomeError.unexpected
+        }
+        return snapshot
+    }
+
+    private func ineligibleLoad() throws -> AgentSnapshotLoadResult {
+        let security = SecurityID(market: .sz, code: "000002")
+        let facts = try RepositoryKlineQualityPipeline.makeFetchFacts(
+            security: security,
+            dataSourceKind: .automatic,
+            repositoryName: "followup-repository",
+            repositoryCacheIdentity: "followup-repository"
+        ).get()
+        let outcome = RepositoryKlineQualityPipeline.evaluate(
+            bars: [],
+            security: security,
+            fetch: facts,
+            now: Date(),
+            calendar: calendar
+        )
+        guard case .ineligible(let noPlan, _, _) = outcome else {
+            XCTFail("expected ineligible quality outcome, got \(outcome)")
+            throw OutcomeError.unexpected
+        }
+        return .ineligible(noPlan)
+    }
+
+    private func validStage1JSON() -> String {
+        compactJSON([
+            "cycle_position": "normal_channel",
+            "direction": "bearish",
+            "diagnosis_confidence": 0.55,
+            "market_phase": "trending",
+            "detected_patterns": [] as [String],
+            "key_signals": ["ema_slope"],
+            "htf_context": "日线",
+            "entry_setup": "等待",
+            "strategy_files_needed": [] as [String],
+            "bar_by_bar_summary": [[
+                "bar": "K1",
+                "role": "structure",
+                "bar_type": "other",
+                "context_effect": "neutral",
+                "follow_through": "pending",
+                "trapped_side": "unknown",
+                "reason": "fixture",
+            ]],
+            "gate_trace": [] as [Any],
+            "gate_result": "proceed",
+        ])
+    }
+
+    private func validStage2NoOrderJSON() -> String {
+        compactJSON([
+            "decision": [
+                "order_type": "不下单",
+                "reasoning": "等待更清晰的结构。",
+                "diagnosis_confidence": 0.55,
+                "diagnosis_confidence_reasoning": "通道未破坏。",
+                "trade_confidence": 0,
+                "trade_confidence_reasoning": "不下单。",
+                "key_factors": ["结构"],
+                "watch_points": ["突破"],
+                "risk_assessment": "观望",
+            ],
+            "diagnosis_summary": [
+                "cycle_position": "normal_channel",
+                "direction": "bullish",
+            ],
+            "decision_trace": [] as [Any],
+            "terminal": [
+                "outcome": "wait",
+                "node_id": "10.3",
+                "label": "不下单",
+            ],
+            "next_bar_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+            "next_cycle_prediction": [
+                "unpredictable": true,
+                "reasoning": "已关闭",
+                "features_used": ["stage1_diagnosis"],
+            ],
+        ])
+    }
+
+    private func compactJSON(_ object: [String: Any]) -> String {
+        let data = try! JSONSerialization.data(withJSONObject: object, options: [])
+        return String(data: data, encoding: .utf8)!
+    }
+
+    private func closedWindow(
+        for security: SecurityID,
+        closedCount: Int = RepositoryKlineMapping.requiredClosedBarCount
+    ) throws -> (bars: [KLineBar], now: Date) {
+        let dates = try tradingDates(for: security, count: closedCount)
+        let bars = dates.enumerated().map { index, date in
+            KLineBar(
+                date: date,
+                open: 10 + Double(index) * 0.01,
+                high: 10.8 + Double(index) * 0.01,
+                low: 9.4 + Double(index) * 0.01,
+                close: 10.3 + Double(index) * 0.01,
+                volume: 1_000,
+                amount: 10_000
+            )
+        }
+        let last = try XCTUnwrap(dates.last)
+        return (bars, last.addingTimeInterval(86_400 + 3_600))
+    }
+
+    private func tradingDates(for security: SecurityID, count: Int) throws -> [Date] {
+        let session = RepositoryKlineMapping.sessionRules(for: security.market)
+        let start = try XCTUnwrap(sessionStart(for: security.market))
+        var cursor = start.timeIntervalSince1970 * 1_000
+        var dates = [start]
+        while dates.count < count {
+            let next = calendar.expectedNextOpenMs(
+                afterOpenMs: cursor,
+                timeframe: RepositoryKlineMapping.timeframe,
+                sessionKey: session.sessionKey
+            )
+            let nextMs = try XCTUnwrap(next)
+            dates.append(Date(timeIntervalSince1970: nextMs / 1_000))
+            cursor = nextMs
+        }
+        XCTAssertEqual(dates.count, count)
+        return dates
+    }
+
+    private func sessionStart(for market: Market) throws -> Date {
+        let formatter = DateFormatter.serverFormat("yyyy-MM-dd", timeZone: market.exchangeTimeZone)
+        return try XCTUnwrap(formatter.date(from: "2025-06-03"))
+    }
+
+    private enum OutcomeError: Error { case unexpected }
+}

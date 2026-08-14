@@ -4,7 +4,7 @@ import Foundation
 /// iOS platform paths for analysis traces. Caches are excluded from backups by
 /// platform policy and no settings or conversation history is stored here.
 enum AgentCorePaths {
-    private static let cacheRoot: URL = {
+    static let cacheRoot: URL = {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base.appendingPathComponent("FinanceAgent", isDirectory: true)

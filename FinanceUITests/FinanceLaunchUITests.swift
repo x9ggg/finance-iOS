@@ -1570,6 +1570,74 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertLessThan(seqHeader.frame.minX, seqX, "The 16-column table must scroll inside its own container")
     }
 
+    func testAgentConversationExposesFollowUpChipsAndInput() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        let page = app.descendants(matching: .any)["agent.conversation.page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 12)
+        )
+
+        let input = app.textFields["agent.followup.input"]
+        XCTAssertTrue(
+            input.waitForExistence(timeout: 4) || revealForCoordinateTap(input, bySwiping: page, direction: .up, attempts: 8),
+            "Conclusion must expose the follow-up input"
+        )
+        for identifier in [
+            "agent.followup.chip.direction",
+            "agent.followup.chip.invalidation",
+            "agent.followup.chip.peers",
+            "agent.followup.chip.geometry",
+        ] {
+            let chip = app.buttons[identifier]
+            XCTAssertTrue(
+                chip.waitForExistence(timeout: 3)
+                    || revealForCoordinateTap(chip, bySwiping: page, direction: .up, attempts: 8),
+                "Conclusion must expose \(identifier)"
+            )
+        }
+    }
+
+    func testDataQualityNoPlanStillExposesFollowUpInput() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000002"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.noplan.card"].waitForExistence(timeout: 8))
+        XCTAssertTrue(
+            app.textFields["agent.followup.input"].waitForExistence(timeout: 4),
+            "No-Plan must still offer follow-up input"
+        )
+        XCTAssertTrue(app.buttons["agent.followup.chip.peers"].waitForExistence(timeout: 3))
+    }
+
     private func launchPaperAgentJourney() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [

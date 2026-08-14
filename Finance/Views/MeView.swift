@@ -148,13 +148,14 @@ struct MeView: View {
                         ) {
                             Task {
                                 await ResponseCache.shared.clearAll()
+                                await AgentCacheMaintenance.clearUserCaches()
                                 cacheEntryCount = 0
                                 showCacheCleared = true
                                 AppPrivacyLogger.notice("user cleared response cache")
                             }
                         }
                     } footer: {
-                        Text("查看公开数据的时效与隐私边界；清理缓存会移除已保存的行情响应与失败记录。")
+                        Text("查看公开数据的时效与隐私边界；清理缓存会移除已保存的行情响应、失败记录与智能分析留痕。")
                     }
 
                     SettingsSection(title: "关于", identifier: "about") {

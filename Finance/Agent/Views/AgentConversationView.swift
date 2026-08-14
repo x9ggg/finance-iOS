@@ -54,6 +54,7 @@ struct AgentConversationView: View {
     @State private var showsConclusion = false
     @State private var statusMessage: String?
     @State private var noPlan: AgentNoPlanCardModel?
+    @State private var qualityOutcome: DataQualityNoPlanOutcome?
     @State private var diagnosis: AgentStage1DiagnosisModel?
     @State private var rewrites: [AgentProgramRewrite] = []
     @State private var stage2RawResponse: String?
@@ -62,6 +63,16 @@ struct AgentConversationView: View {
     @State private var basisModel: AgentBasisDisclosureModel?
     @State private var basisExpanded = false
     @State private var pageWidth: CGFloat = 0
+    @State private var askedSuggestionIDs: Set<String> = []
+    @State private var followUpDraft = ""
+    @State private var followUpTurns: [AgentFollowUpTurn] = []
+    @State private var followUpStreaming = ""
+    @State private var followUpGeneration = 0
+    @State private var followUpTask: Task<Void, Never>?
+    @State private var followUpSession: AgentFollowUpSession?
+    @State private var followUpCancel = CancelToken()
+    @State private var showsPeerNotice = false
+    @State private var isFollowUpStreaming = false
 
     var body: some View {
         ScrollView {
@@ -117,6 +128,16 @@ struct AgentConversationView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("agent.conversation.conclusion")
                 }
+                if showsFollowUp {
+                    AgentFollowUpTranscript(
+                        turns: followUpTurns,
+                        streamingText: followUpStreaming,
+                        showsPeerNotice: showsPeerNotice,
+                        remainingSuggestions: remainingSuggestions,
+                        isStreaming: isFollowUpStreaming,
+                        onAsk: { askFollowUp($0.text) }
+                    )
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
@@ -129,6 +150,16 @@ struct AgentConversationView: View {
             }
         }
         .onPreferenceChange(AgentConversationPageWidthKey.self) { pageWidth = $0 }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsFollowUp {
+                AgentFollowUpInputBar(
+                    draft: $followUpDraft,
+                    isEnabled: !isFollowUpStreaming,
+                    onSubmit: submitFollowUpDraft
+                )
+            }
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent.conversation.page")
         .task(id: security.id) {
             await startAnalysis()
@@ -136,6 +167,14 @@ struct AgentConversationView: View {
         .onDisappear {
             cancelInFlight()
         }
+    }
+
+    private var showsFollowUp: Bool {
+        blockedMessage == nil && (showsConclusion || noPlan != nil)
+    }
+
+    private var remainingSuggestions: [AgentFollowUpSuggestion] {
+        AgentFollowUpSuggestion.allCases.filter { !askedSuggestionIDs.contains($0.id) }
     }
 
     private var pipeline: some View {
@@ -239,6 +278,7 @@ struct AgentConversationView: View {
         showsConclusion = false
         statusMessage = nil
         noPlan = nil
+        qualityOutcome = nil
         diagnosis = nil
         rewrites = []
         stage2RawResponse = nil
@@ -246,6 +286,7 @@ struct AgentConversationView: View {
         retainedOutcome = nil
         basisModel = nil
         basisExpanded = false
+        resetFollowUpState()
 
         let task = Task { @MainActor in
             await runAnalysis(generation: generation, token: token)
@@ -256,74 +297,70 @@ struct AgentConversationView: View {
 
     @MainActor
     private func runAnalysis(generation: Int, token: CancelToken) async {
-        do {
-            let loaded = try await AgentSnapshotLoader.load(
-                security: security,
-                repository: settings.repository,
-                dataSourceKind: settings.dataSourceKind
-            )
-            guard generation == runGeneration, !token.isCancelled, !Task.isCancelled else {
-                applyCancellation(generation: generation)
-                return
+        let core = agentSettings.coreSettings()
+        let callbacks = StreamCallbacks(
+            onEvent: { event in
+                Task { @MainActor in
+                    apply(event, generation: generation)
+                }
+            },
+            onContentToken: { stage, chunk in
+                guard stage == .stage2 else { return }
+                Task { @MainActor in
+                    guard generation == runGeneration, !token.isCancelled else { return }
+                    streamText += chunk
+                }
+            },
+            onRoundRecorded: { round in
+                Task { @MainActor in
+                    guard generation == runGeneration, round.stage == .stage2 else { return }
+                    stage2RawResponse = round.rawResponse
+                }
             }
-            if case .eligible(_, let closedBarCount) = loaded {
-                klineCount = closedBarCount
-                litSteps.insert(.kline)
-            }
-            let callbacks = StreamCallbacks(
-                onEvent: { event in
-                    Task { @MainActor in
-                        apply(event, generation: generation)
-                    }
-                },
-                onContentToken: { stage, chunk in
-                    guard stage == .stage2 else { return }
-                    Task { @MainActor in
-                        guard generation == runGeneration, !token.isCancelled else { return }
-                        streamText += chunk
-                    }
-                },
-                onRoundRecorded: { round in
-                    Task { @MainActor in
-                        guard generation == runGeneration, round.stage == .stage2 else { return }
-                        stage2RawResponse = round.rawResponse
+        )
+        let result = await AgentCachedAnalysisRunner.run(
+            security: security,
+            settings: core,
+            cache: .shared,
+            cancel: token,
+            callbacks: callbacks,
+            load: {
+                let loaded = try await AgentSnapshotLoader.load(
+                    security: security,
+                    repository: settings.repository,
+                    dataSourceKind: settings.dataSourceKind
+                )
+                if case .eligible(_, let closedBarCount) = loaded {
+                    await MainActor.run {
+                        guard generation == runGeneration else { return }
+                        klineCount = closedBarCount
+                        litSteps.insert(.kline)
                     }
                 }
-            )
-            let result = await AgentAnalysisPipeline.run(
-                loaded: loaded,
-                settings: agentSettings.coreSettings(),
-                cancel: token,
-                callbacks: callbacks,
-                makeClient: {
-                    AgentStreamingClientFactory.make(
-                        providerKind: agentSettings.providerKind,
-                        security: security
-                    )
-                }
-            )
-            guard generation == runGeneration else { return }
-            if token.isCancelled || Task.isCancelled {
-                applyCancellation(generation: generation)
-                return
+                return loaded
+            },
+            makeClient: {
+                AgentStreamingClientFactory.make(
+                    providerKind: agentSettings.providerKind,
+                    security: security
+                )
             }
-            switch result {
-            case .ineligible(let outcome):
-                noPlan = AgentNoPlanPresentation.card(quality: outcome)
-            case .failed(let message):
-                blockedMessage = message
-            case .finished(_, let outcome):
-                apply(outcome, generation: generation)
-            }
-        } catch is CancellationError {
+        )
+        guard generation == runGeneration else { return }
+        if token.isCancelled || Task.isCancelled {
             applyCancellation(generation: generation)
-        } catch {
-            guard generation == runGeneration else { return }
-            if token.isCancelled || Task.isCancelled {
-                applyCancellation(generation: generation)
-            } else {
-                blockedMessage = error.localizedDescription
-            }
+            return
+        }
+        switch result {
+        case .hit(let entry):
+            applyCacheHit(entry, generation: generation)
+        case .ineligible(let outcome):
+            qualityOutcome = outcome
+            noPlan = AgentNoPlanPresentation.card(quality: outcome)
+        case .failed(let message):
+            blockedMessage = message
+        case .finished(_, let outcome):
+            apply(outcome, generation: generation)
         }
     }
 
@@ -387,15 +424,27 @@ struct AgentConversationView: View {
     }
 
     @MainActor
+    private func applyCacheHit(_ entry: AgentAnalysisCacheEntry, generation: Int) {
+        guard generation == runGeneration else { return }
+        klineCount = entry.closedBarCount
+        litSteps = [.kline, .stage1, .stage2]
+        streamText = entry.streamText
+        stage2RawResponse = entry.stage2RawResponse
+        apply(entry.outcome, generation: generation)
+    }
+
+    @MainActor
     private func applyCancellation(generation: Int) {
         guard generation == runGeneration else { return }
         statusMessage = "分析已取消"
         showsConclusion = false
         noPlan = nil
+        qualityOutcome = nil
         retainedSnapshot = nil
         retainedOutcome = nil
         basisModel = nil
         basisExpanded = false
+        resetFollowUpState()
     }
 
     private func cancelInFlight() {
@@ -403,6 +452,117 @@ struct AgentConversationView: View {
         cancelToken.cancel()
         analysisTask?.cancel()
         analysisTask = nil
+        cancelFollowUp()
+    }
+
+    private func resetFollowUpState() {
+        cancelFollowUp()
+        askedSuggestionIDs = []
+        followUpDraft = ""
+        followUpTurns = []
+        followUpStreaming = ""
+        followUpSession = nil
+        showsPeerNotice = false
+        isFollowUpStreaming = false
+    }
+
+    private func cancelFollowUp() {
+        followUpGeneration += 1
+        followUpCancel.cancel()
+        followUpTask?.cancel()
+        followUpTask = nil
+        isFollowUpStreaming = false
+    }
+
+    private func submitFollowUpDraft() {
+        let text = followUpDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isFollowUpStreaming else { return }
+        followUpDraft = ""
+        askFollowUp(text)
+    }
+
+    private func askFollowUp(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, showsFollowUp, !isFollowUpStreaming else { return }
+        if let suggestion = AgentFollowUpCopy.matchingSuggestion(trimmed) {
+            askedSuggestionIDs.insert(suggestion.id)
+        }
+        let isPeer = AgentFollowUpCopy.isPeerComparison(trimmed)
+        if isPeer { showsPeerNotice = true }
+
+        followUpGeneration += 1
+        let generation = followUpGeneration
+        followUpCancel.cancel()
+        let token = CancelToken()
+        followUpCancel = token
+        followUpStreaming = ""
+        isFollowUpStreaming = true
+        followUpTurns.append(
+            AgentFollowUpTurn(
+                id: UUID().uuidString,
+                userText: trimmed,
+                assistantText: "",
+                isPeerComparison: isPeer
+            )
+        )
+        let turnIndex = followUpTurns.count - 1
+        let session = existingOrNewFollowUpSession()
+        let task = Task { @MainActor in
+            do {
+                let reply = try await session.send(
+                    userText: trimmed,
+                    cancel: token,
+                    onReasoning: { _ in },
+                    onContent: { chunk in
+                        Task { @MainActor in
+                            guard generation == followUpGeneration else { return }
+                            followUpStreaming += chunk
+                        }
+                    }
+                )
+                guard generation == followUpGeneration else { return }
+                if followUpTurns.indices.contains(turnIndex) {
+                    followUpTurns[turnIndex].assistantText = reply.reply
+                }
+                followUpStreaming = ""
+                isFollowUpStreaming = false
+            } catch is CancellationError {
+                guard generation == followUpGeneration else { return }
+                isFollowUpStreaming = false
+            } catch LLMError.cancelled {
+                guard generation == followUpGeneration else { return }
+                isFollowUpStreaming = false
+            } catch {
+                guard generation == followUpGeneration else { return }
+                if followUpTurns.indices.contains(turnIndex) {
+                    followUpTurns[turnIndex].assistantText = error.localizedDescription
+                }
+                followUpStreaming = ""
+                isFollowUpStreaming = false
+            }
+        }
+        followUpTask = task
+    }
+
+    private func existingOrNewFollowUpSession() -> AgentFollowUpSession {
+        if let followUpSession { return followUpSession }
+        let session = AgentFollowUpSession(
+            record: AgentFollowUpRecord.make(
+                security: security,
+                settings: agentSettings.coreSettings(),
+                outcome: retainedOutcome,
+                quality: qualityOutcome
+            ),
+            sourceSnapshot: retainedSnapshot,
+            settings: agentSettings.coreSettings(),
+            sourceRunID: retainedOutcome?.runID,
+            client: AgentStreamingClientFactory.make(
+                providerKind: agentSettings.providerKind,
+                security: security
+            )
+        )
+        followUpSession = session
+        return session
     }
 }
 
