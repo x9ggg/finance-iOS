@@ -78,6 +78,68 @@ struct AgentAnalysisPipelineProgress: Sendable, Equatable {
     }
 }
 
+/// Owns the cancellable work that belongs to one analysis destination visit.
+/// The page uses the same lifecycle edge that tests exercise on disappearance.
+final class AgentAnalysisPageTaskLifecycle: @unchecked Sendable {
+    typealias Operation = @MainActor @Sendable (CancelToken) async -> Void
+
+    private let lock = NSLock()
+    private var activeToken: CancelToken?
+    private var activeTask: Task<Void, Never>?
+
+    @discardableResult
+    func start(operation: @escaping Operation) -> Task<Void, Never> {
+        cancelActive()
+
+        let token = CancelToken()
+        lock.lock()
+        activeToken = token
+        lock.unlock()
+
+        let task = Task { @MainActor in
+            await operation(token)
+        }
+
+        lock.lock()
+        let shouldKeepTask = activeToken === token
+        if shouldKeepTask {
+            activeTask = task
+        }
+        lock.unlock()
+
+        if !shouldKeepTask {
+            task.cancel()
+        }
+        return task
+    }
+
+    func cancel() {
+        cancelActive()
+    }
+
+    func onDisappear() {
+        cancelActive()
+    }
+
+    func accepts(_ token: CancelToken) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return activeToken === token && !token.isCancelled
+    }
+
+    private func cancelActive() {
+        lock.lock()
+        let token = activeToken
+        let task = activeTask
+        activeToken = nil
+        activeTask = nil
+        lock.unlock()
+
+        token?.cancel()
+        task?.cancel()
+    }
+}
+
 struct AgentModelServiceReadiness: Sendable, Equatable {
     var baseURL: String
     var model: String

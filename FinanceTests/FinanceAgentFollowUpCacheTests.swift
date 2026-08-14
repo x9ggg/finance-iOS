@@ -238,18 +238,30 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(client.callCount, 2)
     }
 
-    func testCancellingBaseAnalysisTaskCancelsTokenAndPreventsStageTwoOrLateStream() async throws {
+    @MainActor
+    func testPageDisappearanceCancelsBaseAnalysisBeforeStageTwoAndRejectsLateStream() async throws {
         let snapshot = try eligibleSnapshot()
         let entered = AsyncSignal()
-        let client = CancellationProbeClient(entered: entered)
-        let token = CancelToken()
-        let task = Task {
-            await AgentAnalysisRunner.run(
-                settings: coreSettings(),
+        let lateReady = AsyncSignal()
+        let releaseLate = ReleaseGate()
+        let client = CancellationProbeClient(
+            entered: entered,
+            lateReady: lateReady,
+            releaseLate: releaseLate
+        )
+        let lifecycle = AgentAnalysisPageTaskLifecycle()
+        let chunks = StreamChunkCollector()
+        let results = AnalysisResultCollector()
+        let settings = coreSettings()
+        let traceDirectory = self.traceDirectory!
+        let task = lifecycle.start { token in
+            let result = await AgentAnalysisRunner.run(
+                settings: settings,
                 cancel: token,
                 callbacks: StreamCallbacks(
                     onContentToken: { _, _ in
-                        XCTFail("cancelled base analysis must not write a late stream token")
+                        guard lifecycle.accepts(token) else { return }
+                        chunks.append("accepted")
                     }
                 ),
                 load: {
@@ -262,29 +274,53 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 makeClient: { client },
                 traceDirectory: traceDirectory
             )
+            await results.store(result)
         }
 
         await entered.wait()
-        token.cancel()
-        task.cancel()
-        let result = await task.value
+        lifecycle.onDisappear()
+        await lateReady.wait()
+
+        let replacementStarted = AsyncSignal()
+        let replacement = lifecycle.start { _ in
+            await replacementStarted.ping()
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+        }
+        await replacementStarted.wait()
+        await releaseLate.open()
+        _ = await task.value
+        lifecycle.onDisappear()
+        _ = await replacement.value
 
         XCTAssertTrue(task.isCancelled)
-        XCTAssertTrue(token.isCancelled)
+        XCTAssertTrue(replacement.isCancelled)
         let baseSawCancellation = await client.sawCancellation()
+        let baseSawTokenCancellation = await client.sawTokenCancellation()
         let baseCallCount = await client.callCount()
+        let baseLateCallbackDelivered = await client.lateCallbackDelivered()
         XCTAssertTrue(baseSawCancellation)
+        XCTAssertTrue(baseSawTokenCancellation)
         XCTAssertEqual(baseCallCount, 1)
+        XCTAssertTrue(baseLateCallbackDelivered)
+        XCTAssertTrue(chunks.values.isEmpty)
+        let result = await results.value
         guard case .failed(let message) = result else {
-            return XCTFail("cancelled base analysis must fail as cancelled, got \(result)")
+            return XCTFail("cancelled base analysis must fail as cancelled, got \(String(describing: result))")
         }
         XCTAssertEqual(message, "分析已取消")
     }
 
-    func testCancellingFollowUpTaskCancelsTokenAndPreventsLateStreamWrite() async throws {
+    @MainActor
+    func testPageDisappearanceCancelsFollowUpAndRejectsLateStreamInNewVisit() async throws {
         let snapshot = try eligibleSnapshot()
         let entered = AsyncSignal()
-        let client = CancellationProbeClient(entered: entered)
+        let lateReady = AsyncSignal()
+        let releaseLate = ReleaseGate()
+        let client = CancellationProbeClient(
+            entered: entered,
+            lateReady: lateReady,
+            releaseLate: releaseLate
+        )
         let session = AgentFollowUpSession(
             record: AgentFollowUpRecord.make(
                 security: shenzhen,
@@ -297,33 +333,50 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             sourceRunID: AnalysisRunID(),
             client: client
         )
-        let token = CancelToken()
-        let task = Task {
+        let lifecycle = AgentAnalysisPageTaskLifecycle()
+        let chunks = StreamChunkCollector()
+        let task = lifecycle.start { token in
             do {
                 _ = try await session.send(
                     userText: AgentFollowUpSuggestion.direction.text,
                     cancel: token,
                     onReasoning: { _ in },
-                    onContent: { _ in
-                        XCTFail("cancelled follow-up must not write a late stream token")
+                    onContent: { chunk in
+                        guard lifecycle.accepts(token) else { return }
+                        chunks.append(chunk)
                     }
                 )
             } catch {
-                // Cancellation is the expected task result.
+                // The page lifecycle owns cancellation; no follow-up result is accepted.
             }
         }
 
         await entered.wait()
-        token.cancel()
-        task.cancel()
+        lifecycle.onDisappear()
+        await lateReady.wait()
+
+        let replacementStarted = AsyncSignal()
+        let replacement = lifecycle.start { _ in
+            await replacementStarted.ping()
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+        }
+        await replacementStarted.wait()
+        await releaseLate.open()
         _ = await task.value
+        lifecycle.onDisappear()
+        _ = await replacement.value
 
         XCTAssertTrue(task.isCancelled)
-        XCTAssertTrue(token.isCancelled)
+        XCTAssertTrue(replacement.isCancelled)
         let followUpSawCancellation = await client.sawCancellation()
+        let followUpSawTokenCancellation = await client.sawTokenCancellation()
         let followUpCallCount = await client.callCount()
+        let followUpLateCallbackDelivered = await client.lateCallbackDelivered()
         XCTAssertTrue(followUpSawCancellation)
+        XCTAssertTrue(followUpSawTokenCancellation)
         XCTAssertEqual(followUpCallCount, 1)
+        XCTAssertTrue(followUpLateCallbackDelivered)
+        XCTAssertTrue(chunks.values.isEmpty)
         let events = await session.followUpEvents
         XCTAssertEqual(events.last?.cancelled, true)
     }
@@ -690,6 +743,28 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         }
     }
 
+    private final class StreamChunkCollector: @unchecked Sendable {
+        private let lock = NSLock()
+        private var collected: [String] = []
+
+        var values: [String] {
+            lock.lock(); defer { lock.unlock() }
+            return collected
+        }
+
+        func append(_ chunk: String) {
+            lock.lock(); collected.append(chunk); lock.unlock()
+        }
+    }
+
+    private actor AnalysisResultCollector {
+        private(set) var value: AgentAnalysisResult?
+
+        func store(_ result: AgentAnalysisResult) {
+            value = result
+        }
+    }
+
     private actor AsyncSignal {
         private var continuation: CheckedContinuation<Void, Never>?
         private var pinged = false
@@ -726,9 +801,17 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
     private final class CancellationProbeClient: LLMStreamingClient, @unchecked Sendable {
         private let state = CancellationProbeState()
         private let entered: AsyncSignal
+        private let lateReady: AsyncSignal?
+        private let releaseLate: ReleaseGate?
 
-        init(entered: AsyncSignal) {
+        init(
+            entered: AsyncSignal,
+            lateReady: AsyncSignal? = nil,
+            releaseLate: ReleaseGate? = nil
+        ) {
             self.entered = entered
+            self.lateReady = lateReady
+            self.releaseLate = releaseLate
         }
 
         func callCount() async -> Int {
@@ -737,6 +820,14 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         func sawCancellation() async -> Bool {
             await state.sawCancellation
+        }
+
+        func sawTokenCancellation() async -> Bool {
+            await state.sawTokenCancellation
+        }
+
+        func lateCallbackDelivered() async -> Bool {
+            await state.lateCallbackDelivered
         }
 
         func streamChat(
@@ -752,12 +843,20 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             do {
                 try await Task.sleep(nanoseconds: 10_000_000_000)
             } catch is CancellationError {
-                // The owning task is expected to be cancelled by page exit.
+                guard cancel.isCancelled || Task.isCancelled else {
+                    throw LLMError.cancelled
+                }
+                await state.recordCancellation(tokenWasCancelled: cancel.isCancelled)
+                if let lateReady { await lateReady.ping() }
+                if let releaseLate { await releaseLate.wait() }
+                await state.recordLateCallback()
+                onContent("late chunk")
+                throw LLMError.cancelled
             }
             guard cancel.isCancelled || Task.isCancelled else {
                 return AIReply(content: "unexpected", reasoningContent: "", usage: AIUsage())
             }
-            await state.recordCancellation()
+            await state.recordCancellation(tokenWasCancelled: cancel.isCancelled)
             throw LLMError.cancelled
         }
     }
@@ -765,13 +864,20 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
     private actor CancellationProbeState {
         private(set) var callCount = 0
         private(set) var sawCancellation = false
+        private(set) var sawTokenCancellation = false
+        private(set) var lateCallbackDelivered = false
 
         func recordCall() {
             callCount += 1
         }
 
-        func recordCancellation() {
+        func recordCancellation(tokenWasCancelled: Bool) {
             sawCancellation = true
+            sawTokenCancellation = sawTokenCancellation || tokenWasCancelled
+        }
+
+        func recordLateCallback() {
+            lateCallbackDelivered = true
         }
     }
 

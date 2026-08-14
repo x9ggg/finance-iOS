@@ -10,6 +10,10 @@ enum AgentUITestFixtures {
         security.market == .sz && security.code == "000002"
     }
 
+    static func isPartialLocalOnlySecurity(_ security: SecurityID) -> Bool {
+        security.market == .sz && security.code == "000019"
+    }
+
     static func qualityOutcome(for security: SecurityID, now: Date = Date()) -> RepositoryKlineQualityOutcome? {
         guard case .success(let facts) = RepositoryKlineQualityPipeline.makeFetchFacts(
             security: security,
@@ -27,7 +31,12 @@ enum AgentUITestFixtures {
                 now: now
             )
         }
-        guard let window = closedRepositoryWindow(for: security, now: now) else { return nil }
+        let requestedCount = isPartialLocalOnlySecurity(security) ? 12 : RepositoryKlineMapping.requiredClosedBarCount
+        guard let window = closedRepositoryWindow(
+            for: security,
+            now: now,
+            count: requestedCount
+        ) else { return nil }
         let outcome = RepositoryKlineQualityPipeline.evaluate(
             bars: window.bars,
             security: security,
@@ -64,7 +73,8 @@ enum AgentUITestFixtures {
 
     private static func closedRepositoryWindow(
         for security: SecurityID,
-        now: Date
+        now: Date,
+        count: Int
     ) -> (bars: [KLineBar], now: Date)? {
         let calendar = CompositeTradingCalendar()
         let session = RepositoryKlineMapping.sessionRules(for: security.market)
@@ -87,7 +97,7 @@ enum AgentUITestFixtures {
             }
             cursor = next
         }
-        let needed = RepositoryKlineMapping.requiredClosedBarCount
+        let needed = min(max(count, 1), RepositoryKlineMapping.requiredClosedBarCount)
         guard opens.count >= needed else { return nil }
         let bars = Array(opens.suffix(needed)).enumerated().map { index, openMs in
             KLineBar(

@@ -49,7 +49,7 @@ struct AgentConversationView: View {
     let security: SecurityID
     let name: String
 
-    @State private var cancelToken = CancelToken()
+    @State private var analysisLifecycle = AgentAnalysisPageTaskLifecycle()
     @State private var analysisTask: Task<Void, Never>?
     @State private var runGeneration = 0
     @State private var pipelineProgress = AgentAnalysisPipelineProgress.fresh()
@@ -71,9 +71,9 @@ struct AgentConversationView: View {
     @State private var followUpTurns: [AgentFollowUpTurn] = []
     @State private var followUpStreaming = ""
     @State private var followUpGeneration = 0
+    @State private var followUpLifecycle = AgentAnalysisPageTaskLifecycle()
     @State private var followUpTask: Task<Void, Never>?
     @State private var followUpSession: AgentFollowUpSession?
-    @State private var followUpCancel = CancelToken()
     @State private var showsPeerNotice = false
     @State private var isFollowUpStreaming = false
     @State private var analysisSession = AgentAnalysisRunSession()
@@ -250,8 +250,6 @@ struct AgentConversationView: View {
         cancelInFlight()
         let generation = await analysisSession.beginVisit()
         runGeneration = generation
-        let token = CancelToken()
-        cancelToken = token
         pipelineProgress = .fresh()
         streamText = ""
         blockedMessage = nil
@@ -268,7 +266,7 @@ struct AgentConversationView: View {
         basisExpanded = false
         resetFollowUpState()
 
-        let task = Task { @MainActor in
+        let task = analysisLifecycle.start { [self] token in
             await runAnalysis(generation: generation, token: token)
         }
         analysisTask = task
@@ -280,20 +278,26 @@ struct AgentConversationView: View {
         let core = agentSettings.coreSettings()
         let callbacks = StreamCallbacks(
             onEvent: { event in
+                guard self.analysisLifecycle.accepts(token) else { return }
                 Task { @MainActor in
+                    guard self.analysisLifecycle.accepts(token) else { return }
                     apply(event, generation: generation)
                 }
             },
             onContentToken: { stage, chunk in
                 guard stage == .stage2 else { return }
+                guard self.analysisLifecycle.accepts(token) else { return }
                 Task { @MainActor in
-                    guard generation == runGeneration, !token.isCancelled else { return }
+                    guard generation == runGeneration,
+                          self.analysisLifecycle.accepts(token) else { return }
                     streamText += chunk
                 }
             },
             onRoundRecorded: { round in
                 Task { @MainActor in
-                    guard generation == runGeneration, round.stage == .stage2 else { return }
+                    guard generation == runGeneration,
+                          round.stage == .stage2,
+                          self.analysisLifecycle.accepts(token) else { return }
                     stage2RawResponse = round.rawResponse
                 }
             }
@@ -324,7 +328,8 @@ struct AgentConversationView: View {
             generation: generation,
             onProgress: { next in
                 Task { @MainActor in
-                    guard generation == runGeneration else { return }
+                    guard generation == runGeneration,
+                          self.analysisLifecycle.accepts(token) else { return }
                     pipelineProgress = next
                 }
             }
@@ -334,6 +339,7 @@ struct AgentConversationView: View {
             applyCancellation(generation: generation)
             return
         }
+        guard analysisLifecycle.accepts(token) else { return }
         switch result {
         case .failed(let message):
             blockedMessage = message
@@ -412,7 +418,7 @@ struct AgentConversationView: View {
 
     private func cancelInFlight() {
         runGeneration += 1
-        cancelToken.cancel()
+        analysisLifecycle.onDisappear()
         analysisTask?.cancel()
         analysisTask = nil
         cancelFollowUp()
@@ -431,7 +437,7 @@ struct AgentConversationView: View {
 
     private func cancelFollowUp() {
         followUpGeneration += 1
-        followUpCancel.cancel()
+        followUpLifecycle.cancel()
         followUpTask?.cancel()
         followUpTask = nil
         isFollowUpStreaming = false
@@ -455,9 +461,6 @@ struct AgentConversationView: View {
 
         followUpGeneration += 1
         let generation = followUpGeneration
-        followUpCancel.cancel()
-        let token = CancelToken()
-        followUpCancel = token
         followUpStreaming = ""
         isFollowUpStreaming = true
         followUpTurns.append(
@@ -470,33 +473,39 @@ struct AgentConversationView: View {
         )
         let turnIndex = followUpTurns.count - 1
         let session = existingOrNewFollowUpSession()
-        let task = Task { @MainActor in
+        let task = followUpLifecycle.start { [self] token in
             do {
                 let reply = try await session.send(
                     userText: trimmed,
                     cancel: token,
                     onReasoning: { _ in },
                     onContent: { chunk in
+                        guard self.followUpLifecycle.accepts(token) else { return }
                         Task { @MainActor in
-                            guard generation == followUpGeneration else { return }
+                            guard generation == self.followUpGeneration,
+                                  self.followUpLifecycle.accepts(token) else { return }
                             followUpStreaming += chunk
                         }
                     }
                 )
-                guard generation == followUpGeneration else { return }
+                guard generation == self.followUpGeneration,
+                      self.followUpLifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex) {
                     followUpTurns[turnIndex].assistantText = reply.reply
                 }
                 followUpStreaming = ""
                 isFollowUpStreaming = false
             } catch is CancellationError {
-                guard generation == followUpGeneration else { return }
+                guard generation == self.followUpGeneration,
+                      self.followUpLifecycle.accepts(token) else { return }
                 isFollowUpStreaming = false
             } catch LLMError.cancelled {
-                guard generation == followUpGeneration else { return }
+                guard generation == self.followUpGeneration,
+                      self.followUpLifecycle.accepts(token) else { return }
                 isFollowUpStreaming = false
             } catch {
-                guard generation == followUpGeneration else { return }
+                guard generation == self.followUpGeneration,
+                      self.followUpLifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex) {
                     followUpTurns[turnIndex].assistantText = error.localizedDescription
                 }

@@ -1694,6 +1694,65 @@ final class FinanceLaunchUITests: XCTestCase {
         )
     }
 
+    func testPartialBarsCompleteLocallyAndSkipBothModelStages() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000019"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8), "Partial-bar fixture must expose the Agent entry")
+        capsule.tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
+
+        let daily = app.descendants(matching: .any)["agent.pipeline.dailyKline"]
+        let local = app.descendants(matching: .any)["agent.pipeline.localFeatures"]
+        let stage1 = app.descendants(matching: .any)["agent.pipeline.stage1"]
+        let stage2 = app.descendants(matching: .any)["agent.pipeline.stage2"]
+        XCTAssertTrue(daily.waitForExistence(timeout: 8))
+        XCTAssertTrue(local.waitForExistence(timeout: 8))
+        XCTAssertTrue(stage1.waitForExistence(timeout: 8))
+        XCTAssertTrue(stage2.waitForExistence(timeout: 8))
+
+        let dailySpoken = "\(daily.label) \(daily.value ?? "")"
+        let localSpoken = "\(local.label) \(local.value ?? "")"
+        let stage1Spoken = "\(stage1.label) \(stage1.value ?? "")"
+        let stage2Spoken = "\(stage2.label) \(stage2.value ?? "")"
+        XCTAssertTrue(dailySpoken.contains("12") && dailySpoken.localizedCaseInsensitiveContains("bar"))
+        XCTAssertTrue(localSpoken.localizedCaseInsensitiveContains("Partially complete"))
+        XCTAssertTrue(stage1Spoken.localizedCaseInsensitiveContains("Skipped"))
+        XCTAssertTrue(stage2Spoken.localizedCaseInsensitiveContains("Skipped"))
+        XCTAssertFalse(localSpoken.localizedCaseInsensitiveContains("Failed"))
+        XCTAssertFalse(stage1Spoken.localizedCaseInsensitiveContains("Failed"))
+        XCTAssertFalse(stage2Spoken.localizedCaseInsensitiveContains("Failed"))
+
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.conversation.blocked"].exists,
+            "Partial local analysis must not render a red technical-failure message"
+        )
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.conversation.diagnosis"].exists,
+            "Skipping both model stages must leave no model diagnosis"
+        )
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.conversation.stream"].exists,
+            "Skipping both model stages must make zero model calls"
+        )
+        let input = followUpInput(in: app)
+        XCTAssertTrue(input.waitForExistence(timeout: 3))
+        XCTAssertFalse(input.isEnabled, "A partial local-only result cannot enable follow-up")
+    }
+
     func testAnalysisDestinationHidesCustomTabBarOnConfirmAndConversation() {
         let app = launchPaperAgentJourney()
         openPaperAgent(in: app)
