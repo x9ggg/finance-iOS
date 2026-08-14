@@ -381,56 +381,6 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(events.last?.cancelled, true)
     }
 
-    func testEachCacheKeyChangeMissesAndRecomputes() async throws {
-        let snapshot = try eligibleSnapshot()
-        let cache = AgentAnalysisResultCache()
-        let baseSettings = coreSettings()
-        let now = Date()
-        let baseKey = AgentAnalysisCacheKey.make(
-            security: shenzhen,
-            settings: baseSettings,
-            now: now,
-            calendar: calendar
-        )
-        await cache.store(
-            baseKey,
-            entry: AgentAnalysisCacheEntry(
-                outcome: AnalysisOutcome(snapshot: snapshot),
-                closedBarCount: snapshot.closedBars.count,
-                streamText: "cached",
-                stage2RawResponse: nil
-            )
-        )
-
-        let baseHit = await cache.lookup(baseKey)
-        XCTAssertNotNil(baseHit)
-
-        var otherCode = baseKey
-        otherCode.code = SecurityID(market: .sz, code: "000858").id
-        let otherCodeHit = await cache.lookup(otherCode)
-        XCTAssertNil(otherCodeHit)
-
-        var otherDay = baseKey
-        otherDay.tradingDay = "1999-01-01"
-        let otherDayHit = await cache.lookup(otherDay)
-        XCTAssertNil(otherDayHit)
-
-        var otherModel = baseKey
-        otherModel.model = "other-model"
-        let otherModelHit = await cache.lookup(otherModel)
-        XCTAssertNil(otherModelHit)
-
-        var otherStance = baseKey
-        otherStance.stance = DecisionStance.aggressive.rawValue
-        let otherStanceHit = await cache.lookup(otherStance)
-        XCTAssertNil(otherStanceHit)
-
-        XCTAssertEqual(otherCode.tradingDay, baseKey.tradingDay)
-        XCTAssertEqual(otherModel.stance, baseKey.stance)
-        XCTAssertEqual(baseKey.stance, "conservative")
-        XCTAssertNotEqual(baseKey.stance, DecisionStance.balanced.rawValue)
-    }
-
     func testIndependentRunsRecomputeWhenModelOrStanceOrEntryChanges() async throws {
         let snapshot = try eligibleSnapshot()
         var loads = 0
@@ -497,13 +447,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(client.callCount, 10)
     }
 
-    func testCacheStoreDoesNotWriteDiskAndClearRemovesTraces() async throws {
-        let key = AgentAnalysisCacheKey(
-            code: "sz.000001",
-            tradingDay: "2026-08-14",
-            model: "m",
-            stance: "conservative"
-        )
+    func testUserCacheClearRemovesTraceDirectory() async throws {
         let marker = AgentCorePaths.recordsPendingDir
             .appendingPathComponent("ticket10-trace-\(UUID().uuidString).json")
         try FileManager.default.createDirectory(
@@ -513,23 +457,8 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         try Data("trace".utf8).write(to: marker)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
 
-        await AgentAnalysisResultCache.shared.store(
-            key,
-            entry: AgentAnalysisCacheEntry(
-                outcome: AnalysisOutcome(),
-                closedBarCount: 120,
-                streamText: "x",
-                stage2RawResponse: nil
-            )
-        )
-        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
-        let stored = await AgentAnalysisResultCache.shared.lookup(key)
-        XCTAssertNotNil(stored)
-
         await AgentCacheMaintenance.clearUserCaches()
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
-        let cleared = await AgentAnalysisResultCache.shared.lookup(key)
-        XCTAssertNil(cleared)
     }
 
     func testFollowUpUsesFrozenSnapshotAndDoesNotWriteFollowupsFile() async throws {

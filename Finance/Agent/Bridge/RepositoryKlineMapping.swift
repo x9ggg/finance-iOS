@@ -17,6 +17,17 @@ enum RepositoryKlineMapping {
         let bar: KLineBar
     }
 
+    /// The repaired repository window before it crosses into the Core gate.
+    /// Keeping the source diagnosis alongside the selected, sanitised bars makes
+    /// recovery observable without leaking repository repair rules into `mapBars`.
+    private struct CanonicalizedRepositoryBars {
+        let sanitizedChronological: [KLineBar]
+        let hasFormingHead: Bool
+        let rawHighBelowLow: Bool
+        let rawNonFiniteOHLC: Bool
+        let sourceIssues: [DataQualityIssue]
+    }
+
     static let period: KLinePeriod = .day
     /// Eligible snapshot window. Fetch asks for one extra bar so a forming head can be dropped.
     static let requiredClosedBarCount = 120
@@ -76,13 +87,62 @@ enum RepositoryKlineMapping {
     /// chronologically and reverse for the Core's newest-first contract. The source
     /// defects are retained separately so diagnostics do not disappear after repair.
     static func mapBars(_ bars: [KLineBar], market: Market, now: Date) -> MappedRepositoryKlines {
+        let canonical = canonicalize(bars, market: market, now: now)
+        var engineBars: [KlineBar] = canonical.sanitizedChronological.reversed().map { bar in
+            KlineBar(
+                seq: 0,
+                tsOpen: bar.date.timeIntervalSince1970 * 1_000,
+                open: bar.open,
+                high: bar.high,
+                low: bar.low,
+                close: bar.close,
+                volume: bar.volume,
+                amount: bar.amount ?? 0,
+                pctChg: nil,
+                closed: true
+            )
+        }
+
+        if canonical.hasFormingHead, var head = engineBars.first {
+            head.closed = false
+            engineBars[0] = head
+        }
+
+        var closedSeq = 0
+        for index in engineBars.indices {
+            if canonical.hasFormingHead && index == 0 {
+                engineBars[index].seq = 0
+                engineBars[index].closed = false
+            } else {
+                closedSeq += 1
+                engineBars[index].seq = closedSeq
+                engineBars[index].closed = true
+            }
+            engineBars[index] = engineBars[index].normalized()
+        }
+
+        return MappedRepositoryKlines(
+            bars: engineBars,
+            rawHighBelowLow: canonical.rawHighBelowLow,
+            rawNonFiniteOHLC: canonical.rawNonFiniteOHLC,
+            hasFormingHead: canonical.hasFormingHead,
+            sourceIssues: canonical.sourceIssues
+        )
+    }
+
+    private static func canonicalize(
+        _ bars: [KLineBar],
+        market: Market,
+        now: Date
+    ) -> CanonicalizedRepositoryBars {
         let indexed = bars.enumerated().compactMap { index, bar -> IndexedRepositoryBar? in
             guard let timestamp = canonicalTimestampMilliseconds(for: bar) else { return nil }
             return IndexedRepositoryBar(sourceIndex: index, timestamp: timestamp, bar: bar)
         }
         let sorted = indexed.sorted {
-            if $0.timestamp == $1.timestamp { return $0.sourceIndex < $1.sourceIndex }
-            return $0.timestamp < $1.timestamp
+            $0.timestamp == $1.timestamp
+                ? $0.sourceIndex < $1.sourceIndex
+                : $0.timestamp < $1.timestamp
         }
 
         // Last response entry wins for an identical timestamp. This is stable for
@@ -100,60 +160,23 @@ enum RepositoryKlineMapping {
         let newestDate = uniqueChronological.last.map {
             Date(timeIntervalSince1970: $0.timestamp / 1_000)
         }
-        let formingCandidate = newestDate.map {
+        let hasFormingHead = newestDate.map {
             isFormingDailyHead(headDate: $0, market: market, now: now)
         } ?? false
-        let analysisCount = formingCandidate ? fetchBarCount : requiredClosedBarCount
+        let analysisCount = hasFormingHead ? fetchBarCount : requiredClosedBarCount
         let analysisChronological = Array(uniqueChronological.suffix(analysisCount))
         let selectedChronological = Array(uniqueChronological.suffix(fetchBarCount))
         let selectedTimestamps = Set(analysisChronological.map { Int64($0.timestamp) })
         let selectedSource = indexed.filter { selectedTimestamps.contains(Int64($0.timestamp)) }
-        let sourceIssues = timestampIssues(in: selectedSource)
-        let windowDefects = sourceDefects(in: selectedSource.map { $0.bar })
-
+        let sourceDefects = sourceDefects(in: selectedSource.map(\.bar))
         let sanitizedChronological = selectedChronological.compactMap { sanitize($0.bar) }
-        let hasFormingHead = formingCandidate
-            && sanitizedChronological.last?.date == newestDate
 
-        var engineBars: [KlineBar] = sanitizedChronological.reversed().map { bar in
-            KlineBar(
-                seq: 0,
-                tsOpen: bar.date.timeIntervalSince1970 * 1_000,
-                open: bar.open,
-                high: bar.high,
-                low: bar.low,
-                close: bar.close,
-                volume: bar.volume,
-                amount: bar.amount ?? 0,
-                pctChg: nil,
-                closed: true
-            )
-        }
-
-        if hasFormingHead, var head = engineBars.first {
-            head.closed = false
-            engineBars[0] = head
-        }
-
-        var closedSeq = 0
-        for index in engineBars.indices {
-            if hasFormingHead && index == 0 {
-                engineBars[index].seq = 0
-                engineBars[index].closed = false
-            } else {
-                closedSeq += 1
-                engineBars[index].seq = closedSeq
-                engineBars[index].closed = true
-            }
-            engineBars[index] = engineBars[index].normalized()
-        }
-
-        return MappedRepositoryKlines(
-            bars: engineBars,
-            rawHighBelowLow: windowDefects.rawHighBelowLow,
-            rawNonFiniteOHLC: windowDefects.rawNonFiniteOHLC,
-            hasFormingHead: hasFormingHead,
-            sourceIssues: sourceIssues
+        return CanonicalizedRepositoryBars(
+            sanitizedChronological: sanitizedChronological,
+            hasFormingHead: hasFormingHead && sanitizedChronological.last?.date == newestDate,
+            rawHighBelowLow: sourceDefects.rawHighBelowLow,
+            rawNonFiniteOHLC: sourceDefects.rawNonFiniteOHLC,
+            sourceIssues: timestampIssues(in: selectedSource)
         )
     }
 

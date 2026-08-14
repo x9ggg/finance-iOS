@@ -10,7 +10,6 @@ enum AgentTraceCache {
 enum AgentCacheMaintenance {
     static func clearUserCaches() async {
         clearAll()
-        await AgentAnalysisResultCache.shared.removeAll()
     }
 
     static func clearAll() {
