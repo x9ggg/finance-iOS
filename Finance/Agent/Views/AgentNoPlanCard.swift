@@ -33,6 +33,7 @@ struct AgentNoPlanCard: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("没有参考计划：\(model.sourceTitle)，原因码 \(model.machineCode)，\(model.explanation)"))
         .accessibilityIdentifier("agent.noplan.card")
     }
 }

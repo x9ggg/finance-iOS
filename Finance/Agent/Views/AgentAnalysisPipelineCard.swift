@@ -15,6 +15,8 @@ struct AgentAnalysisPipelineCard: View {
                 Text(verbatim: modelName)
                     .font(DesignTypography.number(size: 11, weight: .medium))
                     .foregroundStyle(DesignTokens.fg2)
+                    .accessibilityLabel(Text("模型"))
+                    .accessibilityValue(Text(verbatim: modelName))
                     .accessibilityIdentifier("agent.pipeline.model")
             }
             .padding(.horizontal, 12)
@@ -42,6 +44,7 @@ struct AgentAnalysisPipelineCard: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("分析管线，5个步骤"))
         .accessibilityIdentifier("agent.pipeline")
     }
 }
@@ -71,10 +74,12 @@ private struct AgentAnalysisPipelineRow: View {
                 if step == .configuration, onSettings != nil {
                     Button("前往设置") { onSettings?() }
                         .font(DesignTypography.text(size: 11, weight: .semibold))
+                        .accessibilityLabel(Text("前往设置以修复模型服务配置"))
                         .accessibilityIdentifier("agent.pipeline.settings")
                 } else if step != .configuration, onRetry != nil {
                     Button("重试") { onRetry?(step) }
                         .font(DesignTypography.text(size: 11, weight: .semibold))
+                        .accessibilityLabel(Text("重试\(AgentAnalysisPipelinePresentation.title(step))"))
                         .accessibilityIdentifier("agent.pipeline.retry.\(step.rawValue)")
                 }
             }

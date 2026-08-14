@@ -22,6 +22,7 @@ struct AgentFollowUpTranscript: View {
             Text("追问")
                 .font(DesignTypography.text(size: 12, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
+                .accessibilityAddTraits(.isHeader)
             if showsPeerNotice {
                 Text(AgentFollowUpCopy.crossSectionNotice)
                     .font(DesignTypography.text(size: 12, weight: .medium))
@@ -73,6 +74,7 @@ struct AgentFollowUpTranscript: View {
                         .accessibilityIdentifier("agent.followup.error.\(turn.id)")
                         Button("重试") { onRetry(turn.id) }
                             .buttonStyle(.bordered)
+                            .accessibilityLabel(Text("重试第\(turn.id)次追问"))
                             .accessibilityIdentifier("agent.followup.retry.\(turn.id)")
                     }
                     if turn.isPeerComparison {
@@ -101,6 +103,8 @@ struct AgentFollowUpTranscript: View {
                 suggestionChips
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent.followup.transcript")
     }
 
     private var suggestionChips: some View {

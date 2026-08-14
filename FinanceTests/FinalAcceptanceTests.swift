@@ -320,6 +320,45 @@ final class ProductionReleaseGateTests: XCTestCase {
         }
     }
 
+    func testAgentAnalysisFlowDocumentsAndExposesAccessibleLongFormSurface() throws {
+        let context = try String(
+            contentsOf: repoRoot.appendingPathComponent("CONTEXT.md"),
+            encoding: .utf8
+        )
+        for marker in ["数据质量诊断", "阶段一闸门", "阶段二安全闸门", "新的模型费用"] {
+            XCTAssertTrue(context.contains(marker), "CONTEXT.md must distinguish (marker)")
+        }
+
+        let architecture = try String(
+            contentsOf: repoRoot.appendingPathComponent("docs/ARCHITECTURE.md"),
+            encoding: .utf8
+        )
+        for marker in ["20 根模型前提", "短时行情缓存", "跨页面分析结果", "Dynamic Type", "VoiceOver"] {
+            XCTAssertTrue(architecture.contains(marker), "ARCHITECTURE.md missing Agent boundary (marker)")
+        }
+
+        let conversation = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
+            encoding: .utf8
+        )
+        for marker in [
+            ".dynamicTypeSize(.xSmall ... .accessibility5)",
+            "agent.summary.quality-diagnostic",
+            "AI 回复：\\(streamText)",
+            "agent.conversation.diagnosis",
+            "agent.rewrite.list"
+        ] {
+            XCTAssertTrue(conversation.contains(marker), "Agent conversation missing accessible surface (marker)")
+        }
+
+        let summary = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Bridge/AgentDeterministicSummary.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(summary.contains("accessibilityValue(Text(display(metric)))"))
+        XCTAssertTrue(summary.contains("agent.summary.feature-tags"))
+    }
+
     func testFixturesLiveOnlyInTestTarget() throws {
         let appTree = repoRoot.appendingPathComponent("Finance")
         let enumerator = FileManager.default.enumerator(at: appTree, includingPropertiesForKeys: nil)!

@@ -102,6 +102,15 @@ Tencent / Eastmoney / Yahoo 适配器：符号转换、HTTPS 拉取、脱敏解�
 
 界面层不得直接构造引擎传输客户端 `LLMClient`、不得自行拼接服务商地址或聊天补全路径、不得绕过 `AppSettings.repository` 取 K 线。K 线周期为日线、分析窗 120 根已收盘；复权口径复用既有图表能力矩阵。
 
+### Agent 重构边界与会话规则
+
+- `AgentSnapshotLoader` 是 Bridge 到 `AppSettings.repository` 的唯一行情入口；Bridge 负责规范化、非阻断质量诊断和 20 根模型前提路由。Views 只消费 `AgentAnalysisPipelineProgress` / `AnalysisSnapshot` 等展示模型。
+- 质量诊断（数量不足 120、连续性缺口、陈旧、日历未知）在存在可解析已收盘 K 线时以警告继续；少于 20 根时保留本地事实并跳过两个模型阶段。Core 的阶段一闸门和阶段二安全闸门仍不可绕过或弱化。
+- Repository 的短时行情缓存继续保留，但缓存只复用行情，不复用分析结论。每次进入 `AgentAnalysisFlow` 都清空页面会话并重新运行本地计算；满足 20 根前提的阶段一/阶段二会再次调用模型，可能产生新的模型费用。
+- Bridge 不恢复跨页面分析结果，也不把追问消息写入持久化会话；同一页面内的追问冻结本次 `AnalysisSnapshot`。离开页面由 Views 取消运行和流式写回。
+
+Agent 页面是唯一允许覆盖根部字号环境的长文案页面：其卡片使用可换行布局与安全区 composer，并显式支持 Dynamic Type。新增管线行、诊断、指标、标签、气泡、推荐项、重试、设置和输入控件必须同时提供可理解的 VoiceOver label/value 与稳定 `agent.*` identifier；阅读顺序固定为页头 → 管线 → 指标/诊断 → 结论/对话 → 输入区。模型正文继续遵守中文输出契约，界面外壳遵守现有语言资源规则。
+
 ### 已知代价
 
 1. **与上游漂移**：目录隔离与黄金对拍是控制手段，不是消除手段。

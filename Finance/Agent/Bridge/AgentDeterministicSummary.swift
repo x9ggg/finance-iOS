@@ -110,6 +110,8 @@ struct AgentDeterministicSummaryView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text(metric.label))
+                    .accessibilityValue(Text(display(metric)))
                     .accessibilityIdentifier("agent.summary.metric.\(metric.kind.rawValue)")
                 }
             }
@@ -123,6 +125,7 @@ struct AgentDeterministicSummaryView: View {
                         .background(DesignTokens.raised)
                         .clipShape(Capsule())
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(Text(tag.text))
                         .accessibilityIdentifier("agent.summary.tag.\(tag.source).\(index)")
                 }
             }
@@ -135,6 +138,7 @@ struct AgentDeterministicSummaryView: View {
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(DesignTokens.line2, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("本地指标摘要，9项指标，\(summary.tags.count)个特征标签"))
         .accessibilityIdentifier("agent.summary")
     }
 

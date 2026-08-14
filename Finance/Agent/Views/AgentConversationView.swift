@@ -93,6 +93,10 @@ struct AgentAnalysisFlowView: View {
             subtitle: headerSubtitle,
             identifier: confirmed ? "agent-conversation" : "agent-confirm"
         )
+        // The application shell keeps dense market tables at its product size. The
+        // analysis destination is long-form content and must remain usable with the
+        // user's larger Dynamic Type setting.
+        .dynamicTypeSize(.xSmall ... .accessibility5)
     }
 
     private var headerTitle: Text {
@@ -166,6 +170,7 @@ struct AgentConversationView: View {
                             .font(DesignTypography.text(size: 11, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(Text("数据质量诊断：\(pipelineProgress.diagnostics.continuationExplanation)"))
                             .accessibilityIdentifier("agent.summary.quality-diagnostic")
                     }
                     if let basisModel {
@@ -181,6 +186,7 @@ struct AgentConversationView: View {
                             .foregroundStyle(DesignTokens.fg)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
+                            .accessibilityLabel(Text("AI 回复：\(streamText)"))
                             .accessibilityIdentifier("agent.conversation.stream")
                     }
                     if let diagnosis {
@@ -216,6 +222,7 @@ struct AgentConversationView: View {
                                 .accessibilityIdentifier("agent.conversation.disclaimer")
                         }
                         .accessibilityElement(children: .contain)
+                        .accessibilityLabel(Text("参考计划说明"))
                         .accessibilityIdentifier("agent.conversation.conclusion")
                     }
                     if showsFollowUp {
@@ -245,6 +252,7 @@ struct AgentConversationView: View {
             )
         }
         .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(0)
         .accessibilityIdentifier("agent.conversation.page")
         .task(id: security.id) {
             await startAnalysis()
@@ -303,6 +311,7 @@ struct AgentConversationView: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("阶段一诊断结果"))
         .accessibilityIdentifier("agent.conversation.diagnosis")
     }
 
@@ -332,6 +341,7 @@ struct AgentConversationView: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("程序改写，共\(rewrites.count)项"))
         .accessibilityIdentifier("agent.rewrite.list")
     }
 
