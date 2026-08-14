@@ -4,7 +4,11 @@
 
 **Blocked by:** 08 — 01–03 审查修复门禁（执行顺序前置）.
 
-**Status:** ready-for-agent
+**Status:** claimed
+
+## Comments
+
+- 2026-08-14 implementation claimed from baseline `b590030`; implementation handoff is included in the ticket 04 commit. Independent acceptance remains pending.
 
 - [ ] 本地特征步骤完成后显示 3×3 数值摘要，数据全部来自本次冻结 AnalysisSnapshot 和现有确定性特征。
 - [ ] 第一行依次显示现价、EMA20、ATR14。

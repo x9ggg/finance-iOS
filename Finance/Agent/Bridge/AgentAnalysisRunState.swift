@@ -162,7 +162,8 @@ enum AgentAnalysisRunner {
         readiness: AgentModelServiceReadiness? = nil,
         session: AgentAnalysisRunSession? = nil,
         generation: Int = 0,
-        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
+        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil,
+        onLocalFeatures: (@Sendable (AnalysisSnapshot) -> Void)? = nil
     ) async -> AgentAnalysisResult {
         let box = ProgressBox(onProgress: onProgress)
 
@@ -234,6 +235,7 @@ enum AgentAnalysisRunner {
                 return await abort("分析已取消", failing: .localFeatures)
             }
             _ = snapshot.asKlineFrame()
+            onLocalFeatures?(snapshot)
             if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
                 box.mutate { progress in
                     progress.update(.localFeatures, state: .completed, detail: .partial)

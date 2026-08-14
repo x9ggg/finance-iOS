@@ -116,6 +116,7 @@ struct AgentConversationView: View {
     @State private var analysisTask: Task<Void, Never>?
     @State private var runGeneration = 0
     @State private var pipelineProgress = AgentAnalysisPipelineProgress.fresh()
+    @State private var deterministicSummary: AgentDeterministicSummary?
     @State private var streamText = ""
     @State private var blockedMessage: String?
     @State private var showsConclusion = false
@@ -149,6 +150,16 @@ struct AgentConversationView: View {
                         progress: pipelineProgress,
                         modelName: agentSettings.model
                     )
+                    if let deterministicSummary {
+                        AgentDeterministicSummaryView(summary: deterministicSummary, market: security.market)
+                    }
+                    if !pipelineProgress.diagnostics.issues.isEmpty {
+                        Text(pipelineProgress.diagnostics.continuationExplanation)
+                            .font(DesignTypography.text(size: 11, weight: .medium))
+                            .foregroundStyle(DesignTokens.amber)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("agent.summary.quality-diagnostic")
+                    }
                     if let basisModel {
                         AgentBasisDisclosureView(
                             model: basisModel,
@@ -314,6 +325,7 @@ struct AgentConversationView: View {
         let generation = await analysisSession.beginVisit()
         runGeneration = generation
         pipelineProgress = .fresh()
+        deterministicSummary = nil
         streamText = ""
         blockedMessage = nil
         showsConclusion = false
@@ -395,6 +407,13 @@ struct AgentConversationView: View {
                           self.analysisLifecycle.accepts(token) else { return }
                     pipelineProgress = next
                 }
+            },
+            onLocalFeatures: { snapshot in
+                Task { @MainActor in
+                    guard generation == runGeneration,
+                          self.analysisLifecycle.accepts(token) else { return }
+                    deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
+                }
             }
         )
         guard generation == runGeneration else { return }
@@ -410,6 +429,7 @@ struct AgentConversationView: View {
             apply(outcome, generation: generation)
         case .locallyCompleted(_, let snapshot):
             retainedSnapshot = snapshot
+            deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
             qualityOutcome = nil
             noPlan = nil
         }
@@ -439,6 +459,9 @@ struct AgentConversationView: View {
         }
         retainedOutcome = outcome
         retainedSnapshot = outcome.snapshot
+        if let snapshot = outcome.snapshot {
+            deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
+        }
         if let snapshot = outcome.snapshot {
             basisModel = AgentBasisDisclosure.make(snapshot: snapshot, outcome: outcome)
         } else {
@@ -473,6 +496,7 @@ struct AgentConversationView: View {
         noPlan = nil
         qualityOutcome = nil
         retainedSnapshot = nil
+        deterministicSummary = nil
         retainedOutcome = nil
         basisModel = nil
         basisExpanded = false
