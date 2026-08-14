@@ -42,6 +42,42 @@
   - 夹具只扩 `AgentUITestFixtures` 轨迹样例。UI：`testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer`。
   - 10：未做追问芯片/输入条，未开 `FreeChatSession`，未做结果缓存。确认键仍是 `finance.agent.outbound.confirmed`。08 No-Plan 语义未改。
 - 2026-08-14 实现方全量（iPhone 17 Pro，iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）：构建 `/tmp/finance-ticket09-build.xcresult` `status=succeeded`；全量 `/tmp/finance-ticket09-full.xcresult` **总计 251 / 通过 248 / 跳过 3 / 失败 0**，`result=Passed`。相对 08 独立验收 246 = +4 呈现契约 +1 UI。
+- 2026-08-14 独立验收第二轮（另一会话，未改生产代码，不采信实现方自述数字；未动 10/11 未提交稿；上一轮因网络中断且 `/tmp/finance-ticket09-independent-full.xcresult` 无 `Info.plist`，本轮开跑前已删除该损坏包与旧独立构建包后重跑）：
+  - HEAD `0b68132bc82c6fe9534c3e519bac17651516a19a`（票据）≠ 08 基线 `0c5592d`。实现提交 `545ae7b4c5953ef66ea78ba4f961dcabd63265dc` 是 HEAD 祖先。工作区相对 HEAD 仅 `10-followups-caching-and-budget.md` / `11-docs-gates-and-final-acceptance.md` 已有未提交修改；无未跟踪生产文件。
+  - 设备：iPhone 17 Pro，iOS 26.5（osBuild 23F77），UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`。未使用 iPad。
+  - 独立 Debug 构建：`** BUILD SUCCEEDED **`，`status=succeeded`，0 error。结果包 `/tmp/finance-ticket09-independent-build.xcresult`（含 `Info.plist`）。
+  - 独立全量默认 `Finance` scheme 测试：`** TEST SUCCEEDED **`。结果包 `/tmp/finance-ticket09-independent-full.xcresult`（含 `Info.plist`，非实现方 `/tmp/finance-ticket09-full.xcresult`）。`xcrun xcresulttool get test-results summary`：**总计 251 / 通过 248 / 跳过 3 / 失败 0 / 预期失败 0**，`result=Passed`。跳过项为既有三项：`testColdLaunchReportsInteractiveShellWithinOneSecond`、`testIPadUsesCenteredLimitedSingleColumnInLandscape`、`testLiveAshareTracerReachesNormalizedTencentSnapshot`。本票新增四条契约 + 一条 UI 均 Passed：`testDisclosureBuildsNativeSixteenColumnGeometryAndSignedChange` / `testStage2FallsBackToGateTraceWhenDecisionTraceIsEmpty` / `testSignedNumberKeepsPlusAndMinus` / `testUIFixtureSnapshotProducesWideGeometryRows` / `testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer`。相对 08 独立验收 246 = +4 呈现契约 +1 UI。
+  - `Scripts/verify_finance_agent_core_port.sh` EXIT 0（32 个 Core Swift + 两套 prompts）。`Scripts/validate_project_identity.sh` PASS。
+  - `git diff 0c5592d -- Finance/DataSources Finance/Services Finance/Agent/Core Finance/DataSources/UITestMarketProvider.swift` 皆空（比到工作区，`HEAD ≠ 0c5592d`）。`UITestMarketProvider.swift` blob 与 `0c5592d` 相同（`a7d0959de3893a8d37fe7897507a2ceec039406c`）。
+  - `project.pbxproj` 相对 `0c5592d` 仅 +4 行：注册 `FinanceAgentBasisDisclosureTests.swift`（`FA0909…` 的 PBXBuildFile / PBXFileReference / group / Sources）。`objectVersion = 55`，`compatibilityVersion = "Xcode 13.0"`，无 objectVersion 55→70、无约 543 行重排。
+  - 判定：**PASS**。
+
+  逐条核对（落地物，非自述）：
+  - 默认只呈现管线/结论，表与轨迹进折叠区：`AgentConversationView` `@State private var basisExpanded = false`，`startAnalysis` / `applyCancellation` 复位 false。折叠头 `agent.basis.disclosure` 在管线之后；`if isExpanded` 才渲染六块。UI：`testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer` 断言展开前 `agent.basis.geometry` 不存在。
+  - 六块证据：`AgentBasisDisclosure.make` → `klineTable(snapshot.asKlineFrame())` / `geometryTable`←`KlineFeatures.computeKlineGeometryFeatures`（16 列 id 与 `geometryColumnIDs` 一致）/ `structureRows(MarketFeatures.computeSimpleMarketFeatures)` / `DecisionNodes.programGateNodes` / `stage1.gate_trace` / `stage2.decision_trace`（空则回退 `gate_trace`，`testStage2FallsBackToGateTraceWhenDecisionTraceIsEmpty`）。视图标识：`agent.basis.kline` / `.geometry` / `.structure` / `.program-nodes` / `.stage1-trace` / `.stage2-trace`。UI 展开后逐个 `waitForExistence`。
+  - 宽表自身横向滚、页面不横向滚：`AgentBasisWideTable` 为 `ScrollView([.horizontal, .vertical])`，视口 `.frame(width: contentWidth)`；对话页 `ScrollView` 纵向 + `VStack.frame(width: pageWidth)`。UI 断言 `page.frame.width == windowWidth`，对 geometry `swipeLeft` 后页宽与 `disclosure.frame.minX` 不变，且 `agent.basis.geometry.col.seq` 的 `minX` 变小。
+  - 等宽数字 + 按位对齐：单元格 `DesignTypography.number`；数值列 `alignment: .trailing`（`yangYin` 标 `numeric: false`，不按数值对齐）。
+  - 发丝线密排、无卡片：行间 `AppHairlineDivider()`，无卡片容器。
+  - 涨跌经 `UpDownColor.for_` 且保留正负号：`signedColor` → `UpDownColor.for_`；`AgentBasisDisclosure.signedNumber` / `signedPercent`；涨跌幅单元格要求含 `+`/`-` 且以 `%` 结尾。`testSignedNumberKeepsPlusAndMinus`：`+1.25` / `-1.25` / `+0.50%` / `-0.50%`。
+  - 决策轨迹五字段：`AgentBasisTraceRow` 渲染 `nodeId` / `question` / `answer` / `reason` / `barRange`；无障碍文案「节点/问题/裁定/依据/区间」。契约断言 program 节点三字段非空且 `barRange` 非空。
+  - 程序/模型可区分：`isProgramFilled`（JSON `program_filled`）→ 徽章「程序」/`DesignTokens.acc` vs 「模型」/`fg2`。`programGateNodes` 全部 `program_filled: true`；阶段一夹具节点 `[false, true]`。
+  - 深浅两套：颜色只走 `DesignTokens` 动态 `UIColor` + `UpDownColor`，视图不自行分支外观。
+  - 无障碍与稳定标识：折叠钮 `accessibilityIdentifier("agent.basis.disclosure")` + label/value/hint；表 `identifier.col.<id>` / `identifier.row.<index>`；轨迹 `sectionIdentifier.node.<nodeId>`；行 `accessibilityElement(children: .ignore)` + 组合 label。
+  - UI 旅程：`testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer`（本轮 Passed，36.5s）。
+  - 分析结束后留内存：`apply(outcome:)` 写 `retainedSnapshot` / `retainedOutcome` / `basisModel = AgentBasisDisclosure.make(...)`，不再调模型、不改 Core。
+  - 原生表不是 ASCII 唯一呈现：`AgentBasisDisclosure` / `AgentBasisDisclosureView` 零引用 `KlineTableRenderer`；UI 是 `LazyVStack`+`HStack` 单元格，不是 `render*` 纯文本。
+  - 08 No-Plan 未改：`AgentNoPlanCard.swift` / `AgentNoPlanPresentation.swift` 相对 `0c5592d` 空 diff。`apply(outcome:)` 仍先 `card(outcome:)` 再结论标。`testDetailAgentNoPlanCardShowsDataQualitySource` 本轮 Passed。
+  - 10 未做：Views 零引用 `FreeChatSession` / `AgentFollowUpSupport`；无追问芯片/输入条/结果缓存；无 `conversationOver`。确认键仍是 `AgentOutboundConfirmationStore.defaultsKey = "finance.agent.outbound.confirmed"`。夹具只给 `AgentUITestFixtures` 快乐路径补了 `gate_trace`/`decision_trace` 样例，未加长 `UITestMarketProvider`（universe 仍 `000001`/`00700`/`AAPL`，日 K 仍 `min(count, 30)`）。
+
+  硬约束：
+  1. `Finance/DataSources/`、`Finance/Services/`、`Finance/Agent/Core/` 相对 `0c5592d` 零 diff。
+  2. `UITestMarketProvider` 相对 `0c5592d` 零改动。
+  3. `project.pbxproj` 仅 4 行测试注册，无 objectVersion 升级或大重排。
+  4. 不用 Core ASCII 表当唯一 UI。
+  5. 不做 10 追问芯片/输入条/`FreeChatSession`/结果缓存。
+  6. 不重做 08 No-Plan 语义。
+  7. 不改 Core；`verify_finance_agent_core_port.sh` 通过。
+- 2026-08-14 主调度把关：HEAD `0b68132` ≠ `0c5592d`；独立全量包数字与验收方一致；禁改目录 / 夹具日 K 无 diff；pbxproj 仅 4 行测试注册；抽查折叠区与 16 列宽表后收口。
 
 ## Answer
 
@@ -49,4 +85,6 @@
 
 `/implement --effort 4`（通用正确性、窄屏布局、测试/无障碍、规格/范围；skill 第五席作第二名通用评审）。本会话是子代理，无法再起 workflow/子评审；按四轴自审 0 open 后提交。首轮修了 body 内重复计算几何、跨区重复 node identifier、阳阴列误当数值对齐。
 
-实现方设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。构建 `/tmp/finance-ticket09-build.xcresult` 为 `status=succeeded`、0 error。全量 `/tmp/finance-ticket09-full.xcresult`：总计 251 / 通过 248 / 跳过 3 / 失败 0。`Scripts/validate_project_identity.sh` 通过；`Scripts/verify_finance_agent_core_port.sh` 通过；`git diff 0c5592d -- Finance/DataSources Finance/Services Finance/Agent/Core Finance/DataSources/UITestMarketProvider.swift` 为空。相对 08 验收基线 246 = +4 呈现契约 +1 UI。
+实现方设备 iPhone 17 Pro（iOS 26.5，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）。构建 `/tmp/finance-ticket09-build.xcresult` 为 `status=succeeded`、0 error。全量 `/tmp/finance-ticket09-full.xcresult`：总计 251 / 通过 248 / 跳过 3 / 失败 0。
+
+独立验收第一轮因网络中断失败，损坏包已弃。第二轮由另一全新会话在同一设备重跑。主调度直接重读结果包：构建 `/tmp/finance-ticket09-independent-build.xcresult` 为 `status=succeeded`、0 error；全量 `/tmp/finance-ticket09-independent-full.xcresult` 为总计 251、通过 248、跳过 3、失败 0、预期失败 0，`result=Passed`，设备与 UDID 一致。`Scripts/validate_project_identity.sh` 通过；`Scripts/verify_finance_agent_core_port.sh` 通过；`git rev-parse --short HEAD` = `0b68132` ≠ 08 基线 `0c5592d`；`git diff 0c5592d -- Finance/DataSources Finance/Services Finance/Agent/Core` 为空；`project.pbxproj` 仅 4 行测试注册，无 objectVersion 升级。抽查默认折叠、16 列几何、宽表自身横向滚、程序/模型徽章，均与验收项一致。相对 08 验收基线 246 = +4 呈现契约 +1 UI。
