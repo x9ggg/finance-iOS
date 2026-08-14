@@ -16,6 +16,7 @@
 - [x] 仓库约定与领域词表收录：阶段一 / 阶段二、闸门、No-Plan、程序权威、逐棒几何、参考计划
 - [x] 文档中显式记载**已知代价**：本副本与上游会漂移；Agent 的模型产出只有中文（与「所有新界面文案中英双语」的既有规则冲突，界面外壳仍双语）；官方 Anthropic 端点不可用；A 股一字板会被判为平盘且各比值为空；相当比例分析以 No-Plan 收场是设计意图
 - [x] 文档中记载 **pullback 字段缺陷**（02 号票发现，见其 Comments）：上游取窗口**最旧**枢轴而非最近枢轴，导致回撤深度恒为窗口边缘值、棒数恒为窗口长度减一；该数值以「自最近极点回撤」为标题**渲染进送往模型的结构辅助块**，因此不只是死字段，而是一个**标题与含义不符的证据**。黄金对拍按上游口径生成，故对拍通过**不代表该字段正确**。修复归属上游，本仓库不得改 Core
+- [x] 文档中记载 **几何表未截取 40 行**（10 号票发现，收口后补记）：`PromptAssembler` 未把 `limit` 传给 `renderKlineFeatureTable`，阶段一发出全窗约 120 行 × 16 列，约为规格预算的 3 倍。修复归属上游，本仓库不得改 Core。见 `docs/ARCHITECTURE.md` 已知代价第 7 条
 - [x] **收紧钥匙串可访问性等级**：04/05 实现为 `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`，而设计裁决（见 spec「凭据存储」）是 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`。两者都带 `ThisDeviceOnly`，故「不同步 iCloud、不进备份」的承诺成立；但 Agent 的模型调用**全部由用户在前台发起**，不存在锁屏后台访问需求，因此更严的 `WhenUnlocked` 是零成本的严格改进。改常量并同步更新 Key 面板脚注文案，使二者继续一致
 - [x] 无障碍审计：全部新增控件（入口胶囊、键盘、Key 面板、确认页、追问、折叠区）具备标签与稳定标识
 - [x] 架构门禁断言：界面层不直接构造引擎的传输客户端、不自行拼接服务商地址、不绕过 Repository 取 K 线
@@ -74,10 +75,11 @@
 
   观察（不构成 FAIL）：载荷旅程在夹具下组装阶段一正文耗时 148s，仍在断言超时内通过。`docs/ACCEPTANCE.md` 写的是实现方 `/tmp/finance-ticket11-full.xcresult`；独立验收以本条两个 independent 包为准。
 - 2026-08-14 主调度把关：HEAD `85608e9` ≠ `e51008c`；独立全量包数字与验收方一致；禁改目录无 diff；抽查钥匙串、载荷旅程、文档后收口。
+- 2026-08-14 补记几何表未截取（票 10 账目更正）：收口后把该上游缺口写入 `docs/ARCHITECTURE.md` 已知代价第 7 条，以及 `CONTEXT.md` / `README.md`。本票清单补一条对应记载。不改 Core。
 
 ## Answer
 
-实现提交 `5b0516d8d95a4729600f0b00e20807e6c805a70a` 完成本票。README `## TODO` 改为已实现描述，技术栈补智能分析一行，并写明移植引擎是源码入库而非第三方依赖。`docs/PRIVACY.md` 增加大模型出境清单、不发送项、钥匙串不可读回与留痕缓存目录（文档不含端点 URL）。`docs/ARCHITECTURE.md` 记下 Core / Bridge / Views / Resources、漂移与对账、以及 pullback 标题与含义不符。能力矩阵增加依赖日 K 的智能分析行。领域词表新建根目录 `CONTEXT.md`。
+实现提交 `5b0516d8d95a4729600f0b00e20807e6c805a70a` 完成本票。README `## TODO` 改为已实现描述，技术栈补智能分析一行，并写明移植引擎是源码入库而非第三方依赖。`docs/PRIVACY.md` 增加大模型出境清单、不发送项、钥匙串不可读回与留痕缓存目录（文档不含端点 URL）。`docs/ARCHITECTURE.md` 记下 Core / Bridge / Views / Resources、漂移与对账、pullback 标题与含义不符，以及几何表未截取 40 行（阶段一该块约为规格预算的 3 倍）。能力矩阵增加依赖日 K 的智能分析行。领域词表新建根目录 `CONTEXT.md`。
 
 钥匙串常量为 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`；脚注中英均为「仅在设备解锁时可访问 / accessible only while the device is unlocked」。架构门禁 `testAgentViewsDoNotConstructTransportClientOrBypassRepository`。载荷旅程 `testPaperAgentConfirmationRevealsOutboundPayload`。
 

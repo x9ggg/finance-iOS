@@ -18,7 +18,7 @@
 - [x] 同一次应用运行内，按「代码 + 交易日 + 模型 + 决策档位」缓存第二阶段结论，重复进入不重复计费
 - [x] 四个键中任意一个变化都产生新的分析——改了模型或档位必须重算
 - [x] 缓存**只存内存，不落盘**
-- [x] 送给模型的表按分层窗口截取；逐棒几何表默认输出最近四十行以对齐结构块窗口。全量数据仅用于计算，不用于发送
+- [x] 用量以移植 Core 的 `PromptAssembler` 为准：分层窗口**叙述**（近期 K40–K1）与阶段二前缀链（不重复附表）已落地。**原「几何表硬切最近四十行」未达成**——`renderKlineFeatureTable(frame)` 未传 `limit`，阶段一发出全窗约 120 行 × 16 列。`KlineFeatures` 已有 `limit` 参数，接线须改 Core `PromptAssembler`，本仓库不得改。修复归属上游。见 `docs/ARCHITECTURE.md` 已知代价第 7 条。计算仍用全量窗；阶段二前缀链提供方不重复附表。
 - [x] 第二阶段优先走前缀链，不重复附表，只附重算后的结构块与覆盖声明
 - [x] 会话消息不持久化，离开即弃
 - [x] **消解 02 号票记录的上游冲突**：移植进来的自由追问会话仍按上游原样写盘（追问记录落 JSONL），与「会话消息不持久化」的规格裁决冲突。Core 不允许逻辑改动，因此必须在集成层显式绕开该持久化路径，**不得直接启用上游写盘**；并在 Answer 中写明绕开方式
@@ -76,6 +76,7 @@
 
   观察（不构成 FAIL）：票面「几何表默认最近四十行」与 Core 现状不完全重合，按本票已记录的「以移植实现为准 / 禁止改 Core」处理。UI 旅程只验 chip/输入条可见，未点发送；流式与冻结快照由契约覆盖。
 - 2026-08-14 主调度把关：HEAD `ea34231` ≠ `28ab9f7`；独立全量包数字与验收方一致；禁改目录无 diff；确认未启用 `FreeChatSession` 后收口。
+- 2026-08-14 账目更正（主调度，不改生产代码）：第 21 条原勾选把「几何表默认四十行」写成已交付，与 `PromptAssembler.swift:68/190` 未传 `limit` 的事实不符。不改 Core 的决定仍对；错的是勾选。按票 06 先例**就地改写验收标准**后再勾：已交付的是分层窗口叙述 + 阶段二前缀链；硬切 40 行标为未达成、上游 bug，并写入 `docs/ARCHITECTURE.md` / `CONTEXT.md` / `README.md` 已知代价。原先只躺在本票 Comments 里，外部读者看不见，而几何表是阶段一最大块、约 3 倍于规格预算。上游 issue：[FA_desktop#17](https://github.com/nineofoursyrup/FA_desktop/issues/17)（几何表 limit）、[FA_desktop#18](https://github.com/nineofoursyrup/FA_desktop/issues/18)（pullback 枢轴）。
 
 ## Answer
 
@@ -84,6 +85,8 @@
 **绕开 `FreeChatSession`：** 不构造、不调用该类型。上游 `persistTurn` → `PendingWriter.appendFollowup` 会写 `.followups.jsonl`，Core 不能改。Bridge 会话强制 `provider.apiKey = ""`，Bearer 只经 `authorize`；契约断言发送后不新增 `.followups.jsonl`。
 
 结果缓存键为 `security.id` + 日历推得的最近已收盘交易日 + `coreSettings().provider.model` + `decisionStance`。命中不再 `load`、不再 `makeClient`。设置「清理缓存」调用 `AgentCacheMaintenance.clearUserCaches()`，删除 `Caches/FinanceAgent` 并清空内存缓存。`coreSettings().provider.apiKey` 保持空，留痕 Writer 仍收空 Key。未改 Core / 数据层 / `UITestMarketProvider`，未做 11。
+
+用量验收事后按票 06 先例改写：已交付的是 Core 分层窗口叙述与阶段二前缀链；**几何表硬切 40 行未达成**（`renderKlineFeatureTable(frame)` 未传 `limit`，阶段一发出全窗约 120 行）。该缺口是上游规格未接线，不是本仓库漏做。见 `docs/ARCHITECTURE.md` 已知代价第 7 条。
 
 `/implement --effort 4`（通用正确性、持久化/安全、缓存/用量、规格/范围；skill 第五席作第二名通用评审）。本会话是子代理，无法再起 workflow/子评审；按四轴自审 0 open 后提交。
 
