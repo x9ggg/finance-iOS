@@ -34,6 +34,9 @@ its independent acceptance is recorded alongside the original gate evidence.
 
 ## Downstream
 
-Tickets 04, 05, and 06 were blocked by ticket 08 and are now eligible in the
-required order. Ticket 07 remains the final documentation and acceptance
-follow-up; this implementation does not claim or resolve it.
+Ticket 04 is resolved. Its Answer records independent acceptance of the
+frozen-snapshot 3×3 summary and feature-tag presentation: focused unit coverage
+and the iPhone Air UI persistence journey passed with 0 open findings.
+
+Tickets 05 and 06 remain eligible in the required order. Ticket 07 remains the
+final documentation and acceptance follow-up.
