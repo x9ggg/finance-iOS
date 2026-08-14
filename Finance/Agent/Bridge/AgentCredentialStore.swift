@@ -54,7 +54,7 @@ enum AgentCredentialStore {
         var add = base
         add[kSecValueData as String] = Data(trimmed.utf8)
         add[kSecAttrLabel as String] = MaskSecret.mask(trimmed)
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let status = SecItemAdd(add as CFDictionary, nil)
         guard status == errSecSuccess else {
             throw AgentCredentialStoreError.persistFailed(status)

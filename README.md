@@ -45,6 +45,7 @@ Nine finance 将产品拆成“应用壳层、业务页面、数据底座”三�
 | 市场发现 | `MarketView`、`MarketDataViews`、`IPOAndLimitUpViews` | 排行、板块、涨跌统计、股池、新股与可转债 |
 | 资讯与搜索 | `NewsView`、`SearchView` | 频道资讯、个股新闻、代码/名称/拼音搜索 |
 | 模拟交易 | `PaperTradingView`、`PaperTradingAccount` | 本地账户、持仓、限价委托、成交、撤单与净值 |
+| 智能分析 | `Finance/Agent/{Core,Bridge,Views}` | 两阶段 K 线分析、出境确认、参考计划与 No-Plan |
 | 数据底座 | `AppSettings.repository`、`DataSources/`、`Services/` | 能力路由、缓存合并、回退、来源诊断与隐私边界 |
 
 ## 技术栈
@@ -58,8 +59,9 @@ Nine finance 将产品拆成“应用壳层、业务页面、数据底座”三�
 | 数据层 | `MarketDataProvider`、`ResilientMarketDataProvider`、`CachedDataProvider`、`ResponseCache` | 标准化领域模型、按能力回退、TTL 缓存、请求合并与 stale-while-revalidate |
 | 测试与验收 | XCTest、`FinanceTests`、`FinanceUITests`、fixture、`FinanceLiveTests` | 离线契约/解析/路由测试、UI 旅程与按需公网验证 |
 | 本地化与诊断 | `Localizable.xcstrings`、Accessibility 标识、OSLog、`PrivacyRedactor` | 中英文文案、辅助功能、脱敏日志与可导出诊断摘要 |
+| 智能分析 | `Finance/Agent` 源码入库、iOS 钥匙串、HTTPS SSE | 移植引擎预计算特征；用户自备 Key；OpenAI 兼容流式协议 |
 
-项目不依赖第三方 SDK、CocoaPods 或 Swift Package；数据源适配器全部位于 `Finance/DataSources/`，页面不会自行拼接 URL 或解析响应。Finance Agent 的移植引擎将以源码入库，不构成第三方依赖关系。
+项目不依赖第三方 SDK、CocoaPods 或 Swift Package；数据源适配器全部位于 `Finance/DataSources/`，页面不会自行拼接 URL 或解析响应。Finance Agent 的移植引擎以源码入库（`Finance/Agent/Core`），不是 CocoaPods / Swift Package 依赖。
 
 ## UI 设计
 
@@ -86,6 +88,7 @@ Nine finance 将产品拆成“应用壳层、业务页面、数据底座”三�
 - **自选与市场**：本地持久化自选、沪深港美报价、涨跌/成交/换手排行、行业/概念/地域板块。
 - **个股详情**：报价溯源、指标网格、分时、日/周/月 K 线、五档/逐笔、资金流、概况与个股新闻。
 - **模拟盘**：本地账户、持仓、限价委托、成交、撤单与净值快照；真实行情缺失时保留空态，不用零值代替。
+- **智能分析**：首页、自选、市场、模拟盘页头与个股详情可进入两阶段 K 线分析；首次使用需确认出境范围并可查看本次将发送的完整内容；结论为参考计划，不执行、不联动模拟盘。
 
 ## 为什么这样做
 
@@ -118,6 +121,7 @@ xcodebuild -project Finance.xcodeproj -scheme Finance \
 ```text
 Finance/
 ├── App/            入口与五区应用壳层
+├── Agent/          智能分析：Core（移植引擎）/ Bridge / Views / Resources
 ├── Components/     图表与可复用行情组件
 ├── DataSources/    Provider 路由、请求与解析
 ├── Models/         证券、报价、图表与市场内容模型
@@ -139,7 +143,7 @@ Finance/
 
 ## 授权与移植来源
 
-本仓库采用 [Apache-2.0](LICENSE) 授权。Finance Agent 引擎将从作者本人、以 GPL-3.0 发布的独立项目 FA_desktop 移植；该范围由唯一版权人主动重新许可为 Apache-2.0，并非 GPL 的下游再分发。完整来源、文件头审计和维护边界见 [NOTICE](NOTICE)。
+本仓库采用 [Apache-2.0](LICENSE) 授权。Finance Agent 引擎源码入库自作者本人、以 GPL-3.0 发布的独立项目 FA_desktop；该范围由唯一版权人主动重新许可为 Apache-2.0，并非 GPL 的下游再分发。完整来源、文件头审计和维护边界见 [NOTICE](NOTICE)。
 
 ## 产品约束
 
@@ -148,6 +152,12 @@ Finance/
 - 数据源切换、缓存、解析和指标计算均留在数据层；视图仅通过 `AppSettings.repository` 访问数据。
 - 所有新界面文案必须同时提供中文和英文。
 
-## TODO
+## 智能分析（已实现）
 
-- **Finance Agent**：在 App 中引入 AI 辅助决策能力。仅从已确认的行情数据提供方获取 K 线，将结构化 K 线数据与程序预计算特征输入大模型，按「市场诊断 → 交易决策」两阶段完成分析；界面只输出分析结论与参考价位，不生成或补全行情数据，也不直接执行交易。
+Finance Agent 已接入：K 线只经 `AppSettings.repository` 取得，程序先算出指标、逐棒几何、结构辅助块和预填节点，再按阶段一诊断 / 阶段二决策调用用户配置的大模型。界面输出分析结论与参考价位，不生成行情，也不下单。
+
+- **入口**：首页、自选、市场、模拟盘页头胶囊；个股详情页头直达对话。设置页没有入口。
+- **知情**：首次分析前确认发送类别与不发送项，并可点开「查看本次将发送的完整内容」核对真实载荷。
+- **凭据**：服务商与模型在「设置 → 智能分析」配置；API Key 只进本机钥匙串（仅在设备解锁时可访问），界面不可读回明文。
+- **拒绝是正常输出**：数据质量不合格、阶段一闸门等待、阶段二安全闸门否决都会给出标明来源的 No-Plan。
+- **已知代价**：与上游副本会漂移；模型产出只有中文（界面外壳仍中英双语）；官方 Anthropic 端点不可用；A 股一字板会被判为平盘；结构辅助块里的「自最近极点回撤」字段标题与含义不符（见 [架构](docs/ARCHITECTURE.md) 与 [领域词表](CONTEXT.md)）。对账手段是目录隔离加黄金样本对拍，对拍通过不代表该回撤字段正确。

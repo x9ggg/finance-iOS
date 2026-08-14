@@ -376,7 +376,7 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
         )
         XCTAssertEqual(
             attributes[kSecAttrAccessible as String] as? String,
-            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
         )
         let synchronizable = attributes[kSecAttrSynchronizable as String]
         if let flag = synchronizable as? Bool {
@@ -392,6 +392,30 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
         try AgentCredentialStore.delete(for: .generic)
         XCTAssertFalse(AgentCredentialStore.status(for: .generic).exists)
         XCTAssertNil(AgentCredentialStore.status(for: .generic).mask)
+    }
+
+    func testKeySheetAndSettingsFootnotesMatchWhenUnlockedAccessibility() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let store = try String(
+            contentsOf: root.appendingPathComponent("Finance/Agent/Bridge/AgentCredentialStore.swift"),
+            encoding: .utf8
+        )
+        let sheet = try String(
+            contentsOf: root.appendingPathComponent("Finance/Agent/Views/AgentAPIKeySheetView.swift"),
+            encoding: .utf8
+        )
+        let settings = try String(
+            contentsOf: root.appendingPathComponent("Finance/Agent/Views/SmartAnalysisSettingsView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(store.contains("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"))
+        XCTAssertFalse(store.contains("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"))
+        XCTAssertTrue(sheet.contains("仅在设备解锁时可访问"))
+        XCTAssertTrue(settings.contains("仅在设备解锁时可访问"))
+        XCTAssertFalse(sheet.contains("首次解锁后"))
+        XCTAssertFalse(settings.contains("解锁后可访问、仅限本机"))
     }
 
     func testAuthorizerWritesHeaderWithoutAPlaintextReturningProductAPI() throws {

@@ -149,7 +149,7 @@ struct SmartAnalysisSettingsView: View {
                                 .foregroundStyle(DesignTokens.amber)
                                 .accessibilityIdentifier("settings.note.smart-analysis.api-key.delete-failure")
                         }
-                        Text("API Key 保存在本机钥匙串（解锁后可访问、仅限本机、不同步 iCloud 与备份）。不会写入偏好设置，也不会进入日志或诊断导出。")
+                        Text("API Key 保存在本机钥匙串（仅在设备解锁时可访问、仅限本机、不同步 iCloud 与备份）。不会写入偏好设置，也不会进入日志或诊断导出。")
                     }
                 }
             }

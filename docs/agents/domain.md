@@ -10,7 +10,7 @@ This repository uses a single-context domain-documentation layout.
 
 ## Vocabulary
 
-Use terms as defined in `CONTEXT.md`. Avoid introducing synonyms for established concepts. If a necessary concept is missing, record the gap for later domain-modeling work.
+Use terms as defined in `CONTEXT.md` at the repository root (product terms plus Finance Agent: 阶段一 / 阶段二, 闸门, No-Plan, 程序权威, 逐棒几何, 参考计划). Avoid introducing synonyms for established concepts. If a necessary concept is missing, record the gap for later domain-modeling work.
 
 ## Architecture decisions
 

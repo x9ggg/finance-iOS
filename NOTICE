@@ -2,7 +2,7 @@ Finance_iOS is licensed under the Apache License, Version 2.0. See LICENSE.
 
 Finance Agent provenance and relicensing
 -----------------------------------------
-The Finance Agent engine to be added under Finance/Agent/Core is sourced from
+The Finance Agent engine under Finance/Agent/Core is sourced from
 the AI engine in the author's separate FA_desktop project:
   /Users/nineofour/MyProject/FinanceAgent/FA_desktop
 

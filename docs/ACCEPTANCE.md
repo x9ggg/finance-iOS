@@ -35,7 +35,8 @@ Release 冷启动门禁使用 Release 优化和 `ENABLE_TESTABILITY=YES` 编译�
 - 默认 scheme 与公网测试 scheme 分离。
 - 架构、产品能力、数据源与隐私文档必须存在且不含完整请求 URL、认证材料或 fixture 内容。
 - iPhone 与 iPad 的 UI 旅程覆盖壳层、辅助功能、英文环境、导航和真实空态。
+- 智能分析：Views 不直接构造 `LLMClient`、不拼接服务商地址、不绕过 Repository 取 K 线；首次确认页必须能点开「查看本次将发送的完整内容」并看到非空载荷。领域词表见根目录 `CONTEXT.md`。
 
 ## 最新结果
 
-新版原型收口的默认 `Finance` 全量测试：150 项中 147 通过、3 条条件跳过、0 失败。条件跳过为 Release 专项、iPad 专项或 opt-in 公网旅程；常规验收不运行 `FinanceLiveTests`。
+Finance Agent 收口后的默认 `Finance` 全量测试（iPhone 17 Pro，UDID `0B36D03F-F877-4928-BA62-C6DCD6D04A3E`）：267 项中 264 通过、3 条条件跳过、0 失败。结果包 `/tmp/finance-ticket11-full.xcresult`。条件跳过为 Release 专项、iPad 专项或 opt-in 公网旅程；常规验收不运行 `FinanceLiveTests`。

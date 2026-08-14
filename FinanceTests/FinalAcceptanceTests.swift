@@ -241,6 +241,85 @@ final class ProductionReleaseGateTests: XCTestCase {
         XCTAssertFalse(home.contains("settings.provider"))
     }
 
+    func testAgentViewsDoNotConstructTransportClientOrBypassRepository() throws {
+        let files = try swiftFiles(in: repoRoot.appendingPathComponent("Finance/Agent/Views"))
+        XCTAssertFalse(files.isEmpty, "Finance/Agent/Views must exist for the architecture gate")
+        let forbidden = [
+            "LLMClient(",
+            "LLMClient()",
+            "/chat/completions",
+            "api.openai.com",
+            "api.anthropic.com",
+            "api.deepseek.com",
+            "EastmoneyProvider(",
+            "TencentProvider(",
+            "YahooFinanceProvider(",
+            "HTTPClient.get",
+            "URLSession.shared",
+        ]
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for token in forbidden {
+                XCTAssertFalse(
+                    text.contains(token),
+                    "\(file.lastPathComponent) must not contain \(token)"
+                )
+            }
+        }
+    }
+
+    func testAgentControlsExposeStableAccessibilityIdentifiers() throws {
+        let required: [(String, [String])] = [
+            ("Finance/Agent/Views/AgentEntryCapsule.swift", [
+                "accessibilityLabel(Text(\"智能分析\"))",
+                "accessibilityIdentifier(identifier)",
+            ]),
+            ("Finance/Agent/Views/AgentCodeInputView.swift", [
+                "agent.keypad.digit.",
+                "agent.keypad.clear",
+                "agent.keypad.backspace",
+                "agent.code.search",
+                "agent.code.page",
+            ]),
+            ("Finance/Agent/Views/AgentAPIKeySheetView.swift", [
+                "settings.sheet.smart-analysis.api-key",
+                "settings.field.smart-analysis.api-key.draft",
+                "settings.button.smart-analysis.api-key.reveal",
+                "settings.button.smart-analysis.api-key.clear",
+                "settings.button.smart-analysis.api-key.test",
+                "settings.button.smart-analysis.api-key.save",
+            ]),
+            ("Finance/Agent/Views/AgentOutboundConfirmationView.swift", [
+                "agent.confirm.page",
+                "agent.confirm.view-payload",
+                "agent.confirm.payload",
+                "agent.confirm.accept",
+                "agent.confirm.sent",
+                "agent.confirm.not-sent",
+            ]),
+            ("Finance/Agent/Views/AgentFollowUpBar.swift", [
+                "agent.followup.input",
+                "agent.followup.send",
+                "accessibilityIdentifier(item.accessibilityIdentifier)",
+            ]),
+            ("Finance/Agent/Views/AgentBasisDisclosureView.swift", [
+                "agent.basis.disclosure",
+            ]),
+        ]
+        for (relative, tokens) in required {
+            let text = try String(
+                contentsOf: repoRoot.appendingPathComponent(relative),
+                encoding: .utf8
+            )
+            for token in tokens {
+                XCTAssertTrue(
+                    text.contains(token),
+                    "\(relative) must keep accessibility token \(token)"
+                )
+            }
+        }
+    }
+
     func testFixturesLiveOnlyInTestTarget() throws {
         let appTree = repoRoot.appendingPathComponent("Finance")
         let enumerator = FileManager.default.enumerator(at: appTree, includingPropertiesForKeys: nil)!
@@ -396,6 +475,7 @@ final class ArchitectureAndBudgetAcceptanceTests: XCTestCase {
             "docs/DATA_SOURCES.md",
             "docs/PRIVACY.md",
             "README.md",
+            "CONTEXT.md",
         ] {
             let url = repoRoot.appendingPathComponent(relative)
             let text = try String(contentsOf: url, encoding: .utf8)
@@ -446,5 +526,43 @@ final class ArchitectureAndBudgetAcceptanceTests: XCTestCase {
         let providerName = settings.provider.name
         XCTAssertEqual(repositoryName, providerName)
         XCTAssertFalse(repositoryName.isEmpty)
+    }
+
+    func testAgentGlossaryAndKnownCostsAreDocumented() throws {
+        let glossary = try String(
+            contentsOf: repoRoot.appendingPathComponent("CONTEXT.md"),
+            encoding: .utf8
+        )
+        for term in ["阶段一", "阶段二", "闸门", "No-Plan", "程序权威", "逐棒几何", "参考计划"] {
+            XCTAssertTrue(glossary.contains(term), "CONTEXT.md must define \(term)")
+        }
+
+        let architecture = try String(
+            contentsOf: repoRoot.appendingPathComponent("docs/ARCHITECTURE.md"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(architecture.contains("Finance/Agent/Core"))
+        XCTAssertTrue(architecture.contains("Bridge"))
+        XCTAssertTrue(architecture.contains("pullback"))
+        XCTAssertTrue(architecture.contains("自最近极点回撤"))
+        XCTAssertTrue(architecture.contains("最旧"))
+        XCTAssertTrue(architecture.contains("LLMClient"))
+
+        let privacy = try String(
+            contentsOf: repoRoot.appendingPathComponent("docs/PRIVACY.md"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(privacy.contains("不会发送"))
+        XCTAssertTrue(privacy.contains("钥匙串"))
+        XCTAssertTrue(privacy.contains("缓存"))
+        XCTAssertFalse(privacy.contains("http://"))
+        XCTAssertFalse(privacy.contains("https://"))
+
+        let readme = try String(
+            contentsOf: repoRoot.appendingPathComponent("README.md"),
+            encoding: .utf8
+        )
+        XCTAssertFalse(readme.contains("## TODO"))
+        XCTAssertTrue(readme.contains("源码入库"))
     }
 }

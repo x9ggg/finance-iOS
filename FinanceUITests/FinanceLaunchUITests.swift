@@ -1433,6 +1433,43 @@ final class FinanceLaunchUITests: XCTestCase {
         )
     }
 
+    func testPaperAgentConfirmationRevealsOutboundPayload() {
+        let app = launchPaperAgentJourney()
+
+        openPaperAgent(in: app)
+        enterCode000001WithKeypad(in: app)
+
+        let continueButton = app.buttons["agent.code.continue"]
+        XCTAssertTrue(waitForHittable(continueButton, timeout: 5))
+        continueButton.tap()
+
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.confirm.page"].waitForExistence(timeout: 5),
+            "First analysis must show outbound confirmation"
+        )
+        let viewPayload = app.buttons["agent.confirm.view-payload"]
+        XCTAssertTrue(waitForHittable(viewPayload, timeout: 3), "Payload disclosure entry must be hittable")
+        viewPayload.tap()
+
+        let payload = app.descendants(matching: .any)["agent.confirm.payload"]
+        XCTAssertTrue(payload.waitForExistence(timeout: 12), "Tapping the disclosure must show agent.confirm.payload")
+        let loaded = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS[c] %@", "[system]"),
+            object: payload
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [loaded], timeout: 15),
+            .completed,
+            "Payload must become visible with the assembled stage-1 body, not a spinner"
+        )
+        let text = payload.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertFalse(text.isEmpty, "Outbound payload must be non-empty")
+        XCTAssertTrue(
+            payload.exists && (payload.isHittable || payload.frame.height > 0),
+            "Outbound payload must be on screen"
+        )
+    }
+
     func testPaperAgentConfirmationAppearsOnlyOnce() {
         let app = launchPaperAgentJourney()
 

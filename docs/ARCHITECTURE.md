@@ -83,9 +83,30 @@ Tencent / Eastmoney / Yahoo 适配器：符号转换、HTTPS 拉取、脱敏解�
 - `docs/DATA_SOURCES.md` — 来源能力与限制
 - `docs/PRIVACY.md` — 隐私与脱敏
 - `docs/ACCEPTANCE.md` — 可重复验收证据
+- `CONTEXT.md` — 领域词表（含智能分析术语）
 
-## Finance Agent 移植边界
+## Finance Agent
 
-Finance Agent 将按 `Finance/Agent/Core`（移植的算法源码）、`Bridge`（仓库和平台适配）、`Views`（iOS 呈现）与 `Resources`（提示词资源）隔离。Core 源自作者的独立 FA_desktop 项目；由唯一版权人直接重新许可后，以本仓库的 Apache-2.0 许可证发布。该来源不是 GPL-3.0 的下游再分发，详情见仓库根部 `NOTICE`。
+智能分析落在独立目录树，不改动 `Finance/DataSources/` 与 `Finance/Services/`。
 
-FA_desktop 与 Finance_iOS 是两份独立演进的副本，漂移是已知且被接受的维护代价。控制手段是保持移植目录隔离，并以参考实现的黄金样本逐字段对拍；这降低漂移风险，但不宣称消除它。
+| 层 | 路径 | 职责 |
+| --- | --- | --- |
+| Core | `Finance/Agent/Core` | 自 FA_desktop 入库的算法。只允许机械重命名，禁止逻辑改动 |
+| Bridge | `Finance/Agent/Bridge` | `KLineBar` 映射、数据质量闸门接线、钥匙串、HTTPS 基址校验、`authorize`、不启用 `FreeChatSession` 的追问会话 |
+| Views | `Finance/Agent/Views` | 入口、代码输入、确认页、对话、设置与 Key 面板 |
+| Resources | `Finance/Agent/Resources` | 提示词与策略语料，以目录引用加入工程 |
+
+移植来源是作者的独立项目 FA_desktop（GPL-3.0，唯一版权人 nineofour）。入库范围由版权人重新许可为 Apache-2.0，不是 GPL 下游再分发。详见 `NOTICE` 与 `Finance/Agent/PORT_MANIFEST.md`。
+
+**漂移是已知代价。** FA_desktop 与本仓库是两份独立演进的副本。对账手段是目录隔离加上相对参考 Python 的黄金样本逐字段对拍；这降低风险，不消除漂移。对拍按上游口径生成，**通过不等于每一个字段语义正确**（见下方 pullback）。
+
+界面层不得直接构造引擎传输客户端 `LLMClient`、不得自行拼接服务商地址或聊天补全路径、不得绕过 `AppSettings.repository` 取 K 线。K 线周期为日线、分析窗 120 根已收盘；复权口径复用既有图表能力矩阵。
+
+### 已知代价
+
+1. **与上游漂移**：目录隔离与黄金对拍是控制手段，不是消除手段。
+2. **模型产出只有中文**，即使应用语言为英文。这与「所有新界面文案中英双语」冲突——界面外壳仍双语，策略语料与模型正文不双语。
+3. **官方 Anthropic 端点不可用**。客户端只实现 OpenAI 兼容 SSE；Claude 必须走兼容网关。本地推理（Ollama 一类）因 HTTPS-only 永久不适配。
+4. **A 股一字板失真**：涨跌停造成的零幅棒会被判为平盘且各比值为空。不为它改逐棒类型优先级，以免牵动五信号投票。
+5. **相当比例分析以 No-Plan 收场是设计意图**，不是故障。
+6. **pullback 字段缺陷**（票 02）：上游 `pullbackMetrics` 取窗口**最旧**枢轴，回撤深度恒为窗口边缘值，棒数恒为窗口长度减一，结构辅助块却以「自最近极点回撤」为标题**写入送往模型的正文**。黄金对拍按该上游口径生成，故对拍通过不代表该字段正确。修复归属上游，本仓库不得改 Core。

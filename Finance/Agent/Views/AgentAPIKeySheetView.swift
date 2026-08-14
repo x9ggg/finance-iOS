@@ -131,7 +131,7 @@ struct AgentAPIKeySheetView: View {
                         .accessibilityIdentifier("settings.note.smart-analysis.api-key.save-failure")
                 }
 
-                Text("API Key 存入本机钥匙串：首次解锁后可访问，仅限本机，不会同步到 iCloud 或进入备份。")
+                Text("API Key 存入本机钥匙串：仅在设备解锁时可访问，仅限本机，不会同步到 iCloud 或进入备份。")
                     .font(DesignTypography.text(size: 11))
                     .foregroundStyle(DesignTokens.fg3)
                     .fixedSize(horizontal: false, vertical: true)

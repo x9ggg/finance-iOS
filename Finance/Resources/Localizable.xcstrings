@@ -5937,12 +5937,12 @@
         }
       }
     },
-    "API Key 保存在本机钥匙串（解锁后可访问、仅限本机、不同步 iCloud 与备份）。不会写入偏好设置，也不会进入日志或诊断导出。": {
+    "API Key 保存在本机钥匙串（仅在设备解锁时可访问、仅限本机、不同步 iCloud 与备份）。不会写入偏好设置，也不会进入日志或诊断导出。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The API key is stored in the on-device keychain (accessible after first unlock, this device only, not synced to iCloud or backups). It is never written to preferences, logs, or diagnostic exports."
+            "value": "The API key is stored in the on-device keychain (accessible only while the device is unlocked, this device only, not synced to iCloud or backups). It is never written to preferences, logs, or diagnostic exports."
           }
         }
       }
@@ -6097,12 +6097,12 @@
         }
       }
     },
-    "API Key 存入本机钥匙串：首次解锁后可访问，仅限本机，不会同步到 iCloud 或进入备份。": {
+    "API Key 存入本机钥匙串：仅在设备解锁时可访问，仅限本机，不会同步到 iCloud 或进入备份。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The API key is stored in the on-device keychain: accessible after first unlock, this device only, and not synced to iCloud or backups."
+            "value": "The API key is stored in the on-device keychain: accessible only while the device is unlocked, this device only, and not synced to iCloud or backups."
           }
         }
       }
