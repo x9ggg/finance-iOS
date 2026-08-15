@@ -203,6 +203,14 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     }
 
     static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
+        if let status = httpStatus(in: message) {
+            if (500...599).contains(status) {
+                return network(diagnostic: message, boundary: boundary)
+            }
+            if status == 404 {
+                return configuration(reason: .invalidEndpoint, diagnostic: message)
+            }
+        }
         if message == "API 额度耗尽，请充值或更换 API" || message.hasPrefix("额度耗尽：") {
             return AgentAnalysisFailure(
                 category: .quota,
@@ -247,6 +255,14 @@ struct AgentAnalysisFailure: Sendable, Equatable {
             recovery: .none,
             diagnostic: message
         )
+    }
+
+    /// Extracts only an explicit HTTP status at the provider boundary. The
+    /// status, rather than provider text, drives recovery classification.
+    private static func httpStatus(in message: String) -> Int? {
+        let parts = message.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+        guard parts.first == "HTTP", let raw = parts.dropFirst().first else { return nil }
+        return Int(raw.trimmingCharacters(in: .punctuationCharacters))
     }
 
     private static func classifyRepositoryFetch(_ message: String) -> AgentAnalysisFailure {

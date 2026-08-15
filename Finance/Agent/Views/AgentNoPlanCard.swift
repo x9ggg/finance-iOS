@@ -80,7 +80,13 @@ enum AgentNoPlanPresentation {
         switch reason {
         case .entryBasisExtreme: return String(localized: "入场价按依据棒极点由程序重算")
         case .programRule: return String(localized: "程序按规则改写了模型输出")
-        case .traceDetail(let detail): return AgentBasisPresentation.humanized(detail)
+        case .traceRule(let semantic):
+            switch semantic {
+            case .stage1GateShortCircuit:
+                return String(localized: "阶段一闸门短路，未调用第二阶段")
+            case .outputNormalization, .removeNextBarPrediction, .safetyRule, .unknown:
+                return String(localized: "程序规则改写")
+            }
         }
     }
 

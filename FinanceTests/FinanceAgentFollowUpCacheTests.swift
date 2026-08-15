@@ -117,6 +117,44 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(unrecoverable.recovery, .none)
     }
 
+    func testHTTPServerFailuresRetryAndConfigured404RepairsSettings() {
+        for status in [500, 502, 503, 504] {
+            let failure = AgentAnalysisFailure.model("HTTP \(status): provider detail", boundary: .stage1)
+            XCTAssertEqual(failure.category, .network)
+            XCTAssertEqual(failure.reason, .networkUnavailable)
+            XCTAssertEqual(failure.recovery, .retry(.stage1))
+        }
+
+        let missingEndpoint = AgentAnalysisFailure.model(
+            "HTTP 404: configured endpoint route missing",
+            boundary: .stage2
+        )
+        XCTAssertEqual(missingEndpoint.category, .configuration)
+        XCTAssertEqual(missingEndpoint.reason, .invalidEndpoint)
+        XCTAssertEqual(missingEndpoint.recovery, .settings)
+    }
+
+    func testTraceOverrideDetailProjectsToClosedSemanticAndNeverProductCopy() throws {
+        let url = traceDirectory.appendingPathComponent("trace.json")
+        let trace = """
+        {"program_overrides":[
+          {"kind":"future_internal_rule","detail":"Stage1Normalizer/gate_trace/internal details"}
+        ]}
+        """
+        try trace.write(to: url, atomically: true, encoding: .utf8)
+        var outcome = AnalysisOutcome()
+        outcome.recordURL = url
+
+        let rewrites = AgentOutcomeProjection.rewrites(stage2Raw: nil, outcome: outcome)
+        let rewrite = try XCTUnwrap(rewrites.first)
+        XCTAssertEqual(rewrite.reason, .traceRule(.unknown))
+        XCTAssertEqual(
+            AgentNoPlanPresentation.rewriteReason(rewrite.reason),
+            String(localized: "程序规则改写")
+        )
+        XCTAssertFalse(AgentNoPlanPresentation.rewriteReason(rewrite.reason).contains("Stage1Normalizer"))
+    }
+
     func testFollowUpFailuresExposeOnlyTypedAllowedRecoveryActions() throws {
         let network = try XCTUnwrap(AgentFollowUpFailure.classify(LLMError.transport("offline")))
         let timeout = try XCTUnwrap(AgentFollowUpFailure.classify(LLMError.http(status: 408, body: "timeout")))

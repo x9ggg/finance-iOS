@@ -101,10 +101,31 @@ enum AgentProgramRewriteField: String, Equatable, Sendable {
     case traceOverride
 }
 
+enum AgentProgramRewriteSemantic: String, Equatable, Sendable {
+    case outputNormalization
+    case stage1GateShortCircuit
+    case removeNextBarPrediction
+    case safetyRule
+    case unknown
+
+    init(kind: String, detail: String) {
+        // `detail` is deliberately consumed only at the audit boundary. It is
+        // never retained or exposed as product copy.
+        _ = detail
+        switch kind {
+        case "output_normalization": self = .outputNormalization
+        case "stage1_gate_short_circuit": self = .stage1GateShortCircuit
+        case "remove_next_bar_prediction": self = .removeNextBarPrediction
+        case "program_rule", "safety_rule": self = .safetyRule
+        default: self = .unknown
+        }
+    }
+}
+
 enum AgentProgramRewriteReason: Equatable, Sendable {
     case entryBasisExtreme
     case programRule
-    case traceDetail(String)
+    case traceRule(AgentProgramRewriteSemantic)
 }
 
 struct AgentProgramRewrite: Equatable, Sendable, Identifiable {
@@ -237,7 +258,10 @@ enum AgentOutcomeProjection {
                 auditFieldCode: override.kind,
                 before: "",
                 after: "",
-                reason: .traceDetail(override.detail)
+                reason: .traceRule(AgentProgramRewriteSemantic(
+                    kind: override.kind,
+                    detail: override.detail
+                ))
             )
             if seen.insert(item.id).inserted { items.append(item) }
         }
