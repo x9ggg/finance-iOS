@@ -1,0 +1,217 @@
+import Foundation
+
+enum AgentNoPlanProductSource: String, Sendable, Equatable {
+    case dataQuality
+    case stage1Gate
+    case stage2Safety
+    case analysisConflict
+    case modelResult
+    case terminalFailure
+}
+
+enum AgentNoPlanDetail: Equatable, Sendable {
+    case stage1Gate(resultCode: String)
+    case analysisConflict(reason: String)
+    case immediateOpportunity(reason: String)
+    case safetyReason(String)
+    case safetyVeto(sourceCode: String)
+    case terminalMessage(String?)
+}
+
+struct AgentNoPlanSemanticModel: Equatable, Sendable {
+    var productSource: AgentNoPlanProductSource
+    /// Audit-only machine code; Views keep it separate from localized semantics.
+    var machineCode: String
+    var detail: AgentNoPlanDetail
+}
+
+struct AgentStage1DiagnosisModel: Equatable, Sendable {
+    var cyclePosition: String
+    var direction: String
+    var marketPhase: String?
+}
+
+enum AgentProgramRewriteField: String, Equatable, Sendable {
+    case entryPrice = "entry_price"
+    case stopLossPrice = "stop_loss_price"
+    case takeProfitPrice = "take_profit_price"
+    case takeProfitPrice2 = "take_profit_price_2"
+    case orderType = "order_type"
+    case orderDirection = "order_direction"
+    case entryBasisExtreme = "entry_basis_extreme"
+    case traceOverride
+}
+
+enum AgentProgramRewriteReason: Equatable, Sendable {
+    case entryBasisExtreme
+    case programRule
+    case traceDetail(String)
+}
+
+struct AgentProgramRewrite: Equatable, Sendable, Identifiable {
+    var field: AgentProgramRewriteField
+    var auditFieldCode: String
+    var before: String
+    var after: String
+    var reason: AgentProgramRewriteReason
+
+    var id: String { auditFieldCode + "\u{1e}" + before + "\u{1e}" + after }
+}
+
+/// Pure semantic projection of orchestration output. Presentation copy,
+/// formatting, color and accessibility are all owned by Views.
+enum AgentOutcomeProjection {
+    static let inconsistencyCode = "plan_terminal_inconsistent"
+
+    static func noPlan(from outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
+        if isInconsistentPlan(outcome) {
+            return AgentNoPlanSemanticModel(
+                productSource: .analysisConflict,
+                machineCode: inconsistencyCode,
+                detail: .analysisConflict(reason: "")
+            )
+        }
+
+        guard let source = outcome.noPlanSource else { return nil }
+        if source == .modelResult, outcome.terminalStatus == .succeeded { return nil }
+
+        if source == .programGate, outcome.gateShortcircuited {
+            return AgentNoPlanSemanticModel(
+                productSource: .stage1Gate,
+                machineCode: source.rawValue,
+                detail: .stage1Gate(resultCode: outcome.stage1?["gate_result"].stringValue ?? "wait")
+            )
+        }
+
+        switch source {
+        case .dataQuality:
+            return AgentNoPlanSemanticModel(
+                productSource: .dataQuality,
+                machineCode: source.rawValue,
+                detail: .terminalMessage(outcome.errorMessage)
+            )
+        case .programGate, .analysisConflict, .immediateOpportunity:
+            let detail: AgentNoPlanDetail
+            if let conflict = outcome.analysisConflict {
+                detail = .analysisConflict(reason: conflict.reason)
+            } else if let notice = outcome.immediateOpportunityNotice {
+                detail = .immediateOpportunity(reason: notice.reason)
+            } else if let reasoning = outcome.stage2?["decision"]["reasoning"].stringValue,
+                      !reasoning.isEmpty {
+                detail = .safetyReason(reasoning)
+            } else {
+                detail = .safetyVeto(sourceCode: source.rawValue)
+            }
+            return AgentNoPlanSemanticModel(
+                productSource: .stage2Safety,
+                machineCode: source.rawValue,
+                detail: detail
+            )
+        case .modelResult:
+            return AgentNoPlanSemanticModel(
+                productSource: .modelResult,
+                machineCode: source.rawValue,
+                detail: .terminalMessage(outcome.errorMessage)
+            )
+        case .terminalFailure:
+            return AgentNoPlanSemanticModel(
+                productSource: .terminalFailure,
+                machineCode: source.rawValue,
+                detail: .terminalMessage(outcome.errorMessage)
+            )
+        }
+    }
+
+    static func showsReferencePlan(outcome: AnalysisOutcome) -> Bool {
+        outcome.terminalStatus == .succeeded
+            && !isInconsistentPlan(outcome)
+            && outcome.hasReferenceTradingPlan
+    }
+
+    static func showsConclusionBadge(outcome: AnalysisOutcome) -> Bool {
+        outcome.terminalStatus == .succeeded && noPlan(from: outcome) == nil
+    }
+
+    static func diagnosis(from outcome: AnalysisOutcome) -> AgentStage1DiagnosisModel? {
+        guard let stage1 = outcome.stage1 else { return nil }
+        let cycle = stage1["cycle_position"].stringValue ?? ""
+        let direction = stage1["direction"].stringValue ?? ""
+        guard !cycle.isEmpty || !direction.isEmpty else { return nil }
+        return AgentStage1DiagnosisModel(
+            cyclePosition: cycle,
+            direction: direction,
+            marketPhase: stage1["market_phase"].stringValue
+        )
+    }
+
+    static func rewrites(stage2Raw: String?, outcome: AnalysisOutcome) -> [AgentProgramRewrite] {
+        var items: [AgentProgramRewrite] = []
+        var seen = Set<String>()
+
+        if let rawText = stage2Raw,
+           let raw = try? JSONValue.parse(rawText),
+           let normalized = outcome.stage2 {
+            let rawDecision = raw["decision"]
+            let normalizedDecision = normalized["decision"]
+            let fields: [AgentProgramRewriteField] = [
+                .entryPrice, .stopLossPrice, .takeProfitPrice,
+                .takeProfitPrice2, .orderType, .orderDirection, .entryBasisExtreme,
+            ]
+            for field in fields {
+                let before = auditValue(rawDecision[field.rawValue])
+                let after = auditValue(normalizedDecision[field.rawValue])
+                guard before != after else { continue }
+                let item = AgentProgramRewrite(
+                    field: field,
+                    auditFieldCode: field.rawValue,
+                    before: before,
+                    after: after,
+                    reason: field == .entryPrice ? .entryBasisExtreme : .programRule
+                )
+                if seen.insert(item.id).inserted { items.append(item) }
+            }
+        }
+
+        for override in traceOverrides(url: outcome.recordURL) {
+            let item = AgentProgramRewrite(
+                field: .traceOverride,
+                auditFieldCode: override.kind,
+                before: "",
+                after: "",
+                reason: .traceDetail(override.detail)
+            )
+            if seen.insert(item.id).inserted { items.append(item) }
+        }
+        return items
+    }
+
+    static func isInconsistentPlan(_ outcome: AnalysisOutcome) -> Bool {
+        guard outcome.hasReferenceTradingPlan || outcome.referencePlan != nil else { return false }
+        return outcome.stage2?["terminal"]["outcome"].stringValue != "trade"
+    }
+
+    private static func auditValue(_ value: JSONValue) -> String {
+        if value.isNull { return "null" }
+        if let text = value.stringValue { return text }
+        if let number = value.doubleValue {
+            if number.isFinite, number == number.rounded(), abs(number) < 1e15 {
+                return String(Int(number))
+            }
+            return String(number)
+        }
+        if let flag = value.boolValue { return flag ? "true" : "false" }
+        return value.serialized()
+    }
+
+    private static func traceOverrides(url: URL?) -> [(kind: String, detail: String)] {
+        guard let url,
+              let text = try? String(contentsOf: url, encoding: .utf8),
+              let json = try? JSONValue.parse(text),
+              let rows = json["program_overrides"].arrayValue
+        else { return [] }
+        return rows.compactMap { row in
+            guard let kind = row["kind"].stringValue, !kind.isEmpty else { return nil }
+            return (kind, row["detail"].stringValue ?? "")
+        }
+    }
+}

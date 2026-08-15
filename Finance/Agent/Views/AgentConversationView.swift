@@ -1,5 +1,38 @@
 import SwiftUI
 
+enum AgentDataQualityPresentation {
+    static func issue(_ code: DataQualityIssueCode) -> String {
+        switch code {
+        case .emptyBars: return String(localized: "未取得 K 线")
+        case .insufficientClosedBars: return String(localized: "已收盘 K 线少于目标数量")
+        case .outOfOrderTimestamps: return String(localized: "K 线时间顺序异常")
+        case .duplicateTimestamps: return String(localized: "K 线包含重复时间")
+        case .nonFiniteOHLC: return String(localized: "K 线包含无效价格")
+        case .invalidOHLCConsistency: return String(localized: "K 线高低价关系异常")
+        case .staleData: return String(localized: "最新 K 线可能陈旧")
+        case .unknownCalendarCannotAssertFreshness: return String(localized: "交易日历不足以确认新鲜度")
+        case .continuityGap: return String(localized: "K 线序列存在连续性缺口")
+        case .formingBarInSnapshot: return String(localized: "已排除尚未收盘的 K 线")
+        }
+    }
+
+    static func continuation(closedBarCount: Int) -> String {
+        String(
+            format: String(localized: "已基于 %lld 根现有已收盘日 K 继续分析"),
+            Int64(closedBarCount)
+        )
+    }
+
+    static func accessibilityLabel(_ diagnostics: AgentKlineQualityDiagnostics) -> String {
+        let details = diagnostics.issueCodes.map(issue).joined(separator: String(localized: "；"))
+        return String(
+            format: String(localized: "数据质量诊断：%@。%@"),
+            details,
+            continuation(closedBarCount: diagnostics.closedBarCount)
+        )
+    }
+}
+
 /// Owns cancellable work for a single visit to the analysis page.
 /// Keeping this at the View boundary makes leaving the destination the one
 /// lifecycle edge that cancels both the task and its streaming token.
@@ -123,7 +156,7 @@ struct AgentConversationView: View {
     @State private var deterministicSummary: AgentDeterministicSummary?
     @State private var streamText = ""
     @State private var showsConclusion = false
-    @State private var noPlan: AgentNoPlanCardModel?
+    @State private var noPlan: AgentNoPlanSemanticModel?
     @State private var qualityOutcome: DataQualityNoPlanOutcome?
     @State private var diagnosis: AgentStage1DiagnosisModel?
     @State private var rewrites: [AgentProgramRewrite] = []
@@ -164,11 +197,21 @@ struct AgentConversationView: View {
                         AgentDeterministicSummaryView(summary: deterministicSummary, market: security.market)
                     }
                     if !pipelineProgress.diagnostics.issues.isEmpty {
-                        Text(pipelineProgress.diagnostics.continuationExplanation)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: AgentDataQualityPresentation.continuation(
+                                closedBarCount: pipelineProgress.diagnostics.closedBarCount
+                            ))
+                            ForEach(pipelineProgress.diagnostics.issueCodes, id: \.rawValue) { code in
+                                Text(verbatim: AgentDataQualityPresentation.issue(code))
+                            }
+                        }
                             .font(DesignTypography.text(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(Text("数据质量诊断：\(pipelineProgress.diagnostics.continuationExplanation)"))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: AgentDataQualityPresentation.accessibilityLabel(
+                                pipelineProgress.diagnostics
+                            )))
                             .accessibilityIdentifier("agent.summary.quality-diagnostic")
                     }
                     if let basisModel {
@@ -179,12 +222,12 @@ struct AgentConversationView: View {
                         )
                     }
                     if !streamText.isEmpty {
-                        Text(streamText)
+                        Text(verbatim: streamText)
                             .font(DesignTypography.text(.body, weight: .regular))
                             .foregroundStyle(DesignTokens.fg)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
-                            .accessibilityLabel(Text("AI 回复：\(streamText)"))
+                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamText)))
                             .accessibilityIdentifier("agent.conversation.stream")
                     }
                     if let diagnosis {
@@ -233,7 +276,12 @@ struct AgentConversationView: View {
                             showsPeerNotice: showsPeerNotice,
                             remainingSuggestions: remainingSuggestions,
                             isStreaming: isFollowUpStreaming,
-                            onAsk: { askFollowUp($0.text) },
+                            onAsk: {
+                                askFollowUp(
+                                    AgentFollowUpPresentation.text($0),
+                                    suggestion: $0
+                                )
+                            },
                             onRetry: retryFollowUp
                         )
                     }
@@ -305,17 +353,26 @@ struct AgentConversationView: View {
                 .font(DesignTypography.text(.callout, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
             if !model.cyclePosition.isEmpty {
-                Text(String(format: String(localized: "周期 %@"), model.cyclePosition))
+                Text(verbatim: String(
+                    format: String(localized: "周期 %@"),
+                    AgentBasisPresentation.humanized(model.cyclePosition)
+                ))
                     .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
             }
             if !model.direction.isEmpty {
-                Text(String(format: String(localized: "方向 %@"), model.direction))
+                Text(verbatim: String(
+                    format: String(localized: "方向 %@"),
+                    AgentBasisPresentation.humanized(model.direction)
+                ))
                     .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
             }
             if let phase = model.marketPhase, !phase.isEmpty {
-                Text(String(format: String(localized: "阶段 %@"), phase))
+                Text(verbatim: String(
+                    format: String(localized: "阶段 %@"),
+                    AgentBasisPresentation.humanized(phase)
+                ))
                     .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
             }
@@ -333,15 +390,20 @@ struct AgentConversationView: View {
             ForEach(Array(rewrites.enumerated()), id: \.element.id) { index, item in
                 VStack(alignment: .leading, spacing: 2) {
                     if item.before.isEmpty && item.after.isEmpty {
-                        Text(item.field)
+                            Text(verbatim: AgentNoPlanPresentation.rewriteField(item.field, auditCode: item.auditFieldCode))
                             .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     } else {
-                        Text("\(item.field): \(item.before) → \(item.after)")
+                        Text(verbatim: String(
+                            format: String(localized: "字段 %@：%@ 改为 %@"),
+                            AgentNoPlanPresentation.rewriteField(item.field, auditCode: item.auditFieldCode),
+                            AgentNoPlanPresentation.rewriteValue(item.before, field: item.field),
+                            AgentNoPlanPresentation.rewriteValue(item.after, field: item.field)
+                        ))
                             .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     }
-                    Text(item.reason)
+                    Text(verbatim: AgentNoPlanPresentation.rewriteReason(item.reason))
                         .font(DesignTypography.text(.caption, weight: .regular))
                         .foregroundStyle(DesignTokens.fg3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -546,7 +608,7 @@ struct AgentConversationView: View {
             deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
         }
         if let snapshot = outcome.snapshot {
-            basisModel = AgentBasisDisclosure.make(snapshot: snapshot, outcome: outcome)
+            basisModel = AgentBasisProjection.make(snapshot: snapshot, outcome: outcome)
         } else {
             basisModel = nil
         }
@@ -614,13 +676,18 @@ struct AgentConversationView: View {
         askFollowUp(text)
     }
 
-    private func askFollowUp(_ text: String) {
+    private func askFollowUp(
+        _ text: String,
+        suggestion selectedSuggestion: AgentFollowUpSuggestion? = nil
+    ) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, showsFollowUp, !isFollowUpStreaming else { return }
-        if let suggestion = AgentFollowUpCopy.matchingSuggestion(trimmed) {
+        let suggestion = selectedSuggestion ?? AgentFollowUpPresentation.matchingSuggestion(trimmed)
+        if let suggestion {
             askedSuggestionIDs.insert(suggestion.id)
         }
-        let isPeer = AgentFollowUpCopy.isPeerComparison(trimmed)
+        let isPeer = suggestion?.isPeerComparison == true
+            || AgentFollowUpSemantics.isPeerComparison(trimmed)
         if isPeer { showsPeerNotice = true }
 
         sendFollowUp(trimmed, isPeer: isPeer)

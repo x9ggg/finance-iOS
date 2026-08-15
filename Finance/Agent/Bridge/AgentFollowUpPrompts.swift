@@ -10,35 +10,17 @@ enum AgentFollowUpSuggestion: String, CaseIterable, Identifiable, Sendable {
 
     var accessibilityIdentifier: String { "agent.followup.chip.\(rawValue)" }
 
-    var text: String {
-        switch self {
-        case .direction:
-            return "程序投票的方向依据是什么？"
-        case .invalidation:
-            return "结构失效位在哪，破了意味着什么？"
-        case .peers:
-            return "和同业比，这只股票算强还是弱？"
-        case .geometry:
-            return "最近几根 K 线的逐棒几何怎么读？"
-        }
-    }
-
     var isPeerComparison: Bool { self == .peers }
 }
 
-enum AgentFollowUpCopy {
-    static let crossSectionNotice = String(localized: "本次分析未纳入板块横截面数据。")
-
+enum AgentFollowUpSemantics {
     static func isPeerComparison(_ text: String) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed == AgentFollowUpSuggestion.peers.text { return true }
-        let needles = ["同业", "板块", "横截面", "相对强弱", "同行", "成分股"]
-        return needles.contains { trimmed.contains($0) }
-    }
-
-    static func matchingSuggestion(_ text: String) -> AgentFollowUpSuggestion? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return AgentFollowUpSuggestion.allCases.first { $0.text == trimmed }
+        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let needles = [
+            "同业", "板块", "横截面", "相对强弱", "同行", "成分股",
+            "peer", "sector", "relative strength", "industry", "constituent",
+        ]
+        return needles.contains { normalized.contains($0) }
     }
 }
 

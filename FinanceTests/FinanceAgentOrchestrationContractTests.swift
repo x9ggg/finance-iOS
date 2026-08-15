@@ -440,10 +440,10 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         let result = await submit(snapshot: snapshot, client: client)
         let raw = try XCTUnwrap(result.rounds.last { $0.stage == .stage2 }?.rawResponse)
         let rewrites = AgentNoPlanPresentation.rewrites(stage2Raw: raw, outcome: result.outcome)
-        let entry = try XCTUnwrap(rewrites.first { $0.field == "entry_price" })
+        let entry = try XCTUnwrap(rewrites.first { $0.field == .entryPrice })
         XCTAssertTrue(entry.before.contains("1.23"), entry.before)
         XCTAssertFalse(entry.after.contains("1.23"), entry.after)
-        XCTAssertFalse(entry.reason.isEmpty)
+        XCTAssertEqual(entry.reason, .entryBasisExtreme)
     }
 
 #if DEBUG

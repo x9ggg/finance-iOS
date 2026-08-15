@@ -38,9 +38,9 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
             snapshot: snapshot
         )
 
-        let model = AgentBasisDisclosure.make(snapshot: snapshot, outcome: outcome)
+        let model = AgentBasisProjection.make(snapshot: snapshot, outcome: outcome)
 
-        XCTAssertEqual(model.geometry.columns.map(\.id), AgentBasisDisclosure.geometryColumnIDs)
+        XCTAssertEqual(model.geometry.columns.map(\.kind), AgentBasisProjection.geometryColumnKinds)
         XCTAssertEqual(model.geometry.columns.count, 16)
         XCTAssertEqual(model.geometry.rows.count, snapshot.closedBars.count)
         XCTAssertEqual(model.kline.rows.count, snapshot.closedBars.count)
@@ -49,8 +49,9 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
 
         let changeIndex = try XCTUnwrap(model.kline.columns.firstIndex(where: { $0.id == "change" }))
         let changeCell = try XCTUnwrap(model.kline.rows.first?[changeIndex])
-        XCTAssertTrue(changeCell.text.contains("+") || changeCell.text.contains("-"), changeCell.text)
-        XCTAssertTrue(changeCell.text.hasSuffix("%"), changeCell.text)
+        let changeText = AgentBasisPresentation.cellText(changeCell, column: .change)
+        XCTAssertTrue(changeText.contains("+") || changeText.contains("-"), changeText)
+        XCTAssertTrue(changeText.hasSuffix("%"), changeText)
         XCTAssertNotNil(changeCell.signedValue)
 
         XCTAssertFalse(model.structure.isEmpty)
@@ -83,16 +84,23 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
             ]),
             snapshot: snapshot
         )
-        let model = AgentBasisDisclosure.make(snapshot: snapshot, outcome: outcome)
+        let model = AgentBasisProjection.make(snapshot: snapshot, outcome: outcome)
         XCTAssertEqual(model.stage2Trace.map(\.nodeId), ["9.1"])
         XCTAssertEqual(model.stage2Trace.first?.reason, "回退轨迹")
     }
 
-    func testSignedNumberKeepsPlusAndMinus() {
-        XCTAssertEqual(AgentBasisDisclosure.signedNumber(1.25, decimals: 2), "+1.25")
-        XCTAssertEqual(AgentBasisDisclosure.signedNumber(-1.25, decimals: 2), "-1.25")
-        XCTAssertEqual(AgentBasisDisclosure.signedPercent(0.5), "+0.50%")
-        XCTAssertEqual(AgentBasisDisclosure.signedPercent(-0.5), "-0.50%")
+    func testSemanticIdentitiesLocalizeBasisTokensWithoutDisplayingMachineCodes() {
+        let identities = [
+            AgentBasisSemanticIdentity(domain: .zone, machineCode: "upper_third"),
+            AgentBasisSemanticIdentity(domain: .breakoutLevel, machineCode: "range_high"),
+            AgentBasisSemanticIdentity(domain: .breakoutEvent, machineCode: "breakout"),
+        ]
+        let rendered = identities.map(AgentBasisPresentation.semanticText)
+        XCTAssertEqual(rendered.count, 3)
+        XCTAssertTrue(rendered.allSatisfy { !$0.isEmpty })
+        for token in ["upper_third", "range_high", "breakout"] {
+            XCTAssertFalse(rendered.joined(separator: " ").contains(token))
+        }
     }
 
 #if DEBUG
@@ -103,10 +111,10 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
         else {
             return XCTFail("expected eligible fixture snapshot")
         }
-        let model = AgentBasisDisclosure.make(snapshot: snapshot, outcome: AnalysisOutcome(snapshot: snapshot))
+        let model = AgentBasisProjection.make(snapshot: snapshot, outcome: AnalysisOutcome(snapshot: snapshot))
         XCTAssertEqual(model.geometry.columns.count, 16)
         XCTAssertEqual(model.geometry.rows.count, snapshot.closedBars.count)
-        XCTAssertGreaterThan(model.geometry.columns.map(\.minWidth).reduce(0, +), 400)
+        XCTAssertGreaterThan(model.geometry.columns.map { AgentBasisPresentation.columnWidth($0.kind) }.reduce(0, +), 400)
         XCTAssertFalse(model.programNodes.isEmpty)
         XCTAssertTrue(model.stage2Trace.isEmpty)
     }

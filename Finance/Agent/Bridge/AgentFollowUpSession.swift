@@ -122,7 +122,7 @@ actor AgentFollowUpSession {
                 parts.append("")
             }
         }
-        if AgentFollowUpCopy.isPeerComparison(userText) {
+        if AgentFollowUpSemantics.isPeerComparison(userText) {
             parts.append("（程序注：本次分析未纳入板块横截面数据。）")
             parts.append("")
         }

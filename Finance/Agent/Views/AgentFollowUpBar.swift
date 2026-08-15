@@ -1,5 +1,44 @@
 import SwiftUI
 
+enum AgentFollowUpPresentation {
+    static func text(_ suggestion: AgentFollowUpSuggestion) -> String {
+        switch suggestion {
+        case .direction:
+            return String(localized: "程序投票的方向依据是什么？")
+        case .invalidation:
+            return String(localized: "结构失效位在哪，破了意味着什么？")
+        case .peers:
+            return String(localized: "和同业比，这只股票算强还是弱？")
+        case .geometry:
+            return String(localized: "最近几根 K 线的逐棒几何怎么读？")
+        }
+    }
+
+    static var crossSectionNotice: String {
+        String(localized: "本次分析未纳入板块横截面数据。")
+    }
+
+    static func matchingSuggestion(_ text: String) -> AgentFollowUpSuggestion? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return AgentFollowUpSuggestion.allCases.first { self.text($0) == trimmed }
+    }
+}
+
+enum AgentMessageAccessibility {
+    static func user(_ message: String) -> String {
+        String(format: String(localized: "用户消息：%@"), message)
+    }
+
+    static func assistant(_ message: String) -> String {
+        guard !message.isEmpty else { return String(localized: "AI 正在回复") }
+        return String(format: String(localized: "AI 回复：%@"), message)
+    }
+
+    static func retry(turnID: String) -> String {
+        String(format: String(localized: "重试追问 %@"), turnID)
+    }
+}
+
 struct AgentFollowUpTurn: Identifiable, Equatable {
     let id: String
     var userText: String
@@ -26,7 +65,7 @@ struct AgentFollowUpTranscript: View {
                 .foregroundStyle(DesignTokens.fg2)
                 .accessibilityAddTraits(.isHeader)
             if showsPeerNotice {
-                Text(AgentFollowUpCopy.crossSectionNotice)
+                Text(verbatim: AgentFollowUpPresentation.crossSectionNotice)
                     .font(DesignTypography.text(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.amber)
                     .fixedSize(horizontal: false, vertical: true)
@@ -46,7 +85,7 @@ struct AgentFollowUpTranscript: View {
                             .background(DesignTokens.acc)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
-                            .accessibilityLabel(Text("用户消息：\(turn.userText)"))
+                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.user(turn.userText)))
                             .accessibilityIdentifier("agent.followup.user-bubble.\(turn.id)")
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -54,20 +93,20 @@ struct AgentFollowUpTranscript: View {
                     .accessibilityIdentifier("agent.followup.user-message.\(turn.id)")
                     if !turn.assistantText.isEmpty {
                         HStack {
-                            Text(turn.assistantText)
+                            Text(verbatim: turn.assistantText)
                                 .font(DesignTypography.text(.body, weight: .regular))
                                 .foregroundStyle(DesignTokens.fg)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
-                                .accessibilityLabel(Text("AI 回复：\(turn.assistantText)"))
+                                .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(turn.assistantText)))
                                 .accessibilityIdentifier("agent.followup.assistant-message.\(turn.id)")
                             Spacer(minLength: 24)
                         }
                     }
                     if let failureMessage = turn.failureMessage {
                         HStack(spacing: 8) {
-                            Text(failureMessage)
+                            Text(verbatim: failureMessage)
                                 .font(DesignTypography.text(.caption, weight: .medium))
                                 .foregroundStyle(DesignTokens.amber)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -76,11 +115,11 @@ struct AgentFollowUpTranscript: View {
                         .accessibilityIdentifier("agent.followup.error.\(turn.id)")
                         Button("重试") { onRetry(turn.id) }
                             .buttonStyle(.bordered)
-                            .accessibilityLabel(Text("重试第\(turn.id)次追问"))
+                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.retry(turnID: turn.id)))
                             .accessibilityIdentifier("agent.followup.retry.\(turn.id)")
                     }
                     if turn.isPeerComparison {
-                        Text(AgentFollowUpCopy.crossSectionNotice)
+                        Text(verbatim: AgentFollowUpPresentation.crossSectionNotice)
                             .font(DesignTypography.text(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .fixedSize(horizontal: false, vertical: true)
@@ -90,13 +129,13 @@ struct AgentFollowUpTranscript: View {
             }
             if isStreaming {
                 HStack {
-                    Text(streamingText)
+                    Text(verbatim: streamingText)
                         .font(DesignTypography.text(.body, weight: .regular))
                         .foregroundStyle(DesignTokens.fg)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
-                        .accessibilityLabel(Text("AI 回复：\(streamingText)"))
+                        .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamingText)))
                         .accessibilityIdentifier("agent.followup.stream")
                     Spacer(minLength: 24)
                 }
@@ -119,7 +158,7 @@ struct AgentFollowUpTranscript: View {
                 Button {
                     onAsk(item)
                 } label: {
-                    Text(verbatim: item.text)
+                    Text(verbatim: AgentFollowUpPresentation.text(item))
                         .font(DesignTypography.text(.callout, weight: .medium))
                         .foregroundStyle(DesignTokens.acc)
                         .multilineTextAlignment(.leading)
@@ -135,7 +174,7 @@ struct AgentFollowUpTranscript: View {
                 }
                 .buttonStyle(.plain)
                 .frame(minHeight: 44)
-                .accessibilityLabel(Text(verbatim: item.text))
+                .accessibilityLabel(Text(verbatim: AgentFollowUpPresentation.text(item)))
                 .accessibilityIdentifier(item.accessibilityIdentifier)
             }
         }
@@ -164,6 +203,14 @@ struct AgentFollowUpInputBar: View {
         isEnabled && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var inputAccessibilityLabel: LocalizedStringKey {
+        isEnabled ? "追问输入" : "追问输入（暂不可用）"
+    }
+
+    private var sendAccessibilityValue: LocalizedStringKey {
+        canSend ? "可用" : "不可用"
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             TextField(placeholder, text: $draft, axis: .vertical)
@@ -179,7 +226,7 @@ struct AgentFollowUpInputBar: View {
                 .padding(.vertical, 10)
                 .background(DesignTokens.raised)
                 .clipShape(Capsule())
-                .accessibilityLabel(Text(isEnabled ? "追问输入" : "追问输入（暂不可用）"))
+                .accessibilityLabel(Text(inputAccessibilityLabel))
                 .accessibilityIdentifier("agent.followup.input")
 
             Button(action: onSubmit) {
@@ -195,7 +242,7 @@ struct AgentFollowUpInputBar: View {
             .buttonStyle(.plain)
             .disabled(!canSend)
             .accessibilityLabel(Text("发送"))
-            .accessibilityValue(Text(canSend ? "可用" : "不可用"))
+            .accessibilityValue(Text(sendAccessibilityValue))
             .accessibilityIdentifier("agent.followup.send")
         }
         .padding(.horizontal, 16)

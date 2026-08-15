@@ -126,6 +126,27 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(localized("分析管线"), "Analysis pipeline")
         XCTAssertEqual(localized("本地指标摘要"), "Local metrics summary")
         XCTAssertEqual(localized("区位"), "Zone")
+        XCTAssertEqual(localized("用户消息：%@"), "User message: %@")
+        XCTAssertEqual(localized("AI 回复：%@"), "AI response: %@")
+        XCTAssertEqual(localized("追问输入"), "Follow-up input")
+        XCTAssertEqual(
+            localized("追问输入（暂不可用）"),
+            "Follow-up input (temporarily unavailable)"
+        )
+        XCTAssertEqual(
+            localized("数据质量诊断：%@。%@"),
+            "Data quality diagnostics: %@. %@"
+        )
+        XCTAssertEqual(localized("区间上部"), "Upper range area")
+        XCTAssertEqual(localized("区间上沿"), "Range high")
+        XCTAssertEqual(
+            localized("程序投票的方向依据是什么？"),
+            "What supports the program's directional vote?"
+        )
+        XCTAssertEqual(
+            localized("和同业比，这只股票算强还是弱？"),
+            "Is this stock strong or weak compared with its peers?"
+        )
         XCTAssertEqual(
             localized("模型输出在重试后仍不符合契约"),
             "The model output still violates the contract after retries"
@@ -407,7 +428,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         let task = lifecycle.start { token in
             do {
                 _ = try await session.send(
-                    userText: AgentFollowUpSuggestion.direction.text,
+                    userText: AgentFollowUpPresentation.text(.direction),
                     cancel: token,
                     onReasoning: { _ in },
                     onContent: { chunk in
@@ -553,7 +574,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         let before = followupFiles(in: pending)
         var streamed = ""
         let reply = try await session.send(
-            userText: AgentFollowUpSuggestion.direction.text,
+            userText: AgentFollowUpPresentation.text(.direction),
             cancel: CancelToken(),
             onReasoning: { _ in },
             onContent: { streamed += $0 }
@@ -588,20 +609,24 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             client: client
         )
         _ = try await session.send(
-            userText: AgentFollowUpSuggestion.peers.text,
+            userText: AgentFollowUpPresentation.text(.peers),
             cancel: CancelToken(),
             onReasoning: { _ in },
             onContent: { _ in }
         )
         let payload = client.recordedUserTexts(at: 0).joined(separator: "\n")
         XCTAssertTrue(payload.contains("未纳入板块横截面数据"), payload)
-        XCTAssertTrue(AgentFollowUpCopy.isPeerComparison(AgentFollowUpSuggestion.peers.text))
+        XCTAssertTrue(AgentFollowUpSemantics.isPeerComparison(AgentFollowUpPresentation.text(.peers)))
+        XCTAssertTrue(AgentFollowUpSemantics.isPeerComparison("How does it compare with its peers?"))
         XCTAssertEqual(AgentFollowUpSuggestion.allCases.count, 4)
-        XCTAssertEqual(Set(AgentFollowUpSuggestion.allCases.map(\.text)).count, 4)
+        XCTAssertEqual(Set(AgentFollowUpSuggestion.allCases.map(AgentFollowUpPresentation.text)).count, 4)
         XCTAssertTrue(AgentFollowUpSuggestion.allCases.contains(where: \.isPeerComparison))
         let system = client.recordedMessages[0].first { $0.role == "system" }?.content ?? ""
         XCTAssertTrue(system.contains("板块横截面"), system)
-        XCTAssertEqual(AgentFollowUpCopy.crossSectionNotice, String(localized: "本次分析未纳入板块横截面数据。"))
+        XCTAssertEqual(
+            AgentFollowUpPresentation.crossSectionNotice,
+            String(localized: "本次分析未纳入板块横截面数据。")
+        )
     }
 
     func testPrefixChainStage2OmitsKlineTables() throws {

@@ -320,6 +320,60 @@ final class ProductionReleaseGateTests: XCTestCase {
         }
     }
 
+    func testAgentBridgeKeepsPresentationAndLocalizationInViews() throws {
+        let bridgeFiles = try swiftFiles(
+            in: repoRoot.appendingPathComponent("Finance/Agent/Bridge")
+        )
+        let presentationTokens = [
+            "import SwiftUI", "LocalizedStringKey", "String(localized:",
+            "DesignTokens.", "accessibilityLabel",
+        ]
+        for file in bridgeFiles {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for token in presentationTokens {
+                XCTAssertFalse(text.contains(token), "\(file.lastPathComponent) must not contain \(token)")
+            }
+        }
+
+        let viewFiles = [
+            "Finance/Agent/Views/AgentBasisDisclosureView.swift",
+            "Finance/Agent/Views/AgentNoPlanCard.swift",
+            "Finance/Agent/Views/AgentFollowUpBar.swift",
+        ]
+        let views = try viewFiles.map {
+            try String(contentsOf: repoRoot.appendingPathComponent($0), encoding: .utf8)
+        }.joined(separator: "\n")
+        for marker in [
+            "AgentBasisPresentation", "AgentNoPlanPresentation",
+            "AgentReferencePlanCopy", "AgentFollowUpPresentation", "semanticText",
+        ] {
+            XCTAssertTrue(views.contains(marker), "Views must own presentation marker \(marker)")
+        }
+    }
+
+    func testAgentDynamicConversationChromeUsesStableLocalizedFormats() throws {
+        let conversation = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
+            encoding: .utf8
+        )
+        let followUp = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
+            encoding: .utf8
+        )
+        for marker in [
+            "AgentDataQualityPresentation.issue", "DataQualityIssueCode",
+            "数据质量诊断：%@。%@", "Text(verbatim:",
+        ] {
+            XCTAssertTrue(conversation.contains(marker), "conversation missing \(marker)")
+        }
+        for marker in [
+            "用户消息：%@", "AI 回复：%@", "inputAccessibilityLabel",
+            "sendAccessibilityValue", "Text(verbatim: turn.assistantText)",
+        ] {
+            XCTAssertTrue(followUp.contains(marker), "follow-up chrome missing \(marker)")
+        }
+    }
+
     func testAgentAnalysisFlowDocumentsAndExposesAccessibleLongFormSurface() throws {
         let context = try String(
             contentsOf: repoRoot.appendingPathComponent("CONTEXT.md"),

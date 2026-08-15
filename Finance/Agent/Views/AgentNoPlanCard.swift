@@ -1,14 +1,144 @@
 import SwiftUI
 
+enum AgentReferencePlanCopy {
+    static let planLabel: LocalizedStringKey = "参考计划 · 不可执行 · 与模拟盘不联动"
+    static let disclaimer: LocalizedStringKey =
+        "本结论由程序规则与大模型共同生成，仅供参考，不构成投资建议，不可执行，与模拟盘账户无任何联动。"
+}
+
+/// View-owned adapter from semantic outcomes to localized product copy.
+enum AgentNoPlanPresentation {
+    static let inconsistencyCode = AgentOutcomeProjection.inconsistencyCode
+
+    static func card(outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
+        AgentOutcomeProjection.noPlan(from: outcome)
+    }
+
+    static func showsReferencePlan(outcome: AnalysisOutcome) -> Bool {
+        AgentOutcomeProjection.showsReferencePlan(outcome: outcome)
+    }
+
+    static func showsConclusionBadge(outcome: AnalysisOutcome) -> Bool {
+        AgentOutcomeProjection.showsConclusionBadge(outcome: outcome)
+    }
+
+    static func diagnosis(from outcome: AnalysisOutcome) -> AgentStage1DiagnosisModel? {
+        AgentOutcomeProjection.diagnosis(from: outcome)
+    }
+
+    static func rewrites(stage2Raw: String?, outcome: AnalysisOutcome) -> [AgentProgramRewrite] {
+        AgentOutcomeProjection.rewrites(stage2Raw: stage2Raw, outcome: outcome)
+    }
+
+    static func isInconsistentPlan(_ outcome: AnalysisOutcome) -> Bool {
+        AgentOutcomeProjection.isInconsistentPlan(outcome)
+    }
+
+    static func sourceTitle(_ source: AgentNoPlanProductSource) -> String {
+        switch source {
+        case .dataQuality: return String(localized: "来源：数据质量")
+        case .stage1Gate: return String(localized: "来源：阶段一闸门")
+        case .stage2Safety: return String(localized: "来源：阶段二安全闸门")
+        case .analysisConflict: return String(localized: "来源：分析冲突")
+        case .modelResult: return String(localized: "来源：模型结论")
+        case .terminalFailure: return String(localized: "来源：分析失败")
+        }
+    }
+
+    static func explanation(_ detail: AgentNoPlanDetail) -> String {
+        switch detail {
+        case .stage1Gate:
+            return String(localized: "阶段一闸门结论为等待或未知，未调用第二阶段。")
+        case .analysisConflict(let reason):
+            return joined(
+                String(localized: "已有参考计划，但终局标记不是成交。"),
+                reason
+            )
+        case .immediateOpportunity(let reason), .safetyReason(let reason):
+            return joined(String(localized: "阶段二安全闸门否决了参考计划。"), reason)
+        case .safetyVeto:
+            return String(localized: "阶段二安全闸门否决了参考计划。")
+        case .terminalMessage(let message):
+            return message?.isEmpty == false ? message! : String(localized: "没有可用的参考计划说明。")
+        }
+    }
+
+    static func rewriteField(_ field: AgentProgramRewriteField, auditCode: String) -> String {
+        switch field {
+        case .entryPrice: return String(localized: "入场价")
+        case .stopLossPrice: return String(localized: "止损价")
+        case .takeProfitPrice: return String(localized: "止盈价")
+        case .takeProfitPrice2: return String(localized: "第二止盈价")
+        case .orderType: return String(localized: "下单方式")
+        case .orderDirection: return String(localized: "计划方向")
+        case .entryBasisExtreme: return String(localized: "入场依据极点")
+        case .traceOverride: return String(localized: "程序规则改写")
+        }
+    }
+
+    static func rewriteReason(_ reason: AgentProgramRewriteReason) -> String {
+        switch reason {
+        case .entryBasisExtreme: return String(localized: "入场价按依据棒极点由程序重算")
+        case .programRule: return String(localized: "程序按规则改写了模型输出")
+        case .traceDetail(let detail): return AgentBasisPresentation.humanized(detail)
+        }
+    }
+
+    static func rewriteValue(_ value: String, field: AgentProgramRewriteField) -> String {
+        if value == "null" { return String(localized: "不可用") }
+        if value == "true" { return String(localized: "是") }
+        if value == "false" { return String(localized: "否") }
+        switch field {
+        case .orderDirection:
+            if value == "long" { return String(localized: "做多") }
+            if value == "short" { return String(localized: "做空") }
+        case .orderType:
+            if value == "limit" { return String(localized: "限价") }
+            if value == "market" { return String(localized: "市价") }
+            if value == "stop" { return String(localized: "突破触发") }
+        case .entryBasisExtreme:
+            if value == "high" { return String(localized: "高点") }
+            if value == "low" { return String(localized: "低点") }
+        default:
+            break
+        }
+        let identities: [(AgentBasisSemanticDomain, String)] = [
+            (.breakoutDirection, value), (.breakoutEvent, value), (.breakoutLevel, value),
+            (.zone, value), (.hlCandidate, value),
+        ]
+        for (domain, code) in identities {
+            let rendered = AgentBasisPresentation.semanticText(.init(domain: domain, machineCode: code))
+            if rendered != String(localized: "未知") && rendered != String(localized: "未知价位") {
+                return rendered
+            }
+        }
+        let humanized = AgentBasisPresentation.humanized(value)
+        if humanized == value, value.contains("_") { return String(localized: "未知") }
+        return humanized
+    }
+
+    private static func joined(_ first: String, _ second: String) -> String {
+        second.isEmpty ? first : first + "\n" + AgentBasisPresentation.humanized(second)
+    }
+}
+
 struct AgentNoPlanCard: View {
-    let model: AgentNoPlanCardModel
+    let model: AgentNoPlanSemanticModel
+
+    private var sourceTitle: String {
+        AgentNoPlanPresentation.sourceTitle(model.productSource)
+    }
+
+    private var explanation: String {
+        AgentNoPlanPresentation.explanation(model.detail)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("没有参考计划")
                 .font(DesignTypography.text(size: 13, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg)
-            Text(model.sourceTitle)
+            Text(verbatim: sourceTitle)
                 .font(DesignTypography.text(size: 12, weight: .semibold))
                 .foregroundStyle(DesignTokens.amber)
                 .accessibilityIdentifier("agent.noplan.source")
@@ -17,7 +147,7 @@ struct AgentNoPlanCard: View {
                 .foregroundStyle(DesignTokens.fg2)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("agent.noplan.code")
-            Text(model.explanation)
+            Text(verbatim: explanation)
                 .font(DesignTypography.text(size: 12, weight: .regular))
                 .foregroundStyle(DesignTokens.fg2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -32,8 +162,15 @@ struct AgentNoPlanCard: View {
                 .stroke(DesignTokens.amber.opacity(0.55), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("没有参考计划：\(model.sourceTitle)，原因码 \(model.machineCode)，\(model.explanation)"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            Text(
+                String(
+                    format: String(localized: "没有参考计划：%@，原因码 %@，%@"),
+                    sourceTitle, model.machineCode, explanation
+                )
+            )
+        )
         .accessibilityIdentifier("agent.noplan.card")
     }
 }
