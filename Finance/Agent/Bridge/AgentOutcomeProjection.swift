@@ -10,12 +10,20 @@ enum AgentNoPlanProductSource: String, Sendable, Equatable {
 }
 
 enum AgentNoPlanDetail: Equatable, Sendable {
-    case stage1Gate(resultCode: String)
-    case analysisConflict(reason: String)
-    case immediateOpportunity(reason: String)
-    case safetyReason(String)
-    case safetyVeto(sourceCode: String)
-    case terminalMessage(String?)
+    case stage1Gate
+    case dataUnavailable
+    case analysisConflict
+    case immediateOpportunity
+    case safetyVeto
+    case modelFailure(AgentNoPlanFailureSemantic)
+    case terminalFailure(AgentNoPlanFailureSemantic)
+}
+
+/// UI-safe failure facts. Provider bodies and validator messages remain in the
+/// orchestration audit path; only typed recovery semantics cross into Views.
+struct AgentNoPlanFailureSemantic: Equatable, Sendable {
+    var reason: AgentAnalysisFailureReason
+    var recovery: AgentAnalysisFailureRecovery
 }
 
 struct AgentNoPlanSemanticModel: Equatable, Sendable {
@@ -148,7 +156,7 @@ enum AgentOutcomeProjection {
             return AgentNoPlanSemanticModel(
                 productSource: .analysisConflict,
                 machineCode: inconsistencyCode,
-                detail: .analysisConflict(reason: "")
+                detail: .analysisConflict
             )
         }
 
@@ -159,7 +167,7 @@ enum AgentOutcomeProjection {
             return AgentNoPlanSemanticModel(
                 productSource: .stage1Gate,
                 machineCode: source.rawValue,
-                detail: .stage1Gate(resultCode: outcome.stage1?["gate_result"].stringValue ?? "wait")
+                detail: .stage1Gate
             )
         }
 
@@ -168,19 +176,16 @@ enum AgentOutcomeProjection {
             return AgentNoPlanSemanticModel(
                 productSource: .dataQuality,
                 machineCode: source.rawValue,
-                detail: .terminalMessage(outcome.errorMessage)
+                detail: .dataUnavailable
             )
         case .programGate, .analysisConflict, .immediateOpportunity:
             let detail: AgentNoPlanDetail
-            if let conflict = outcome.analysisConflict {
-                detail = .analysisConflict(reason: conflict.reason)
-            } else if let notice = outcome.immediateOpportunityNotice {
-                detail = .immediateOpportunity(reason: notice.reason)
-            } else if let reasoning = outcome.stage2?["decision"]["reasoning"].stringValue,
-                      !reasoning.isEmpty {
-                detail = .safetyReason(reasoning)
+            if outcome.analysisConflict != nil {
+                detail = .analysisConflict
+            } else if outcome.immediateOpportunityNotice != nil {
+                detail = .immediateOpportunity
             } else {
-                detail = .safetyVeto(sourceCode: source.rawValue)
+                detail = .safetyVeto
             }
             return AgentNoPlanSemanticModel(
                 productSource: .stage2Safety,
@@ -191,15 +196,21 @@ enum AgentOutcomeProjection {
             return AgentNoPlanSemanticModel(
                 productSource: .modelResult,
                 machineCode: source.rawValue,
-                detail: .terminalMessage(outcome.errorMessage)
+                detail: .modelFailure(failureSemantic(from: outcome))
             )
         case .terminalFailure:
             return AgentNoPlanSemanticModel(
                 productSource: .terminalFailure,
                 machineCode: source.rawValue,
-                detail: .terminalMessage(outcome.errorMessage)
+                detail: .terminalFailure(failureSemantic(from: outcome))
             )
         }
+    }
+
+    private static func failureSemantic(from outcome: AnalysisOutcome) -> AgentNoPlanFailureSemantic {
+        let boundary: AgentAnalysisRetryBoundary = outcome.stage1 == nil ? .stage1 : .stage2
+        let failure = AgentAnalysisFailure.model(outcome.errorMessage ?? "", boundary: boundary)
+        return AgentNoPlanFailureSemantic(reason: failure.reason, recovery: failure.recovery)
     }
 
     static func showsReferencePlan(outcome: AnalysisOutcome) -> Bool {

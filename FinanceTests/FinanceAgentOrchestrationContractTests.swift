@@ -326,12 +326,12 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     func testNoPlanUserCopyNeverRendersNoPlanSourceRawTokens() {
         let cases: [(NoPlanSource, AgentNoPlanSemanticModel)] = [
-            (.modelResult, .init(productSource: .modelResult, machineCode: NoPlanSource.modelResult.rawValue, detail: .terminalMessage(nil))),
-            (.programGate, .init(productSource: .stage1Gate, machineCode: NoPlanSource.programGate.rawValue, detail: .stage1Gate(resultCode: "wait"))),
-            (.dataQuality, .init(productSource: .dataQuality, machineCode: NoPlanSource.dataQuality.rawValue, detail: .terminalMessage(nil))),
-            (.analysisConflict, .init(productSource: .analysisConflict, machineCode: NoPlanSource.analysisConflict.rawValue, detail: .analysisConflict(reason: ""))),
-            (.terminalFailure, .init(productSource: .terminalFailure, machineCode: NoPlanSource.terminalFailure.rawValue, detail: .terminalMessage(nil))),
-            (.immediateOpportunity, .init(productSource: .stage2Safety, machineCode: NoPlanSource.immediateOpportunity.rawValue, detail: .safetyVeto(sourceCode: NoPlanSource.immediateOpportunity.rawValue))),
+            (.modelResult, .init(productSource: .modelResult, machineCode: NoPlanSource.modelResult.rawValue, detail: .modelFailure(.init(reason: .unexpected, recovery: .none)))),
+            (.programGate, .init(productSource: .stage1Gate, machineCode: NoPlanSource.programGate.rawValue, detail: .stage1Gate)),
+            (.dataQuality, .init(productSource: .dataQuality, machineCode: NoPlanSource.dataQuality.rawValue, detail: .dataUnavailable)),
+            (.analysisConflict, .init(productSource: .analysisConflict, machineCode: NoPlanSource.analysisConflict.rawValue, detail: .analysisConflict)),
+            (.terminalFailure, .init(productSource: .terminalFailure, machineCode: NoPlanSource.terminalFailure.rawValue, detail: .terminalFailure(.init(reason: .unexpected, recovery: .none)))),
+            (.immediateOpportunity, .init(productSource: .stage2Safety, machineCode: NoPlanSource.immediateOpportunity.rawValue, detail: .safetyVeto)),
         ]
 
         for (source, model) in cases {
@@ -342,6 +342,28 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             XCTAssertFalse(explanation.contains(source.rawValue))
             XCTAssertFalse(accessibility.contains(source.rawValue))
             XCTAssertFalse(accessibility.contains(model.machineCode))
+        }
+    }
+
+    func testNoPlanUIAndVoiceOverNeverExposeRawHTTPOrValidatorMessages() throws {
+        let rawMessages = [
+            "HTTP 500: provider-secret-body",
+            "字段值/一致性错误：entry_price cycle_position program_gate",
+        ]
+
+        for raw in rawMessages {
+            var outcome = AnalysisOutcome()
+            outcome.terminalStatus = .failed
+            outcome.noPlanSource = .terminalFailure
+            outcome.errorMessage = raw
+
+            let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: outcome))
+            let visible = AgentNoPlanPresentation.explanation(card.detail)
+            let spoken = AgentNoPlanPresentation.accessibilityLabel(for: card)
+            for forbidden in [raw, "provider-secret-body", "entry_price", "cycle_position", "program_gate"] {
+                XCTAssertFalse(visible.contains(forbidden))
+                XCTAssertFalse(spoken.contains(forbidden))
+            }
         }
     }
 

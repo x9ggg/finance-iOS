@@ -61,6 +61,52 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
         XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .neutral), .neutral)
     }
 
+    func testActualFeatureProjectionCombinesSwingEventAndLevelSemantics() {
+        var features = controlledFeatures(
+            swing: "HH+HL",
+            events: [
+                breakout(event: "breakout", level: "range_high"),
+                breakout(event: "breakout", level: "range_low"),
+                breakout(event: "failed", level: "range_high"),
+                breakout(event: "failed", level: "range_low"),
+            ]
+        )
+
+        var tags = AgentDeterministicSummary.makeTags(features)
+        XCTAssertEqual(tags.first { $0.kind == .swingStructure }?.semantic, .bullish)
+        XCTAssertEqual(
+            tags.filter { $0.kind == .breakoutEvent }.map(\.semantic),
+            [.bullish, .bearish, .bearish, .bullish]
+        )
+        XCTAssertEqual(
+            tags.filter { $0.kind == .breakoutEvent }.map {
+                AgentFeatureTagPresentation.colorRole(for: $0.semantic)
+            },
+            [.gain, .loss, .loss, .gain]
+        )
+
+        features.swingStructure = "LL+LH"
+        features.breakoutEvents = [
+            breakout(event: "test", level: "range_high"),
+            breakout(event: "test", level: "range_low"),
+            breakout(event: "unknown", level: "range_high"),
+        ]
+        tags = AgentDeterministicSummary.makeTags(features)
+        XCTAssertEqual(tags.first { $0.kind == .swingStructure }?.semantic, .bearish)
+        XCTAssertEqual(
+            tags.filter { $0.kind == .breakoutEvent }.map(\.semantic),
+            [.bullish, .bearish, .neutral]
+        )
+
+        for range in ["mixed", "insufficient", "unknown"] {
+            features.swingStructure = range
+            let swing = AgentDeterministicSummary.makeTags(features)
+                .first { $0.kind == .swingStructure }
+            XCTAssertEqual(swing?.semantic, .neutral)
+            XCTAssertEqual(swing.map { AgentFeatureTagPresentation.colorRole(for: $0.semantic) }, .neutral)
+        }
+    }
+
     private func makeSnapshot(count: Int) -> AnalysisSnapshot {
         let bars = (0..<count).map { index in
             let close = 100.0 + Double(count - index) * 0.2
@@ -97,6 +143,56 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
             closedBars: bars,
             provenance: provenance,
             k1OpenTimeUTCMs: bars[0].tsOpen
+        )
+    }
+
+    private func breakout(event: String, level: String) -> BreakoutEvent {
+        BreakoutEvent(
+            levelPrice: 100,
+            levelKind: level,
+            event: event,
+            triggerSeq: 1,
+            barRange: "K1",
+            note: "controlled fixture"
+        )
+    }
+
+    private func controlledFeatures(
+        swing: String,
+        events: [BreakoutEvent]
+    ) -> SimpleMarketFeatures {
+        SimpleMarketFeatures(
+            lookbackBars: 40,
+            rangeHigh: 110,
+            rangeLow: 90,
+            rangeWidthAtr: 4,
+            pricePosition: 0.5,
+            zone: "middle_third",
+            distToHighAtr: 2,
+            distToLowAtr: 2,
+            overlapMean10: 0.5,
+            dojiInsideRatio10: 0.2,
+            barbwireScore: 0.1,
+            barbwireCandidate: false,
+            swingStructure: swing,
+            swings: [],
+            pullbackDepthAtr: nil,
+            pullbackBars: nil,
+            breakoutEvents: events,
+            hlCount: HLCountState(
+                bullCount: 0,
+                bearCount: 0,
+                lastBullTriggerSeq: nil,
+                lastBearTriggerSeq: nil,
+                bullCandidate: "none",
+                bearCandidate: "none",
+                barRange: "K1-K40"
+            ),
+            supports: [],
+            resistances: [],
+            invalidationLong: nil,
+            invalidationShort: nil,
+            measuredMoves: []
         )
     }
 }

@@ -49,17 +49,18 @@ enum AgentNoPlanPresentation {
         switch detail {
         case .stage1Gate:
             return String(localized: "阶段一闸门结论为等待或未知，未调用第二阶段。")
-        case .analysisConflict(let reason):
-            return joined(
-                String(localized: "已有参考计划，但终局标记不是成交。"),
-                reason
+        case .dataUnavailable:
+            return safeFailureExplanation(
+                .init(reason: .noUsableBars, recovery: .none)
             )
-        case .immediateOpportunity(let reason), .safetyReason(let reason):
-            return joined(String(localized: "阶段二安全闸门否决了参考计划。"), reason)
+        case .analysisConflict:
+            return String(localized: "已有参考计划，但终局标记不是成交。")
+        case .immediateOpportunity:
+            return String(localized: "阶段二安全闸门否决了参考计划。")
         case .safetyVeto:
             return String(localized: "阶段二安全闸门否决了参考计划。")
-        case .terminalMessage(let message):
-            return message?.isEmpty == false ? message! : String(localized: "没有可用的参考计划说明。")
+        case .modelFailure(let failure), .terminalFailure(let failure):
+            return safeFailureExplanation(failure)
         }
     }
 
@@ -130,8 +131,37 @@ enum AgentNoPlanPresentation {
         return humanized
     }
 
-    private static func joined(_ first: String, _ second: String) -> String {
-        second.isEmpty ? first : first + "\n" + AgentBasisPresentation.humanized(second)
+    private static func safeFailureExplanation(_ semantic: AgentNoPlanFailureSemantic) -> String {
+        let failure = AgentAnalysisFailure(
+            category: category(for: semantic.reason),
+            reason: semantic.reason,
+            recovery: semantic.recovery,
+            diagnostic: nil
+        )
+        return AgentAnalysisPipelinePresentation.failureReason(failure)
+            + "\n"
+            + AgentAnalysisPipelinePresentation.failureNextStep(failure)
+    }
+
+    private static func category(
+        for reason: AgentAnalysisFailureReason
+    ) -> AgentAnalysisFailureCategory {
+        switch reason {
+        case .missingModel, .missingEndpoint, .invalidEndpoint:
+            return .configuration
+        case .missingCredential, .authenticationRejected:
+            return .authentication
+        case .networkUnavailable, .requestTimedOut:
+            return .network
+        case .contractExhausted:
+            return .contract
+        case .noUsableBars, .unsupportedData:
+            return .unavailableData
+        case .quotaExhausted:
+            return .quota
+        case .tokenBudgetExhausted, .unexpected:
+            return .unrecoverable
+        }
     }
 }
 
