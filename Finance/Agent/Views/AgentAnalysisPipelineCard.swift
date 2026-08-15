@@ -113,6 +113,10 @@ enum AgentAnalysisPipelineToneColor: String, Sendable, Equatable {
 }
 
 enum AgentAnalysisPipelinePresentation {
+    enum FailureCategory: Equatable, Sendable {
+        case network, contract, authentication, configuration, cancelled, unrecoverable
+        var retryable: Bool { self == .network || self == .contract }
+    }
     static func title(_ step: AgentAnalysisPipelineStep) -> LocalizedStringKey {
         switch step {
         case .configuration: return "模型服务配置"
@@ -229,9 +233,17 @@ enum AgentAnalysisPipelinePresentation {
 
     static func isRetryableFailure(_ detail: AgentAnalysisPipelineStepDetail?) -> Bool {
         guard case .failure(let message) = detail else { return false }
-        let lower = message.lowercased()
-        return lower.contains("网络") || lower.contains("network") || lower.contains("解码") || lower.contains("decode")
-            || lower.contains("契约") || lower.contains("contract") || lower.contains("超时") || lower.contains("timeout")
-            || lower.contains("http 408") || lower.contains("http 429") || lower.contains("http 5")
+        return failureCategory(message).retryable
+    }
+
+    static func failureCategory(_ message: String) -> FailureCategory {
+        switch message {
+        case "网络错误", "Network error", "请求超时", "Request timed out", "HTTP 408", "HTTP 429": return .network
+        case "解码失败", "Decode failed", "契约校验失败", "Contract validation failed": return .contract
+        case "认证失败", "Authentication failed", "API Key 无效": return .authentication
+        case "请先配置模型", "请先填写 HTTPS 基址", "请先输入 API Key": return .configuration
+        case "分析已取消", "已取消": return .cancelled
+        default: return .unrecoverable
+        }
     }
 }
