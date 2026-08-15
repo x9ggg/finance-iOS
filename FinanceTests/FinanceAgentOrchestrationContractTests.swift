@@ -324,6 +324,27 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
     }
 
+    func testNoPlanUserCopyNeverRendersNoPlanSourceRawTokens() {
+        let cases: [(NoPlanSource, AgentNoPlanSemanticModel)] = [
+            (.modelResult, .init(productSource: .modelResult, machineCode: NoPlanSource.modelResult.rawValue, detail: .terminalMessage(nil))),
+            (.programGate, .init(productSource: .stage1Gate, machineCode: NoPlanSource.programGate.rawValue, detail: .stage1Gate(resultCode: "wait"))),
+            (.dataQuality, .init(productSource: .dataQuality, machineCode: NoPlanSource.dataQuality.rawValue, detail: .terminalMessage(nil))),
+            (.analysisConflict, .init(productSource: .analysisConflict, machineCode: NoPlanSource.analysisConflict.rawValue, detail: .analysisConflict(reason: ""))),
+            (.terminalFailure, .init(productSource: .terminalFailure, machineCode: NoPlanSource.terminalFailure.rawValue, detail: .terminalMessage(nil))),
+            (.immediateOpportunity, .init(productSource: .stage2Safety, machineCode: NoPlanSource.immediateOpportunity.rawValue, detail: .safetyVeto(sourceCode: NoPlanSource.immediateOpportunity.rawValue))),
+        ]
+
+        for (source, model) in cases {
+            let sourceTitle = AgentNoPlanPresentation.sourceTitle(model.productSource)
+            let explanation = AgentNoPlanPresentation.explanation(model.detail)
+            let accessibility = AgentNoPlanPresentation.accessibilityLabel(for: model)
+            XCTAssertFalse(sourceTitle.contains(source.rawValue))
+            XCTAssertFalse(explanation.contains(source.rawValue))
+            XCTAssertFalse(accessibility.contains(source.rawValue))
+            XCTAssertFalse(accessibility.contains(model.machineCode))
+        }
+    }
+
     func testStage1UnknownNeverCallsStage2Client() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [

@@ -63,6 +63,13 @@ enum AgentNoPlanPresentation {
         }
     }
 
+    static func accessibilityLabel(for model: AgentNoPlanSemanticModel) -> String {
+        String(
+            format: String(localized: "没有参考计划：%@，%@"),
+            sourceTitle(model.productSource), explanation(model.detail)
+        )
+    }
+
     static func rewriteField(_ field: AgentProgramRewriteField, auditCode: String) -> String {
         switch field {
         case .entryPrice: return String(localized: "入场价")
@@ -148,11 +155,6 @@ struct AgentNoPlanCard: View {
                 .font(DesignTypography.text(.caption, weight: .semibold))
                 .foregroundStyle(DesignTokens.amber)
                 .accessibilityIdentifier("agent.noplan.source")
-            Text(String(format: String(localized: "原因码 %@"), model.machineCode))
-                .font(DesignTypography.number(.caption2, weight: .medium))
-                .foregroundStyle(DesignTokens.fg2)
-                .textSelection(.enabled)
-                .accessibilityIdentifier("agent.noplan.code")
             Text(verbatim: explanation)
                 .font(DesignTypography.text(.caption, weight: .regular))
                 .foregroundStyle(DesignTokens.fg2)
@@ -169,14 +171,7 @@ struct AgentNoPlanCard: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            Text(
-                String(
-                    format: String(localized: "没有参考计划：%@，原因码 %@，%@"),
-                    sourceTitle, model.machineCode, explanation
-                )
-            )
-        )
+        .accessibilityLabel(Text(AgentNoPlanPresentation.accessibilityLabel(for: model)))
         .accessibilityIdentifier("agent.noplan.card")
     }
 }

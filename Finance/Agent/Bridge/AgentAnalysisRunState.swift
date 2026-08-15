@@ -260,9 +260,16 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     /// Extracts only an explicit HTTP status at the provider boundary. The
     /// status, rather than provider text, drives recovery classification.
     private static func httpStatus(in message: String) -> Int? {
-        let parts = message.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-        guard parts.first == "HTTP", let raw = parts.dropFirst().first else { return nil }
-        return Int(raw.trimmingCharacters(in: .punctuationCharacters))
+        // Provider errors use both `HTTP 500: ...` and the localized
+        // `HTTP 500：...` form.  Read only the ASCII digits immediately after
+        // the protocol marker; punctuation and provider text are irrelevant.
+        let prefix = Array(message.utf8.prefix(5))
+        guard prefix == Array("HTTP ".utf8) else { return nil }
+        let digits = message.utf8.dropFirst(5).prefix { byte in
+            byte >= 48 && byte <= 57
+        }
+        guard !digits.isEmpty else { return nil }
+        return Int(String(decoding: digits, as: UTF8.self))
     }
 
     private static func classifyRepositoryFetch(_ message: String) -> AgentAnalysisFailure {

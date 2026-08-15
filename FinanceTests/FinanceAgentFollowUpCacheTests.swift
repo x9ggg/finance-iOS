@@ -119,16 +119,17 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
     func testHTTPServerFailuresRetryAndConfigured404RepairsSettings() {
         for status in [500, 502, 503, 504] {
-            let failure = AgentAnalysisFailure.model("HTTP \(status): provider detail", boundary: .stage1)
+            let message = try! XCTUnwrap(LLMError.http(status: status, body: "provider detail").errorDescription)
+            let failure = AgentAnalysisFailure.model(message, boundary: .stage1)
             XCTAssertEqual(failure.category, .network)
             XCTAssertEqual(failure.reason, .networkUnavailable)
             XCTAssertEqual(failure.recovery, .retry(.stage1))
         }
 
-        let missingEndpoint = AgentAnalysisFailure.model(
-            "HTTP 404: configured endpoint route missing",
-            boundary: .stage2
+        let message = try! XCTUnwrap(
+            LLMError.http(status: 404, body: "configured endpoint route missing").errorDescription
         )
+        let missingEndpoint = AgentAnalysisFailure.model(message, boundary: .stage2)
         XCTAssertEqual(missingEndpoint.category, .configuration)
         XCTAssertEqual(missingEndpoint.reason, .invalidEndpoint)
         XCTAssertEqual(missingEndpoint.recovery, .settings)
