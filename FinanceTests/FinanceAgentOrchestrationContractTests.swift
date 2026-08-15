@@ -354,7 +354,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         }
     }
 
-    func testNoPlanUIAndVoiceOverNeverExposeRawHTTPOrValidatorMessages() throws {
+    func testTechnicalModelFailureUsesFailurePipelineInsteadOfNoPlanCard() throws {
         let rawMessages = [
             "HTTP 500: provider-secret-body",
             "字段值/一致性错误：entry_price cycle_position program_gate",
@@ -366,14 +366,26 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             outcome.noPlanSource = .terminalFailure
             outcome.errorMessage = raw
 
-            let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: outcome))
-            let visible = AgentNoPlanPresentation.explanation(card.detail)
-            let spoken = AgentNoPlanPresentation.accessibilityLabel(for: card)
-            for forbidden in [raw, "provider-secret-body", "entry_price", "cycle_position", "program_gate"] {
-                XCTAssertFalse(visible.contains(forbidden))
-                XCTAssertFalse(spoken.contains(forbidden))
-            }
+            XCTAssertNil(AgentNoPlanPresentation.card(outcome: outcome))
+            let failure = AgentAnalysisFailure.model(raw, boundary: .stage2)
+            XCTAssertEqual(failure.recovery, .retry(.stage2))
+            XCTAssertFalse(AgentAnalysisPipelinePresentation.failureAccessibilityLabel(failure).contains(raw))
+            XCTAssertFalse(AgentAnalysisPipelinePresentation.failureAccessibilityLabel(failure).contains("provider-secret-body"))
         }
+
+        var failedGateOutcome = AnalysisOutcome()
+        failedGateOutcome.terminalStatus = .failed
+        failedGateOutcome.noPlanSource = .programGate
+        failedGateOutcome.errorMessage = "字段值/一致性错误：stage2"
+        XCTAssertNil(AgentNoPlanPresentation.card(outcome: failedGateOutcome))
+        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: failedGateOutcome))
+
+        var successfulTerminalFailure = AnalysisOutcome()
+        successfulTerminalFailure.terminalStatus = .succeeded
+        successfulTerminalFailure.noPlanSource = .terminalFailure
+        successfulTerminalFailure.errorMessage = "HTTP 503: provider-secret-body"
+        XCTAssertNil(AgentNoPlanPresentation.card(outcome: successfulTerminalFailure))
+        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: successfulTerminalFailure))
     }
 
     func testStage1UnknownNeverCallsStage2Client() async throws {

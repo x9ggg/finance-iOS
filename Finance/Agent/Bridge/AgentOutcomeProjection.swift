@@ -128,10 +128,7 @@ enum AgentProgramRewriteSemantic: String, Equatable, Sendable {
     case safetyRule
     case unknown
 
-    init(kind: String, detail: String) {
-        // `detail` is deliberately consumed only at the audit boundary. It is
-        // never retained or exposed as product copy.
-        _ = detail
+    init(kind: String) {
         switch kind {
         case "output_normalization": self = .outputNormalization
         case "stage1_gate_short_circuit": self = .stage1GateShortCircuit
@@ -164,6 +161,13 @@ enum AgentOutcomeProjection {
     static let inconsistencyCode = "plan_terminal_inconsistent"
 
     static func noPlan(from outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
+        // Only a successfully sealed program decision may produce a normal
+        // No-Plan card. Core keeps `.terminalFailure` in a failed outcome for
+        // audit purposes, so checking the source alone would let a transport,
+        // validation, or contract failure leak into the decision presentation.
+        guard outcome.terminalStatus == .succeeded,
+              outcome.errorMessage == nil else { return nil }
+
         if isInconsistentPlan(outcome) {
             return AgentNoPlanSemanticModel(
                 productSource: .analysisConflict,
@@ -172,8 +176,12 @@ enum AgentOutcomeProjection {
             )
         }
 
-        guard let source = outcome.noPlanSource else { return nil }
-        if source == .modelResult, outcome.terminalStatus == .succeeded { return nil }
+        // Explicit model no-order is a successful conclusion, not a No-Plan;
+        // data-quality and terminal-failure sources are technical routing
+        // states. The remaining three sources are the approved gate decisions.
+        guard let source = outcome.noPlanSource,
+              source == .programGate || source == .analysisConflict || source == .immediateOpportunity
+        else { return nil }
 
         if source == .programGate, outcome.gateShortcircuited {
             return AgentNoPlanSemanticModel(
@@ -184,12 +192,6 @@ enum AgentOutcomeProjection {
         }
 
         switch source {
-        case .dataQuality:
-            return AgentNoPlanSemanticModel(
-                productSource: .dataQuality,
-                machineCode: AgentNoPlanMachineCode.dataQuality.rawValue,
-                detail: .dataUnavailable
-            )
         case .programGate, .analysisConflict, .immediateOpportunity:
             let detail: AgentNoPlanDetail
             if outcome.analysisConflict != nil {
@@ -206,25 +208,11 @@ enum AgentOutcomeProjection {
                     : AgentNoPlanMachineCode.stage2Safety.rawValue,
                 detail: detail
             )
-        case .modelResult:
-            return AgentNoPlanSemanticModel(
-                productSource: .modelResult,
-                machineCode: AgentNoPlanMachineCode.modelResult.rawValue,
-                detail: .modelFailure(failureSemantic(from: outcome))
-            )
-        case .terminalFailure:
-            return AgentNoPlanSemanticModel(
-                productSource: .terminalFailure,
-                machineCode: AgentNoPlanMachineCode.terminalFailure.rawValue,
-                detail: .terminalFailure(failureSemantic(from: outcome))
-            )
+        case .dataQuality, .modelResult, .terminalFailure:
+            // Kept exhaustive for the Core enum; these are rejected by the
+            // source guard above and never become user-facing No-Plan cards.
+            return nil
         }
-    }
-
-    private static func failureSemantic(from outcome: AnalysisOutcome) -> AgentNoPlanFailureSemantic {
-        let boundary: AgentAnalysisRetryBoundary = outcome.stage1 == nil ? .stage1 : .stage2
-        let failure = AgentAnalysisFailure.model(outcome.errorMessage ?? "", boundary: boundary)
-        return AgentNoPlanFailureSemantic(reason: failure.reason, recovery: failure.recovery)
     }
 
     static func showsReferencePlan(outcome: AnalysisOutcome) -> Bool {
@@ -234,7 +222,10 @@ enum AgentOutcomeProjection {
     }
 
     static func showsConclusionBadge(outcome: AnalysisOutcome) -> Bool {
-        outcome.terminalStatus == .succeeded && noPlan(from: outcome) == nil
+        guard outcome.terminalStatus == .succeeded, outcome.errorMessage == nil else { return false }
+        if noPlan(from: outcome) != nil { return false }
+        if outcome.noPlanSource == .modelResult { return true }
+        return outcome.noPlanSource == nil && outcome.hasReferenceTradingPlan
     }
 
     static func diagnosis(from outcome: AnalysisOutcome) -> AgentStage1DiagnosisModel? {
@@ -277,16 +268,13 @@ enum AgentOutcomeProjection {
             }
         }
 
-        for override in traceOverrides(url: outcome.recordURL) {
+        for kind in traceOverrides(url: outcome.recordURL) {
             let item = AgentProgramRewrite(
                 field: .traceOverride,
-                auditFieldCode: override.kind,
+                auditFieldCode: kind,
                 before: "",
                 after: "",
-                reason: .traceRule(AgentProgramRewriteSemantic(
-                    kind: override.kind,
-                    detail: override.detail
-                ))
+                reason: .traceRule(AgentProgramRewriteSemantic(kind: kind))
             )
             if seen.insert(item.id).inserted { items.append(item) }
         }
@@ -311,7 +299,7 @@ enum AgentOutcomeProjection {
         return value.serialized()
     }
 
-    private static func traceOverrides(url: URL?) -> [(kind: String, detail: String)] {
+    private static func traceOverrides(url: URL?) -> [String] {
         guard let url,
               let text = try? String(contentsOf: url, encoding: .utf8),
               let json = try? JSONValue.parse(text),
@@ -319,7 +307,7 @@ enum AgentOutcomeProjection {
         else { return [] }
         return rows.compactMap { row in
             guard let kind = row["kind"].stringValue, !kind.isEmpty else { return nil }
-            return (kind, row["detail"].stringValue ?? "")
+            return kind
         }
     }
 }

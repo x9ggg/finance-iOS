@@ -52,6 +52,7 @@ struct AgentAnalysisPipelineCard: View {
 }
 
 private struct AgentAnalysisPipelineRow: View {
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let step: AgentAnalysisPipelineStep
@@ -78,7 +79,7 @@ private struct AgentAnalysisPipelineRow: View {
         .frame(minHeight: 44)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(AgentAnalysisPipelinePresentation.title(step)))
-        .accessibilityValue(Text(verbatim: AgentAnalysisPipelinePresentation.accessibilityValue(status: status)))
+        .accessibilityValue(Text(verbatim: AgentAnalysisPipelinePresentation.accessibilityValue(status: status, locale: locale)))
         .accessibilityIdentifier("agent.pipeline.\(step.rawValue)")
     }
 
@@ -91,7 +92,7 @@ private struct AgentAnalysisPipelineRow: View {
                 .font(DesignTypography.text(.subheadline, weight: .semibold))
                 .foregroundStyle(AgentAnalysisPipelinePresentation.titleColor(status.state))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let trailing = AgentAnalysisPipelinePresentation.trailingText(status: status) {
+            if let trailing = AgentAnalysisPipelinePresentation.trailingText(status: status, locale: locale) {
                 Text(verbatim: trailing)
                     .font(DesignTypography.number(.caption, weight: .medium))
                     .foregroundStyle(AgentAnalysisPipelinePresentation.detailColor(status.state))
@@ -152,26 +153,26 @@ enum AgentAnalysisPipelinePresentation {
         }
     }
 
-    static func trailingText(status: AgentAnalysisPipelineStepStatus) -> String? {
+    static func trailingText(status: AgentAnalysisPipelineStepStatus, locale: Locale = .current) -> String? {
         switch status.state {
         case .waiting:
-            return String(localized: "等待")
+            return AgentViewsSemanticLocalizer.localized("等待", locale: locale)
         case .inProgress:
-            return String(localized: "进行中")
+            return AgentViewsSemanticLocalizer.localized("进行中", locale: locale)
         case .skipped:
-            return String(localized: "已跳过")
+            return AgentViewsSemanticLocalizer.localized("已跳过", locale: locale)
         case .failed:
             if case .failure(let failure) = status.detail {
-                return failureReason(failure)
+                return failureReason(failure, locale: locale)
             }
-            return String(localized: "失败")
+            return AgentViewsSemanticLocalizer.localized("失败", locale: locale)
         case .completed:
-            return completedDetail(detail: status.detail)
+            return completedDetail(detail: status.detail, locale: locale)
         }
     }
 
-    static func accessibilityValue(status: AgentAnalysisPipelineStepStatus) -> String {
-        trailingText(status: status) ?? ""
+    static func accessibilityValue(status: AgentAnalysisPipelineStepStatus, locale: Locale = .current) -> String {
+        trailingText(status: status, locale: locale) ?? ""
     }
 
     static func indicatorColor(_ state: AgentAnalysisPipelineStepState) -> Color {
@@ -224,63 +225,63 @@ enum AgentAnalysisPipelinePresentation {
         }
     }
 
-    private static func completedDetail(detail: AgentAnalysisPipelineStepDetail?) -> String {
-        guard let detail else { return String(localized: "完成") }
+    private static func completedDetail(detail: AgentAnalysisPipelineStepDetail?, locale: Locale) -> String {
+        guard let detail else { return AgentViewsSemanticLocalizer.localized("完成", locale: locale) }
         switch detail {
         case .candleCount(let count):
-            return String(format: String(localized: "已取 %lld 根"), Int64(count))
+            return String(format: AgentViewsSemanticLocalizer.localized("已取 %lld 根", locale: locale), locale: locale, Int64(count))
         case .partial:
-            return String(localized: "部分完成")
+            return AgentViewsSemanticLocalizer.localized("部分完成", locale: locale)
         case .watchAndWait:
-            return String(localized: "完成 · 建议观望")
+            return AgentViewsSemanticLocalizer.localized("完成 · 建议观望", locale: locale)
         case .skipped:
-            return String(localized: "已跳过")
+            return AgentViewsSemanticLocalizer.localized("已跳过", locale: locale)
         case .cancelled:
-            return String(localized: "已停止")
+            return AgentViewsSemanticLocalizer.localized("已停止", locale: locale)
         case .failure(let failure):
-            return failureReason(failure)
+            return failureReason(failure, locale: locale)
         }
     }
 
-    static func failureReason(_ failure: AgentAnalysisFailure) -> String {
+    static func failureReason(_ failure: AgentAnalysisFailure, locale: Locale = .current) -> String {
         switch failure.reason {
-        case .missingModel: return String(localized: "尚未选择分析模型")
-        case .missingEndpoint: return String(localized: "尚未配置模型服务地址")
-        case .invalidEndpoint: return String(localized: "模型服务地址无效")
-        case .missingCredential: return String(localized: "尚未配置 API Key")
-        case .networkUnavailable: return String(localized: "网络请求未能完成")
-        case .requestTimedOut: return String(localized: "网络请求已超时")
-        case .authenticationRejected: return String(localized: "模型服务拒绝了认证")
-        case .contractExhausted: return String(localized: "模型输出在重试后仍不符合契约")
-        case .noUsableBars: return String(localized: "没有可用于分析的已收盘 K 线")
-        case .unsupportedData: return String(localized: "当前数据源不支持所需日 K 数据")
-        case .quotaExhausted: return String(localized: "模型服务额度已耗尽")
-        case .tokenBudgetExhausted: return String(localized: "本次分析的 token 预算不足")
-        case .unexpected: return String(localized: "分析服务返回了无法恢复的错误")
+        case .missingModel: return AgentViewsSemanticLocalizer.localized("尚未选择分析模型", locale: locale)
+        case .missingEndpoint: return AgentViewsSemanticLocalizer.localized("尚未配置模型服务地址", locale: locale)
+        case .invalidEndpoint: return AgentViewsSemanticLocalizer.localized("模型服务地址无效", locale: locale)
+        case .missingCredential: return AgentViewsSemanticLocalizer.localized("尚未配置 API Key", locale: locale)
+        case .networkUnavailable: return AgentViewsSemanticLocalizer.localized("网络请求未能完成", locale: locale)
+        case .requestTimedOut: return AgentViewsSemanticLocalizer.localized("网络请求已超时", locale: locale)
+        case .authenticationRejected: return AgentViewsSemanticLocalizer.localized("模型服务拒绝了认证", locale: locale)
+        case .contractExhausted: return AgentViewsSemanticLocalizer.localized("模型输出在重试后仍不符合契约", locale: locale)
+        case .noUsableBars: return AgentViewsSemanticLocalizer.localized("没有可用于分析的已收盘 K 线", locale: locale)
+        case .unsupportedData: return AgentViewsSemanticLocalizer.localized("当前数据源不支持所需日 K 数据", locale: locale)
+        case .quotaExhausted: return AgentViewsSemanticLocalizer.localized("模型服务额度已耗尽", locale: locale)
+        case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次分析的 token 预算不足", locale: locale)
+        case .unexpected: return AgentViewsSemanticLocalizer.localized("分析服务返回了无法恢复的错误", locale: locale)
         }
     }
 
-    static func failureNextStep(_ failure: AgentAnalysisFailure) -> String {
+    static func failureNextStep(_ failure: AgentAnalysisFailure, locale: Locale = .current) -> String {
         switch failure.recovery {
         case .retry:
-            return String(localized: "请重试当前步骤；已完成的分析结果会保留。")
+            return AgentViewsSemanticLocalizer.localized("请重试当前步骤；已完成的分析结果会保留。", locale: locale)
         case .settings:
-            return String(localized: "请前往设置检查模型、服务地址、API Key 或额度。")
+            return AgentViewsSemanticLocalizer.localized("请前往设置检查模型、服务地址、API Key 或额度。", locale: locale)
         case .none:
             switch failure.reason {
             case .noUsableBars:
-                return String(localized: "请稍后刷新行情，确认取得有效日 K 后再分析。")
+                return AgentViewsSemanticLocalizer.localized("请稍后刷新行情，确认取得有效日 K 后再分析。", locale: locale)
             case .unsupportedData:
-                return String(localized: "请返回并选择支持日 K 的市场或数据源。")
+                return AgentViewsSemanticLocalizer.localized("请返回并选择支持日 K 的市场或数据源。", locale: locale)
             case .tokenBudgetExhausted:
-                return String(localized: "请新建一次分析并减少本次模型上下文。")
+                return AgentViewsSemanticLocalizer.localized("请新建一次分析并减少本次模型上下文。", locale: locale)
             default:
-                return String(localized: "请稍后新建一次分析；若问题持续，请检查模型设置。")
+                return AgentViewsSemanticLocalizer.localized("请稍后新建一次分析；若问题持续，请检查模型设置。", locale: locale)
             }
         }
     }
 
-    static func failureAccessibilityLabel(_ failure: AgentAnalysisFailure) -> String {
-        failureReason(failure) + " " + failureNextStep(failure)
+    static func failureAccessibilityLabel(_ failure: AgentAnalysisFailure, locale: Locale = .current) -> String {
+        failureReason(failure, locale: locale) + " " + failureNextStep(failure, locale: locale)
     }
 }

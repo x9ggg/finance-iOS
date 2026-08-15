@@ -278,6 +278,42 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(localized("参考计划说明"), "Reference plan information")
     }
 
+    func testInjectedEnglishLocaleLocalizesPreformattedAgentAccessibilityChrome() {
+        let english = Locale(identifier: "en")
+        let failure = AgentAnalysisFailure(
+            category: .contract,
+            reason: .contractExhausted,
+            recovery: .retry(.stage2),
+            diagnostic: nil
+        )
+
+        XCTAssertEqual(
+            AgentViewsSemanticLocalizer.zone("upper_third", locale: english),
+            "Upper range area"
+        )
+        XCTAssertEqual(
+            AgentBasisPresentation.semanticText(
+                .init(domain: .breakoutEvent, machineCode: "failed"),
+                locale: english
+            ),
+            "Failed breakout"
+        )
+        XCTAssertEqual(
+            AgentFollowUpPresentation.text(.peers, locale: english),
+            "Is this stock strong or weak compared with its peers?"
+        )
+        XCTAssertEqual(
+            AgentAnalysisPipelinePresentation.failureAccessibilityLabel(failure, locale: english),
+            "The model output still violates the contract after retries Retry this step. Completed analysis results will be kept."
+        )
+        XCTAssertFalse(
+            AgentFollowUpFailurePresentation.reason(
+                .init(category: .contract, reason: .contractExhausted, recovery: .retry),
+                locale: english
+            ).contains("追问")
+        )
+    }
+
     func testFinishedRunPublishesCompletedFiveStepProgress() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [

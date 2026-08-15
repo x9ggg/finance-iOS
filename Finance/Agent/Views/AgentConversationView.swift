@@ -1,68 +1,68 @@
 import SwiftUI
 
 enum AgentDataQualityPresentation {
-    static func issue(_ code: DataQualityIssueCode) -> String {
+    static func issue(_ code: DataQualityIssueCode, locale: Locale = .current) -> String {
         switch code {
-        case .emptyBars: return String(localized: "未取得 K 线")
-        case .insufficientClosedBars: return String(localized: "已收盘 K 线少于目标数量")
-        case .outOfOrderTimestamps: return String(localized: "K 线时间顺序异常")
-        case .duplicateTimestamps: return String(localized: "K 线包含重复时间")
-        case .nonFiniteOHLC: return String(localized: "K 线包含无效价格")
-        case .invalidOHLCConsistency: return String(localized: "K 线高低价关系异常")
-        case .staleData: return String(localized: "最新 K 线可能陈旧")
-        case .unknownCalendarCannotAssertFreshness: return String(localized: "交易日历不足以确认新鲜度")
-        case .continuityGap: return String(localized: "K 线序列存在连续性缺口")
-        case .formingBarInSnapshot: return String(localized: "已排除尚未收盘的 K 线")
+        case .emptyBars: return AgentViewsSemanticLocalizer.localized("未取得 K 线", locale: locale)
+        case .insufficientClosedBars: return AgentViewsSemanticLocalizer.localized("已收盘 K 线少于目标数量", locale: locale)
+        case .outOfOrderTimestamps: return AgentViewsSemanticLocalizer.localized("K 线时间顺序异常", locale: locale)
+        case .duplicateTimestamps: return AgentViewsSemanticLocalizer.localized("K 线包含重复时间", locale: locale)
+        case .nonFiniteOHLC: return AgentViewsSemanticLocalizer.localized("K 线包含无效价格", locale: locale)
+        case .invalidOHLCConsistency: return AgentViewsSemanticLocalizer.localized("K 线高低价关系异常", locale: locale)
+        case .staleData: return AgentViewsSemanticLocalizer.localized("最新 K 线可能陈旧", locale: locale)
+        case .unknownCalendarCannotAssertFreshness: return AgentViewsSemanticLocalizer.localized("交易日历不足以确认新鲜度", locale: locale)
+        case .continuityGap: return AgentViewsSemanticLocalizer.localized("K 线序列存在连续性缺口", locale: locale)
+        case .formingBarInSnapshot: return AgentViewsSemanticLocalizer.localized("已排除尚未收盘的 K 线", locale: locale)
         }
     }
 
-    static func continuation(closedBarCount: Int) -> String {
+    static func continuation(closedBarCount: Int, locale: Locale = .current) -> String {
         String(
-            format: String(localized: "已基于 %lld 根现有已收盘日 K 继续分析"),
+            format: AgentViewsSemanticLocalizer.localized("已基于 %lld 根现有已收盘日 K 继续分析", locale: locale), locale: locale,
             Int64(closedBarCount)
         )
     }
 
-    static func accessibilityLabel(_ diagnostics: AgentKlineQualityDiagnostics) -> String {
-        let details = diagnostics.issueCodes.map(issue).joined(separator: String(localized: "；"))
+    static func accessibilityLabel(_ diagnostics: AgentKlineQualityDiagnostics, locale: Locale = .current) -> String {
+        let details = diagnostics.issueCodes.map { issue($0, locale: locale) }
+            .joined(separator: AgentViewsSemanticLocalizer.localized("；", locale: locale))
         return String(
-            format: String(localized: "数据质量诊断：%@。%@"),
-            details,
-            continuation(closedBarCount: diagnostics.closedBarCount)
+            format: AgentViewsSemanticLocalizer.localized("数据质量诊断：%@。%@", locale: locale), locale: locale,
+            details, continuation(closedBarCount: diagnostics.closedBarCount, locale: locale)
         )
     }
 }
 
 enum AgentStage1DiagnosisPresentation {
-    static func cycle(_ identity: AgentStage1CyclePosition) -> String {
+    static func cycle(_ identity: AgentStage1CyclePosition, locale: Locale = .current) -> String {
         switch identity {
-        case .spike: return String(localized: "尖峰")
-        case .microChannel: return String(localized: "微型通道")
-        case .tightChannel: return String(localized: "窄通道")
-        case .normalChannel: return String(localized: "正常通道")
-        case .broadChannel: return String(localized: "宽通道")
-        case .trendingTradingRange: return String(localized: "趋势型震荡")
-        case .tradingRange: return String(localized: "震荡区间")
-        case .extremeTradingRange: return String(localized: "极端震荡")
-        case .unknown: return String(localized: "未知")
+        case .spike: return AgentViewsSemanticLocalizer.localized("尖峰", locale: locale)
+        case .microChannel: return AgentViewsSemanticLocalizer.localized("微型通道", locale: locale)
+        case .tightChannel: return AgentViewsSemanticLocalizer.localized("窄通道", locale: locale)
+        case .normalChannel: return AgentViewsSemanticLocalizer.localized("正常通道", locale: locale)
+        case .broadChannel: return AgentViewsSemanticLocalizer.localized("宽通道", locale: locale)
+        case .trendingTradingRange: return AgentViewsSemanticLocalizer.localized("趋势型震荡", locale: locale)
+        case .tradingRange: return AgentViewsSemanticLocalizer.localized("震荡区间", locale: locale)
+        case .extremeTradingRange: return AgentViewsSemanticLocalizer.localized("极端震荡", locale: locale)
+        case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
 
-    static func direction(_ identity: AgentStage1Direction) -> String {
+    static func direction(_ identity: AgentStage1Direction, locale: Locale = .current) -> String {
         switch identity {
-        case .bullish: return String(localized: "多头")
-        case .bearish: return String(localized: "空头")
-        case .neutral: return String(localized: "中性")
-        case .unknown: return String(localized: "未知")
+        case .bullish: return AgentViewsSemanticLocalizer.localized("多头", locale: locale)
+        case .bearish: return AgentViewsSemanticLocalizer.localized("空头", locale: locale)
+        case .neutral: return AgentViewsSemanticLocalizer.localized("中性", locale: locale)
+        case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
 
-    static func phase(_ identity: AgentStage1MarketPhase) -> String {
+    static func phase(_ identity: AgentStage1MarketPhase, locale: Locale = .current) -> String {
         switch identity {
-        case .stable: return String(localized: "稳定")
-        case .transitioning: return String(localized: "转换中")
-        case .trending: return String(localized: "趋势中")
-        case .unknown: return String(localized: "未知")
+        case .stable: return AgentViewsSemanticLocalizer.localized("稳定", locale: locale)
+        case .transitioning: return AgentViewsSemanticLocalizer.localized("转换中", locale: locale)
+        case .trending: return AgentViewsSemanticLocalizer.localized("趋势中", locale: locale)
+        case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
 }
@@ -177,6 +177,7 @@ struct AgentAnalysisFlowView: View {
 }
 
 struct AgentConversationView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var agentSettings: AgentSettingsStore
 
@@ -233,10 +234,10 @@ struct AgentConversationView: View {
                     if !pipelineProgress.diagnostics.issues.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: AgentDataQualityPresentation.continuation(
-                                closedBarCount: pipelineProgress.diagnostics.closedBarCount
+                                closedBarCount: pipelineProgress.diagnostics.closedBarCount, locale: locale
                             ))
                             ForEach(pipelineProgress.diagnostics.issueCodes, id: \.rawValue) { code in
-                                Text(verbatim: AgentDataQualityPresentation.issue(code))
+                                Text(verbatim: AgentDataQualityPresentation.issue(code, locale: locale))
                             }
                         }
                             .font(DesignTypography.text(.caption, weight: .medium))
@@ -244,7 +245,7 @@ struct AgentConversationView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(verbatim: AgentDataQualityPresentation.accessibilityLabel(
-                                pipelineProgress.diagnostics
+                                pipelineProgress.diagnostics, locale: locale
                             )))
                             .accessibilityIdentifier("agent.summary.quality-diagnostic")
                     }
@@ -261,7 +262,7 @@ struct AgentConversationView: View {
                             .foregroundStyle(DesignTokens.fg)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
-                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamText)))
+                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamText, locale: locale)))
                             .accessibilityIdentifier("agent.conversation.stream")
                     }
                     if let diagnosis {
@@ -275,16 +276,16 @@ struct AgentConversationView: View {
                     }
                     if let activeFailure {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(verbatim: AgentAnalysisPipelinePresentation.failureReason(activeFailure))
+                            Text(verbatim: AgentAnalysisPipelinePresentation.failureReason(activeFailure, locale: locale))
                                 .font(DesignTypography.text(.body, weight: .semibold))
                                 .foregroundStyle(DesignTokens.amber)
-                            Text(verbatim: AgentAnalysisPipelinePresentation.failureNextStep(activeFailure))
+                            Text(verbatim: AgentAnalysisPipelinePresentation.failureNextStep(activeFailure, locale: locale))
                                 .font(DesignTypography.text(.callout, weight: .regular))
                                 .foregroundStyle(DesignTokens.fg2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                             .accessibilityElement(children: .combine)
-                            .accessibilityLabel(Text(verbatim: AgentAnalysisPipelinePresentation.failureAccessibilityLabel(activeFailure)))
+                            .accessibilityLabel(Text(verbatim: AgentAnalysisPipelinePresentation.failureAccessibilityLabel(activeFailure, locale: locale)))
                             .accessibilityIdentifier("agent.conversation.blocked")
                     }
                     if showsConclusion {
@@ -312,7 +313,7 @@ struct AgentConversationView: View {
                             isStreaming: isFollowUpStreaming,
                             onAsk: {
                                 askFollowUp(
-                                    AgentFollowUpPresentation.text($0),
+                                    AgentFollowUpPresentation.text($0, locale: locale),
                                     suggestion: $0
                                 )
                             },
@@ -331,7 +332,7 @@ struct AgentConversationView: View {
             .background(DesignTokens.bg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            AgentFollowUpInputBar(
+                AgentFollowUpInputBar(
                 draft: $followUpDraft,
                 isEnabled: followUpComposerEnabled,
                 placeholder: followUpComposerEnabled || showsFollowUp ? "继续追问" : "分析进行中",
@@ -391,21 +392,21 @@ struct AgentConversationView: View {
                 .font(DesignTypography.text(.callout, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
             Text(verbatim: String(
-                format: String(localized: "周期 %@"),
-                AgentStage1DiagnosisPresentation.cycle(model.cyclePosition)
+                format: AgentViewsSemanticLocalizer.localized("周期 %@", locale: locale), locale: locale,
+                AgentStage1DiagnosisPresentation.cycle(model.cyclePosition, locale: locale)
             ))
                 .font(DesignTypography.number(.callout, weight: .medium))
                 .foregroundStyle(DesignTokens.fg)
             Text(verbatim: String(
-                format: String(localized: "方向 %@"),
-                AgentStage1DiagnosisPresentation.direction(model.direction)
+                format: AgentViewsSemanticLocalizer.localized("方向 %@", locale: locale), locale: locale,
+                AgentStage1DiagnosisPresentation.direction(model.direction, locale: locale)
             ))
                 .font(DesignTypography.number(.callout, weight: .medium))
                 .foregroundStyle(DesignTokens.fg)
             if let phase = model.marketPhase {
                 Text(verbatim: String(
-                    format: String(localized: "阶段 %@"),
-                    AgentStage1DiagnosisPresentation.phase(phase)
+                    format: AgentViewsSemanticLocalizer.localized("阶段 %@", locale: locale), locale: locale,
+                    AgentStage1DiagnosisPresentation.phase(phase, locale: locale)
                 ))
                     .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
@@ -424,20 +425,20 @@ struct AgentConversationView: View {
             ForEach(Array(rewrites.enumerated()), id: \.element.id) { index, item in
                 VStack(alignment: .leading, spacing: 2) {
                     if item.before.isEmpty && item.after.isEmpty {
-                            Text(verbatim: AgentNoPlanPresentation.rewriteField(item.field))
+                            Text(verbatim: AgentNoPlanPresentation.rewriteField(item.field, locale: locale))
                             .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     } else {
                         Text(verbatim: String(
-                            format: String(localized: "字段 %@：%@ 改为 %@"),
-                            AgentNoPlanPresentation.rewriteField(item.field),
-                            AgentNoPlanPresentation.rewriteValue(item.before, field: item.field),
-                            AgentNoPlanPresentation.rewriteValue(item.after, field: item.field)
+                            format: AgentViewsSemanticLocalizer.localized("字段 %@：%@ 改为 %@", locale: locale), locale: locale,
+                            AgentNoPlanPresentation.rewriteField(item.field, locale: locale),
+                            AgentNoPlanPresentation.rewriteValue(item.before, field: item.field, locale: locale),
+                            AgentNoPlanPresentation.rewriteValue(item.after, field: item.field, locale: locale)
                         ))
                             .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     }
-                    Text(verbatim: AgentNoPlanPresentation.rewriteReason(item.reason))
+                    Text(verbatim: AgentNoPlanPresentation.rewriteReason(item.reason, locale: locale))
                         .font(DesignTypography.text(.caption, weight: .regular))
                         .foregroundStyle(DesignTokens.fg3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -448,7 +449,7 @@ struct AgentConversationView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: String(
-            format: String(localized: "程序改写，共 %lld 项"),
+            format: AgentViewsSemanticLocalizer.localized("程序改写，共 %lld 项", locale: locale), locale: locale,
             Int64(rewrites.count)
         )))
         .accessibilityIdentifier("agent.rewrite.list")
@@ -719,7 +720,7 @@ struct AgentConversationView: View {
     ) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, showsFollowUp, !isFollowUpStreaming else { return }
-        let suggestion = selectedSuggestion ?? AgentFollowUpPresentation.matchingSuggestion(trimmed)
+        let suggestion = selectedSuggestion ?? AgentFollowUpPresentation.matchingSuggestion(trimmed, locale: locale)
         if let suggestion {
             askedSuggestionIDs.insert(suggestion.id)
         }

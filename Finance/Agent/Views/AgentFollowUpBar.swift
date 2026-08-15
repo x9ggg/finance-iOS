@@ -2,62 +2,70 @@ import SwiftUI
 
 enum AgentFollowUpPresentation {
     static func text(_ suggestion: AgentFollowUpSuggestion) -> String {
+        text(suggestion, locale: .current)
+    }
+
+    static func text(_ suggestion: AgentFollowUpSuggestion, locale: Locale) -> String {
         switch suggestion {
         case .direction:
-            return String(localized: "程序投票的方向依据是什么？")
+            return AgentViewsSemanticLocalizer.localized("程序投票的方向依据是什么？", locale: locale)
         case .invalidation:
-            return String(localized: "结构失效位在哪，破了意味着什么？")
+            return AgentViewsSemanticLocalizer.localized("结构失效位在哪，破了意味着什么？", locale: locale)
         case .peers:
-            return String(localized: "和同业比，这只股票算强还是弱？")
+            return AgentViewsSemanticLocalizer.localized("和同业比，这只股票算强还是弱？", locale: locale)
         case .geometry:
-            return String(localized: "最近几根 K 线的逐棒几何怎么读？")
+            return AgentViewsSemanticLocalizer.localized("最近几根 K 线的逐棒几何怎么读？", locale: locale)
         }
     }
 
-    static var crossSectionNotice: String {
-        String(localized: "本次分析未纳入板块横截面数据。")
+    static func crossSectionNotice(locale: Locale = .current) -> String {
+        AgentViewsSemanticLocalizer.localized("本次分析未纳入板块横截面数据。", locale: locale)
     }
 
-    static func matchingSuggestion(_ text: String) -> AgentFollowUpSuggestion? {
+    static var crossSectionNotice: String {
+        crossSectionNotice(locale: .current)
+    }
+
+    static func matchingSuggestion(_ text: String, locale: Locale = .current) -> AgentFollowUpSuggestion? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return AgentFollowUpSuggestion.allCases.first { self.text($0) == trimmed }
+        return AgentFollowUpSuggestion.allCases.first { self.text($0, locale: locale) == trimmed }
     }
 }
 
 enum AgentMessageAccessibility {
-    static func user(_ message: String) -> String {
-        String(format: String(localized: "用户消息：%@"), message)
+    static func user(_ message: String, locale: Locale = .current) -> String {
+        String(format: AgentViewsSemanticLocalizer.localized("用户消息：%@", locale: locale), locale: locale, message)
     }
 
-    static func assistant(_ message: String) -> String {
-        guard !message.isEmpty else { return String(localized: "AI 正在回复") }
-        return String(format: String(localized: "AI 回复：%@"), message)
+    static func assistant(_ message: String, locale: Locale = .current) -> String {
+        guard !message.isEmpty else { return AgentViewsSemanticLocalizer.localized("AI 正在回复", locale: locale) }
+        return String(format: AgentViewsSemanticLocalizer.localized("AI 回复：%@", locale: locale), locale: locale, message)
     }
 
-    static func retry(turnID: String) -> String {
-        String(format: String(localized: "重试追问 %@"), turnID)
+    static func retry(turnID: String, locale: Locale = .current) -> String {
+        String(format: AgentViewsSemanticLocalizer.localized("重试追问 %@", locale: locale), locale: locale, turnID)
     }
 }
 
 enum AgentFollowUpFailurePresentation {
-    static func reason(_ failure: AgentFollowUpFailure) -> String {
+    static func reason(_ failure: AgentFollowUpFailure, locale: Locale = .current) -> String {
         switch failure.reason {
-        case .networkUnavailable: return String(localized: "追问请求未能完成")
-        case .requestTimedOut: return String(localized: "追问请求已超时")
-        case .authenticationRejected: return String(localized: "追问服务拒绝了认证")
-        case .invalidConfiguration: return String(localized: "模型服务配置需要修复")
-        case .contractExhausted: return String(localized: "追问服务输出无法解析")
-        case .quotaExhausted: return String(localized: "模型服务额度已耗尽")
-        case .tokenBudgetExhausted: return String(localized: "本次追问的 token 预算不足")
-        case .unexpected: return String(localized: "追问服务返回了无法恢复的错误")
+        case .networkUnavailable: return AgentViewsSemanticLocalizer.localized("追问请求未能完成", locale: locale)
+        case .requestTimedOut: return AgentViewsSemanticLocalizer.localized("追问请求已超时", locale: locale)
+        case .authenticationRejected: return AgentViewsSemanticLocalizer.localized("追问服务拒绝了认证", locale: locale)
+        case .invalidConfiguration: return AgentViewsSemanticLocalizer.localized("模型服务配置需要修复", locale: locale)
+        case .contractExhausted: return AgentViewsSemanticLocalizer.localized("追问服务输出无法解析", locale: locale)
+        case .quotaExhausted: return AgentViewsSemanticLocalizer.localized("模型服务额度已耗尽", locale: locale)
+        case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次追问的 token 预算不足", locale: locale)
+        case .unexpected: return AgentViewsSemanticLocalizer.localized("追问服务返回了无法恢复的错误", locale: locale)
         }
     }
 
-    static func nextStep(_ failure: AgentFollowUpFailure) -> String {
+    static func nextStep(_ failure: AgentFollowUpFailure, locale: Locale = .current) -> String {
         switch failure.recovery {
-        case .retry: return String(localized: "请检查网络后重试追问；已发送的问题会保留。")
-        case .settings: return String(localized: "请前往设置检查服务地址、API Key 或额度。")
-        case .none: return String(localized: "请稍后重新提问。")
+        case .retry: return AgentViewsSemanticLocalizer.localized("请检查网络后重试追问；已发送的问题会保留。", locale: locale)
+        case .settings: return AgentViewsSemanticLocalizer.localized("请前往设置检查服务地址、API Key 或额度。", locale: locale)
+        case .none: return AgentViewsSemanticLocalizer.localized("请稍后重新提问。", locale: locale)
         }
     }
 }
@@ -71,6 +79,7 @@ struct AgentFollowUpTurn: Identifiable, Equatable {
 }
 
 struct AgentFollowUpTranscript: View {
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let turns: [AgentFollowUpTurn]
@@ -89,7 +98,7 @@ struct AgentFollowUpTranscript: View {
                 .foregroundStyle(DesignTokens.fg2)
                 .accessibilityAddTraits(.isHeader)
             if showsPeerNotice {
-                Text(verbatim: AgentFollowUpPresentation.crossSectionNotice)
+                    Text(verbatim: AgentFollowUpPresentation.crossSectionNotice(locale: locale))
                     .font(DesignTypography.text(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.amber)
                     .fixedSize(horizontal: false, vertical: true)
@@ -109,7 +118,7 @@ struct AgentFollowUpTranscript: View {
                             .background(DesignTokens.acc)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
-                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.user(turn.userText)))
+                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.user(turn.userText, locale: locale)))
                             .accessibilityIdentifier("agent.followup.user-bubble.\(turn.id)")
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -123,17 +132,17 @@ struct AgentFollowUpTranscript: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
-                                .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(turn.assistantText)))
+                                .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(turn.assistantText, locale: locale)))
                                 .accessibilityIdentifier("agent.followup.assistant-message.\(turn.id)")
                             Spacer(minLength: 24)
                         }
                     }
                     if let failure = turn.failure {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: AgentFollowUpFailurePresentation.reason(failure))
+                            Text(verbatim: AgentFollowUpFailurePresentation.reason(failure, locale: locale))
                                 .font(DesignTypography.text(.callout, weight: .semibold))
                                 .foregroundStyle(DesignTokens.amber)
-                            Text(verbatim: AgentFollowUpFailurePresentation.nextStep(failure))
+                            Text(verbatim: AgentFollowUpFailurePresentation.nextStep(failure, locale: locale))
                                 .font(DesignTypography.text(.caption, weight: .medium))
                                 .foregroundStyle(DesignTokens.fg2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -144,7 +153,7 @@ struct AgentFollowUpTranscript: View {
                         case .retry:
                             Button("重试") { onRetry(turn.id) }
                                 .buttonStyle(.bordered)
-                                .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.retry(turnID: turn.id)))
+                                .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.retry(turnID: turn.id, locale: locale)))
                                 .accessibilityIdentifier("agent.followup.retry.\(turn.id)")
                         case .settings:
                             Button("前往设置", action: onSettings)
@@ -156,7 +165,7 @@ struct AgentFollowUpTranscript: View {
                         }
                     }
                     if turn.isPeerComparison {
-                        Text(verbatim: AgentFollowUpPresentation.crossSectionNotice)
+                        Text(verbatim: AgentFollowUpPresentation.crossSectionNotice(locale: locale))
                             .font(DesignTypography.text(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .fixedSize(horizontal: false, vertical: true)
@@ -172,7 +181,7 @@ struct AgentFollowUpTranscript: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
-                        .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamingText)))
+                        .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamingText, locale: locale)))
                         .accessibilityIdentifier("agent.followup.stream")
                     Spacer(minLength: 24)
                 }
@@ -195,7 +204,7 @@ struct AgentFollowUpTranscript: View {
                 Button {
                     onAsk(item)
                 } label: {
-                    Text(verbatim: AgentFollowUpPresentation.text(item))
+                    Text(verbatim: AgentFollowUpPresentation.text(item, locale: locale))
                         .font(DesignTypography.text(.callout, weight: .medium))
                         .foregroundStyle(DesignTokens.acc)
                         .multilineTextAlignment(.leading)
@@ -211,7 +220,7 @@ struct AgentFollowUpTranscript: View {
                 }
                 .buttonStyle(.plain)
                 .frame(minHeight: 44)
-                .accessibilityLabel(Text(verbatim: AgentFollowUpPresentation.text(item)))
+                .accessibilityLabel(Text(verbatim: AgentFollowUpPresentation.text(item, locale: locale)))
                 .accessibilityIdentifier(item.accessibilityIdentifier)
             }
         }

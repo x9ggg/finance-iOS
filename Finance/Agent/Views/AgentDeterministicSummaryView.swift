@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AgentDeterministicSummaryView: View {
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let summary: AgentDeterministicSummary
@@ -18,7 +19,7 @@ struct AgentDeterministicSummaryView: View {
                         Text(metricLabel(metric.kind))
                             .font(DesignTypography.text(.caption, weight: .regular))
                             .foregroundStyle(DesignTokens.fg3)
-                        Text(verbatim: metricDisplay(metric))
+                        Text(verbatim: metricDisplay(metric, locale: locale))
                             .font(DesignTypography.number(.footnote, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                             .fixedSize(horizontal: false, vertical: true)
@@ -26,14 +27,14 @@ struct AgentDeterministicSummaryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(Text(metricLabel(metric.kind)))
-                    .accessibilityValue(Text(verbatim: metricDisplay(metric)))
+                    .accessibilityValue(Text(verbatim: metricDisplay(metric, locale: locale)))
                     .accessibilityIdentifier("agent.summary.metric.\(metric.kind.rawValue)")
                 }
             }
 
             LazyVGrid(columns: tagColumns, alignment: .leading, spacing: 6) {
                 ForEach(Array(summary.tags.enumerated()), id: \.element.id) { index, tag in
-                    let localizedTag = tagAccessibilityLabel(tag)
+                    let localizedTag = tagAccessibilityLabel(tag, locale: locale)
                     Text(verbatim: localizedTag)
                         .font(DesignTypography.text(.caption2, weight: .medium))
                         .foregroundStyle(AgentFeatureTagPresentation.color(for: tag.semantic))
@@ -64,7 +65,7 @@ struct AgentDeterministicSummaryView: View {
             + Text(verbatim: ", ")
             + Text("九项指标")
             + Text(verbatim: ", ")
-            + Text(String(format: String(localized: "%lld 个特征标签"), Int64(summary.tags.count)))
+            + Text(verbatim: String(format: AgentViewsSemanticLocalizer.localized("%lld 个特征标签", locale: locale), locale: locale, Int64(summary.tags.count)))
         )
         .accessibilityIdentifier("agent.summary")
     }
@@ -107,103 +108,92 @@ struct AgentDeterministicSummaryView: View {
         }
     }
 
-    private func tagAccessibilityLabel(_ tag: AgentFeatureTag) -> String {
+    private func tagAccessibilityLabel(_ tag: AgentFeatureTag, locale: Locale = .current) -> String {
         switch tag.identity {
         case .zone(let value):
-            return join(String(localized: "区位"), localizedZone(value))
+            return join(
+                AgentViewsSemanticLocalizer.localized("区位", locale: locale),
+                AgentViewsSemanticLocalizer.zone(value.rawValue, locale: locale),
+                locale: locale
+            )
         case .swing(let value):
-            return join(String(localized: "波段结构"), localizedSwing(value))
+            return join(
+                AgentViewsSemanticLocalizer.localized("波段结构", locale: locale),
+                localizedSwing(value, locale: locale),
+                locale: locale
+            )
         case .hl(let high, let low):
-            return Self.hlAccessibilityLabel(high: high, low: low)
+            return Self.hlAccessibilityLabel(high: high, low: low, locale: locale)
         case .barbwire(let value):
-            return value == .candidate ? String(localized: "铁丝网候选") : String(localized: "非铁丝网候选")
+            return value == .candidate
+                ? AgentViewsSemanticLocalizer.localized("铁丝网候选", locale: locale)
+                : AgentViewsSemanticLocalizer.localized("非铁丝网候选", locale: locale)
         case .breakout(let event, let level):
-            return [String(localized: "突破事件"), localizedEvent(event), localizedLevel(level)]
+            return [
+                AgentViewsSemanticLocalizer.localized("突破事件", locale: locale),
+                AgentViewsSemanticLocalizer.event(event.rawValue, locale: locale),
+                AgentViewsSemanticLocalizer.level(level?.rawValue, locale: locale)
+            ]
                 .filter { !$0.isEmpty }
-                .joined(separator: ", ")
+                .joined(separator: AgentViewsSemanticLocalizer.localized(", ", locale: locale))
         }
     }
 
-    static func localizedHigh(_ value: AgentFeatureTag.Identity.HighCount) -> String {
+    static func localizedHigh(_ value: AgentFeatureTag.Identity.HighCount, locale: Locale = .current) -> String {
         switch value {
-        case .none: return String(localized: "无")
-        case .h1: return String(localized: "H1")
-        case .h2: return String(localized: "H2")
-        case .h3: return String(localized: "H3")
-        case .unknown: return String(localized: "未知")
+        case .none: return AgentViewsSemanticLocalizer.localized("无", locale: locale)
+        case .h1: return "H1"
+        case .h2: return "H2"
+        case .h3: return "H3"
+        case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
 
-    static func localizedLow(_ value: AgentFeatureTag.Identity.LowCount) -> String {
+    static func localizedLow(_ value: AgentFeatureTag.Identity.LowCount, locale: Locale = .current) -> String {
         switch value {
-        case .none: return String(localized: "无")
-        case .l1: return String(localized: "L1")
-        case .l2: return String(localized: "L2")
-        case .l3: return String(localized: "L3")
-        case .unknown: return String(localized: "未知")
+        case .none: return AgentViewsSemanticLocalizer.localized("无", locale: locale)
+        case .l1: return "L1"
+        case .l2: return "L2"
+        case .l3: return "L3"
+        case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
 
     static func hlAccessibilityLabel(
         high: AgentFeatureTag.Identity.HighCount,
-        low: AgentFeatureTag.Identity.LowCount
+        low: AgentFeatureTag.Identity.LowCount,
+        locale: Locale = .current
     ) -> String {
         [
-            String(localized: "H/L 计数"),
-            "\(String(localized: "多头候选")) \(localizedHigh(high))",
-            "\(String(localized: "空头候选")) \(localizedLow(low))",
-        ].joined(separator: ", ")
+            AgentViewsSemanticLocalizer.localized("H/L 计数", locale: locale),
+            "\(AgentViewsSemanticLocalizer.localized("多头候选", locale: locale)) \(localizedHigh(high, locale: locale))",
+            "\(AgentViewsSemanticLocalizer.localized("空头候选", locale: locale)) \(localizedLow(low, locale: locale))",
+        ].joined(separator: AgentViewsSemanticLocalizer.localized(", ", locale: locale))
     }
 
-    private func localizedZone(_ value: AgentFeatureTag.Identity.Zone) -> String {
+    private func localizedSwing(_ value: AgentFeatureTag.Identity.Swing, locale: Locale = .current) -> String {
         switch value {
-        case .upperThird: return String(localized: "上部")
-        case .middleThird: return String(localized: "中部")
-        case .lowerThird: return String(localized: "下部")
-        case .unknown: return String(localized: "未知")
+        case .higherHighHigherLow: return AgentViewsSemanticLocalizer.localized("更高高点与更高低点", locale: locale)
+        case .lowerLowLowerHigh: return AgentViewsSemanticLocalizer.localized("更低低点与更低高点", locale: locale)
+        case .mixed: return AgentViewsSemanticLocalizer.localized("混合结构", locale: locale)
+        case .insufficient: return AgentViewsSemanticLocalizer.localized("样本不足", locale: locale)
+        case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
 
-    private func localizedSwing(_ value: AgentFeatureTag.Identity.Swing) -> String {
-        switch value {
-        case .higherHighHigherLow: return String(localized: "更高高点与更高低点")
-        case .lowerLowLowerHigh: return String(localized: "更低低点与更低高点")
-        case .mixed: return String(localized: "混合结构")
-        case .insufficient: return String(localized: "样本不足")
-        case .unknown: return String(localized: "未知")
-        }
+    private func join(_ lhs: String, _ rhs: String, locale: Locale) -> String {
+        "\(lhs)\(AgentViewsSemanticLocalizer.localized(", ", locale: locale))\(rhs)"
     }
 
-    private func localizedEvent(_ value: AgentFeatureTag.Identity.Event) -> String {
-        switch value {
-        case .breakout: return String(localized: "突破")
-        case .test: return String(localized: "回测")
-        case .failed: return String(localized: "突破失败")
-        case .none: return String(localized: "无")
-        case .unknown: return String(localized: "未知")
-        }
-    }
-
-    private func localizedLevel(_ value: AgentFeatureTag.Identity.BreakoutLevel?) -> String {
-        guard let value else { return "" }
-        switch value {
-        case .rangeHigh: return String(localized: "区间上沿")
-        case .rangeLow: return String(localized: "区间下沿")
-        case .unknown: return String(localized: "未知价位")
-        }
-    }
-
-    private func join(_ lhs: String, _ rhs: String) -> String { "\(lhs), \(rhs)" }
-
-    private func metricDisplay(_ metric: AgentSummaryMetric) -> String {
-        guard let value = metric.value else { return String(localized: "不可用") }
+    private func metricDisplay(_ metric: AgentSummaryMetric, locale: Locale = .current) -> String {
+        guard let value = metric.value else { return AgentViewsSemanticLocalizer.localized("不可用", locale: locale) }
         switch metric.kind {
         case .currentPrice, .ema20, .atr14, .rangeHigh, .rangeLow:
-            return Format.price(value, market: market)
+            return String(format: "%" + "." + String(market.priceDecimals) + "f", locale: locale, value)
         case .closePosition:
-            return Format.percent(value * 100)
+            return String(format: "%+.2f%%", locale: locale, value * 100)
         case .rangeWidthAtr, .distanceToHighAtr, .distanceToLowAtr:
-            return Format.ratio(value)
+            return String(format: "%.2f", locale: locale, value)
         }
     }
 }

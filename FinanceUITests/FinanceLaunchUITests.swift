@@ -2161,6 +2161,67 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(structure.frame.minX, window.frame.minX - 1)
     }
 
+    func testEnglishAgentChromeOverridesChineseDeviceForSummaryAndNoPlanAccessibility() {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-AppleLanguages", "(zh-Hans)",
+            "-AppleLocale", "zh_CN",
+            "-appLanguage", "english",
+        ]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000858"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            app.buttons["agent.confirm.accept"].tap()
+        }
+
+        let summary = app.descendants(matching: .any)["agent.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 16))
+        XCTAssertTrue(summary.label.contains("Local metrics summary"), summary.label)
+        XCTAssertFalse(summary.label.contains("本地指标摘要"), summary.label)
+
+        let noPlan = app.descendants(matching: .any)["agent.noplan.card"]
+        XCTAssertTrue(noPlan.waitForExistence(timeout: 16))
+        XCTAssertTrue(noPlan.label.contains("No reference plan"), noPlan.label)
+        XCTAssertFalse(noPlan.label.contains("没有参考计划"), noPlan.label)
+    }
+
+    func testEnglishAgentFailureAccessibilityOverridesChineseDeviceLocale() {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-AppleLanguages", "(zh-Hans)",
+            "-AppleLocale", "zh_CN",
+            "-appLanguage", "english",
+        ]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000002"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            app.buttons["agent.confirm.accept"].tap()
+        }
+
+        let blocked = app.descendants(matching: .any)["agent.conversation.blocked"]
+        XCTAssertTrue(blocked.waitForExistence(timeout: 12))
+        XCTAssertTrue(
+            blocked.label.localizedCaseInsensitiveContains("No closed")
+                || blocked.label.localizedCaseInsensitiveContains("Refresh market data"),
+            blocked.label
+        )
+        XCTAssertFalse(blocked.label.contains("没有可用于分析"), blocked.label)
+    }
+
     private func launchPaperAgentJourney(
         holdAnalysis: Bool = false,
         accessibilityTextSize: Bool = false
