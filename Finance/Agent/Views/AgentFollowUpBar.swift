@@ -39,12 +39,35 @@ enum AgentMessageAccessibility {
     }
 }
 
+enum AgentFollowUpFailurePresentation {
+    static func reason(_ failure: AgentFollowUpFailure) -> String {
+        switch failure.reason {
+        case .networkUnavailable: return String(localized: "追问请求未能完成")
+        case .requestTimedOut: return String(localized: "追问请求已超时")
+        case .authenticationRejected: return String(localized: "追问服务拒绝了认证")
+        case .invalidConfiguration: return String(localized: "模型服务配置需要修复")
+        case .contractExhausted: return String(localized: "追问服务输出无法解析")
+        case .quotaExhausted: return String(localized: "模型服务额度已耗尽")
+        case .tokenBudgetExhausted: return String(localized: "本次追问的 token 预算不足")
+        case .unexpected: return String(localized: "追问服务返回了无法恢复的错误")
+        }
+    }
+
+    static func nextStep(_ failure: AgentFollowUpFailure) -> String {
+        switch failure.recovery {
+        case .retry: return String(localized: "请检查网络后重试追问；已发送的问题会保留。")
+        case .settings: return String(localized: "请前往设置检查服务地址、API Key 或额度。")
+        case .none: return String(localized: "请稍后重新提问。")
+        }
+    }
+}
+
 struct AgentFollowUpTurn: Identifiable, Equatable {
     let id: String
     var userText: String
     var assistantText: String
     var isPeerComparison: Bool
-    var failureMessage: String? = nil
+    var failure: AgentFollowUpFailure? = nil
 }
 
 struct AgentFollowUpTranscript: View {
@@ -57,6 +80,7 @@ struct AgentFollowUpTranscript: View {
     let isStreaming: Bool
     let onAsk: (AgentFollowUpSuggestion) -> Void
     let onRetry: (String) -> Void
+    let onSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -104,19 +128,32 @@ struct AgentFollowUpTranscript: View {
                             Spacer(minLength: 24)
                         }
                     }
-                    if let failureMessage = turn.failureMessage {
-                        HStack(spacing: 8) {
-                            Text(verbatim: failureMessage)
-                                .font(DesignTypography.text(.caption, weight: .medium))
+                    if let failure = turn.failure {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: AgentFollowUpFailurePresentation.reason(failure))
+                                .font(DesignTypography.text(.callout, weight: .semibold))
                                 .foregroundStyle(DesignTokens.amber)
+                            Text(verbatim: AgentFollowUpFailurePresentation.nextStep(failure))
+                                .font(DesignTypography.text(.caption, weight: .medium))
+                                .foregroundStyle(DesignTokens.fg2)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
                         }
+                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("agent.followup.error.\(turn.id)")
-                        Button("重试") { onRetry(turn.id) }
-                            .buttonStyle(.bordered)
-                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.retry(turnID: turn.id)))
-                            .accessibilityIdentifier("agent.followup.retry.\(turn.id)")
+                        switch failure.recovery {
+                        case .retry:
+                            Button("重试") { onRetry(turn.id) }
+                                .buttonStyle(.bordered)
+                                .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.retry(turnID: turn.id)))
+                                .accessibilityIdentifier("agent.followup.retry.\(turn.id)")
+                        case .settings:
+                            Button("前往设置", action: onSettings)
+                                .buttonStyle(.bordered)
+                                .accessibilityLabel(Text("前往设置以修复模型服务配置"))
+                                .accessibilityIdentifier("agent.followup.settings.\(turn.id)")
+                        case .none:
+                            EmptyView()
+                        }
                     }
                     if turn.isPeerComparison {
                         Text(verbatim: AgentFollowUpPresentation.crossSectionNotice)

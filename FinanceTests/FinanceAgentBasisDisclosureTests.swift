@@ -90,16 +90,53 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
     }
 
     func testSemanticIdentitiesLocalizeBasisTokensWithoutDisplayingMachineCodes() {
-        let identities = [
+        let identities: [AgentBasisSemanticIdentity] = [
+            .init(domain: .candleDirection, machineCode: "bull"),
+            .init(domain: .barType, machineCode: "outside_bull"),
+            .init(domain: .emaRelation, machineCode: "above"),
+            .init(domain: .insideSequence, machineCode: "iii"),
+            .init(domain: .microDouble, machineCode: "MDB"),
+            .init(domain: .gap, machineCode: "bull_gap"),
+            .init(domain: .breakoutDirection, machineCode: "both"),
+            .init(domain: .followThrough, machineCode: "failed"),
             AgentBasisSemanticIdentity(domain: .zone, machineCode: "upper_third"),
+            .init(domain: .swingStructure, machineCode: "HH+HL"),
+            .init(domain: .pivotKind, machineCode: "high"),
             AgentBasisSemanticIdentity(domain: .breakoutLevel, machineCode: "range_high"),
             AgentBasisSemanticIdentity(domain: .breakoutEvent, machineCode: "breakout"),
+            .init(domain: .hlCandidate, machineCode: "h3"),
+            .init(domain: .measuredMove, machineCode: "leg_down"),
         ]
         let rendered = identities.map(AgentBasisPresentation.semanticText)
-        XCTAssertEqual(rendered.count, 3)
+        XCTAssertEqual(rendered.count, 15)
         XCTAssertTrue(rendered.allSatisfy { !$0.isEmpty })
-        for token in ["upper_third", "range_high", "breakout"] {
+        for token in ["outside_bull", "bull_gap", "upper_third", "range_high", "leg_down"] {
             XCTAssertFalse(rendered.joined(separator: " ").contains(token))
+        }
+        XCTAssertEqual(
+            AgentBasisPresentation.semanticText(.init(domain: .zone, machineCode: "future_token")),
+            String(localized: "未知")
+        )
+        let trace = AgentBasisPresentation.humanized(
+            "normal_channel / range_high / output_normalization"
+        )
+        XCTAssertFalse(trace.contains("normal_channel"))
+        XCTAssertFalse(trace.contains("range_high"))
+        XCTAssertFalse(trace.contains("output_normalization"))
+    }
+
+    func testNoPlanAndBasisViewsUseOnlyDynamicTypeSemanticFonts() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for relative in [
+            "Finance/Agent/Views/AgentNoPlanCard.swift",
+            "Finance/Agent/Views/AgentBasisDisclosureView.swift",
+        ] {
+            let source = try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
+            XCTAssertFalse(source.contains("DesignTypography.text(size:"), relative)
+            XCTAssertFalse(source.contains("DesignTypography.number(size:"), relative)
+            XCTAssertTrue(source.contains("DesignTypography.text(."), relative)
         }
     }
 

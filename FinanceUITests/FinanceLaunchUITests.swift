@@ -1728,6 +1728,34 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agent.followup.chip.invalidation"].waitForExistence(timeout: 3))
     }
 
+    func testFollowUpNetworkFailureKeepsQuestionAndOffersRetryOnly() {
+        let app = launchFollowUpFailureJourney("network")
+        let error = app.descendants(matching: .any)["agent.followup.error.turn-1"]
+        XCTAssertTrue(error.waitForExistence(timeout: 6))
+        XCTAssertTrue(error.label.localizedCaseInsensitiveContains("follow-up request"))
+        XCTAssertTrue(app.buttons["agent.followup.retry.turn-1"].exists)
+        XCTAssertFalse(app.buttons["agent.followup.settings.turn-1"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["agent.followup.user-bubble.turn-1"].exists)
+    }
+
+    func testFollowUpAuthenticationFailureRoutesToSettingsWithoutRetry() {
+        let app = launchFollowUpFailureJourney("authentication")
+        let error = app.descendants(matching: .any)["agent.followup.error.turn-1"]
+        XCTAssertTrue(error.waitForExistence(timeout: 6))
+        XCTAssertTrue(error.label.localizedCaseInsensitiveContains("authentication"))
+        XCTAssertTrue(app.buttons["agent.followup.settings.turn-1"].exists)
+        XCTAssertFalse(app.buttons["agent.followup.retry.turn-1"].exists)
+    }
+
+    func testFollowUpUnrecoverableFailureExplainsNextStepWithoutAction() {
+        let app = launchFollowUpFailureJourney("unrecoverable")
+        let error = app.descendants(matching: .any)["agent.followup.error.turn-1"]
+        XCTAssertTrue(error.waitForExistence(timeout: 6))
+        XCTAssertTrue(error.label.localizedCaseInsensitiveContains("token budget"))
+        XCTAssertFalse(app.buttons["agent.followup.retry.turn-1"].exists)
+        XCTAssertFalse(app.buttons["agent.followup.settings.turn-1"].exists)
+    }
+
     func testEmptyBarsFailureKeepsFollowUpComposerDisabled() {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2078,6 +2106,52 @@ final class FinanceLaunchUITests: XCTestCase {
         assertMinimumTouchTarget(send)
     }
 
+    func testAgentAccessibilityTextSizeKeepsNoPlanAndBasisInsideWindow() {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+            "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000858"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            app.buttons["agent.confirm.accept"].tap()
+        }
+
+        let page = app.descendants(matching: .any)["agent.conversation.page"]
+        let noPlan = app.descendants(matching: .any)["agent.noplan.card"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(noPlan.waitForExistence(timeout: 16))
+        let window = app.windows.firstMatch
+        XCTAssertLessThanOrEqual(noPlan.frame.maxX, window.frame.maxX + 1)
+        XCTAssertGreaterThanOrEqual(noPlan.frame.minX, window.frame.minX - 1)
+
+        let disclosure = app.descendants(matching: .any)["agent.basis.disclosure"]
+        XCTAssertTrue(
+            disclosure.waitForExistence(timeout: 3)
+                || revealForCoordinateTap(disclosure, bySwiping: page, direction: .up, attempts: 8)
+        )
+        XCTAssertLessThanOrEqual(disclosure.frame.maxX, window.frame.maxX + 1)
+        XCTAssertGreaterThanOrEqual(disclosure.frame.minX, window.frame.minX - 1)
+        disclosure.tap()
+        let structure = app.descendants(matching: .any)["agent.basis.structure"]
+        XCTAssertTrue(
+            structure.waitForExistence(timeout: 3)
+                || revealForCoordinateTap(structure, bySwiping: page, direction: .up, attempts: 10)
+        )
+        XCTAssertLessThanOrEqual(structure.frame.maxX, window.frame.maxX + 1)
+        XCTAssertGreaterThanOrEqual(structure.frame.minX, window.frame.minX - 1)
+    }
+
     private func launchPaperAgentJourney(
         holdAnalysis: Bool = false,
         accessibilityTextSize: Bool = false
@@ -2106,6 +2180,38 @@ final class FinanceLaunchUITests: XCTestCase {
         let field = app.textFields["agent.followup.input"]
         if field.exists { return field }
         return app.textViews["agent.followup.input"]
+    }
+
+    private func launchFollowUpFailureJourney(_ failure: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FOLLOWUP_FAILURE"] = failure
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000001"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 16)
+        )
+        let input = followUpInput(in: app)
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        XCTAssertTrue(waitForEnabled(input, timeout: 4))
+        input.tap()
+        input.typeText("Explain the direction")
+        let send = app.buttons["agent.followup.send"]
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        return app
     }
 
     private func assertRootAgentCapsuleOpensCodeInput(

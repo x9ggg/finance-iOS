@@ -33,6 +33,40 @@ enum AgentDataQualityPresentation {
     }
 }
 
+enum AgentStage1DiagnosisPresentation {
+    static func cycle(_ identity: AgentStage1CyclePosition) -> String {
+        switch identity {
+        case .spike: return String(localized: "尖峰")
+        case .microChannel: return String(localized: "微型通道")
+        case .tightChannel: return String(localized: "窄通道")
+        case .normalChannel: return String(localized: "正常通道")
+        case .broadChannel: return String(localized: "宽通道")
+        case .trendingTradingRange: return String(localized: "趋势型震荡")
+        case .tradingRange: return String(localized: "震荡区间")
+        case .extremeTradingRange: return String(localized: "极端震荡")
+        case .unknown: return String(localized: "未知")
+        }
+    }
+
+    static func direction(_ identity: AgentStage1Direction) -> String {
+        switch identity {
+        case .bullish: return String(localized: "多头")
+        case .bearish: return String(localized: "空头")
+        case .neutral: return String(localized: "中性")
+        case .unknown: return String(localized: "未知")
+        }
+    }
+
+    static func phase(_ identity: AgentStage1MarketPhase) -> String {
+        switch identity {
+        case .stable: return String(localized: "稳定")
+        case .transitioning: return String(localized: "转换中")
+        case .trending: return String(localized: "趋势中")
+        case .unknown: return String(localized: "未知")
+        }
+    }
+}
+
 /// Owns cancellable work for a single visit to the analysis page.
 /// Keeping this at the View boundary makes leaving the destination the one
 /// lifecycle edge that cancels both the task and its streaming token.
@@ -282,7 +316,11 @@ struct AgentConversationView: View {
                                     suggestion: $0
                                 )
                             },
-                            onRetry: retryFollowUp
+                            onRetry: retryFollowUp,
+                            onSettings: {
+                                awaitingConfigurationRecovery = false
+                                showsAgentSettings = true
+                            }
                         )
                     }
                 }
@@ -352,26 +390,22 @@ struct AgentConversationView: View {
             Text("阶段一诊断结果")
                 .font(DesignTypography.text(.callout, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
-            if !model.cyclePosition.isEmpty {
-                Text(verbatim: String(
-                    format: String(localized: "周期 %@"),
-                    AgentBasisPresentation.humanized(model.cyclePosition)
-                ))
-                    .font(DesignTypography.number(.callout, weight: .medium))
-                    .foregroundStyle(DesignTokens.fg)
-            }
-            if !model.direction.isEmpty {
-                Text(verbatim: String(
-                    format: String(localized: "方向 %@"),
-                    AgentBasisPresentation.humanized(model.direction)
-                ))
-                    .font(DesignTypography.number(.callout, weight: .medium))
-                    .foregroundStyle(DesignTokens.fg)
-            }
-            if let phase = model.marketPhase, !phase.isEmpty {
+            Text(verbatim: String(
+                format: String(localized: "周期 %@"),
+                AgentStage1DiagnosisPresentation.cycle(model.cyclePosition)
+            ))
+                .font(DesignTypography.number(.callout, weight: .medium))
+                .foregroundStyle(DesignTokens.fg)
+            Text(verbatim: String(
+                format: String(localized: "方向 %@"),
+                AgentStage1DiagnosisPresentation.direction(model.direction)
+            ))
+                .font(DesignTypography.number(.callout, weight: .medium))
+                .foregroundStyle(DesignTokens.fg)
+            if let phase = model.marketPhase {
                 Text(verbatim: String(
                     format: String(localized: "阶段 %@"),
-                    AgentBasisPresentation.humanized(phase)
+                    AgentStage1DiagnosisPresentation.phase(phase)
                 ))
                     .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
@@ -413,7 +447,10 @@ struct AgentConversationView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("程序改写，共\(rewrites.count)项"))
+        .accessibilityLabel(Text(verbatim: String(
+            format: String(localized: "程序改写，共 %lld 项"),
+            Int64(rewrites.count)
+        )))
         .accessibilityIdentifier("agent.rewrite.list")
     }
 
@@ -697,8 +734,8 @@ struct AgentConversationView: View {
         guard !isFollowUpStreaming,
               let index = followUpTurns.firstIndex(where: { $0.id == turnID }) else { return }
         let turn = followUpTurns[index]
-        guard turn.failureMessage != nil else { return }
-        followUpTurns[index].failureMessage = nil
+        guard turn.failure?.recovery == .retry else { return }
+        followUpTurns[index].failure = nil
         followUpTurns[index].assistantText = ""
         sendFollowUp(turn.userText, isPeer: turn.isPeerComparison, existingTurnIndex: index)
     }
@@ -750,7 +787,7 @@ struct AgentConversationView: View {
                       self.followUpLifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex) {
                     followUpTurns[turnIndex].assistantText = reply.reply
-                    followUpTurns[turnIndex].failureMessage = nil
+                    followUpTurns[turnIndex].failure = nil
                 }
                 followUpStreaming = ""
                 isFollowUpStreaming = false
@@ -765,8 +802,9 @@ struct AgentConversationView: View {
             } catch {
                 guard generation == self.followUpGeneration,
                       self.followUpLifecycle.accepts(token) else { return }
-                if followUpTurns.indices.contains(turnIndex) {
-                    followUpTurns[turnIndex].failureMessage = error.localizedDescription
+                if followUpTurns.indices.contains(turnIndex),
+                   let failure = AgentFollowUpFailure.classify(error) {
+                    followUpTurns[turnIndex].failure = failure
                 }
                 followUpStreaming = ""
                 isFollowUpStreaming = false

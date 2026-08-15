@@ -25,10 +25,69 @@ struct AgentNoPlanSemanticModel: Equatable, Sendable {
     var detail: AgentNoPlanDetail
 }
 
+enum AgentStage1CyclePosition: Equatable, Sendable {
+    case spike
+    case microChannel
+    case tightChannel
+    case normalChannel
+    case broadChannel
+    case trendingTradingRange
+    case tradingRange
+    case extremeTradingRange
+    case unknown
+
+    init(machineCode: String) {
+        switch machineCode {
+        case "spike": self = .spike
+        case "micro_channel": self = .microChannel
+        case "tight_channel": self = .tightChannel
+        case "normal_channel": self = .normalChannel
+        case "broad_channel": self = .broadChannel
+        case "trending_tr": self = .trendingTradingRange
+        case "trading_range": self = .tradingRange
+        case "extreme_tr": self = .extremeTradingRange
+        default: self = .unknown
+        }
+    }
+}
+
+enum AgentStage1Direction: Equatable, Sendable {
+    case bullish
+    case bearish
+    case neutral
+    case unknown
+
+    init(machineCode: String) {
+        switch machineCode {
+        case "bullish": self = .bullish
+        case "bearish": self = .bearish
+        case "neutral": self = .neutral
+        default: self = .unknown
+        }
+    }
+}
+
+enum AgentStage1MarketPhase: Equatable, Sendable {
+    case stable
+    case transitioning
+    /// Retained for existing accepted fixture/output compatibility.
+    case trending
+    case unknown
+
+    init(machineCode: String) {
+        switch machineCode {
+        case "stable": self = .stable
+        case "transitioning": self = .transitioning
+        case "trending": self = .trending
+        default: self = .unknown
+        }
+    }
+}
+
 struct AgentStage1DiagnosisModel: Equatable, Sendable {
-    var cyclePosition: String
-    var direction: String
-    var marketPhase: String?
+    var cyclePosition: AgentStage1CyclePosition
+    var direction: AgentStage1Direction
+    var marketPhase: AgentStage1MarketPhase?
 }
 
 enum AgentProgramRewriteField: String, Equatable, Sendable {
@@ -134,13 +193,13 @@ enum AgentOutcomeProjection {
 
     static func diagnosis(from outcome: AnalysisOutcome) -> AgentStage1DiagnosisModel? {
         guard let stage1 = outcome.stage1 else { return nil }
-        let cycle = stage1["cycle_position"].stringValue ?? ""
-        let direction = stage1["direction"].stringValue ?? ""
-        guard !cycle.isEmpty || !direction.isEmpty else { return nil }
+        let cycleCode = stage1["cycle_position"].stringValue
+        let directionCode = stage1["direction"].stringValue
+        guard cycleCode != nil || directionCode != nil else { return nil }
         return AgentStage1DiagnosisModel(
-            cyclePosition: cycle,
-            direction: direction,
-            marketPhase: stage1["market_phase"].stringValue
+            cyclePosition: AgentStage1CyclePosition(machineCode: cycleCode ?? ""),
+            direction: AgentStage1Direction(machineCode: directionCode ?? ""),
+            marketPhase: stage1["market_phase"].stringValue.map(AgentStage1MarketPhase.init(machineCode:))
         )
     }
 

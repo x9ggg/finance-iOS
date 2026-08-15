@@ -226,14 +226,43 @@ enum AgentBasisPresentation {
 
     static func humanized(_ text: String) -> String {
         let replacements: [(String, String)] = [
+            ("outside_bull", semanticText(.init(domain: .barType, machineCode: "outside_bull"))),
+            ("outside_bear", semanticText(.init(domain: .barType, machineCode: "outside_bear"))),
+            ("trend_bull", semanticText(.init(domain: .barType, machineCode: "trend_bull"))),
+            ("trend_bear", semanticText(.init(domain: .barType, machineCode: "trend_bear"))),
             ("upper_third", semanticText(.init(domain: .zone, machineCode: "upper_third"))),
             ("middle_third", semanticText(.init(domain: .zone, machineCode: "middle_third"))),
             ("lower_third", semanticText(.init(domain: .zone, machineCode: "lower_third"))),
+            ("normal_channel", String(localized: "正常通道")),
+            ("micro_channel", String(localized: "微型通道")),
+            ("tight_channel", String(localized: "窄通道")),
+            ("broad_channel", String(localized: "宽通道")),
+            ("trending_tr", String(localized: "趋势型震荡")),
+            ("trading_range", String(localized: "震荡区间")),
+            ("extreme_tr", String(localized: "极端震荡")),
+            ("bull_gap", semanticText(.init(domain: .gap, machineCode: "bull_gap"))),
+            ("bear_gap", semanticText(.init(domain: .gap, machineCode: "bear_gap"))),
             ("range_high", semanticText(.init(domain: .breakoutLevel, machineCode: "range_high"))),
             ("range_low", semanticText(.init(domain: .breakoutLevel, machineCode: "range_low"))),
-            ("breakout", semanticText(.init(domain: .breakoutEvent, machineCode: "breakout"))),
+            ("range_up", semanticText(.init(domain: .measuredMove, machineCode: "range_up"))),
+            ("range_down", semanticText(.init(domain: .measuredMove, machineCode: "range_down"))),
+            ("leg_up", semanticText(.init(domain: .measuredMove, machineCode: "leg_up"))),
+            ("leg_down", semanticText(.init(domain: .measuredMove, machineCode: "leg_down"))),
+            ("bullish", String(localized: "多头")),
+            ("bearish", String(localized: "空头")),
+            ("neutral", String(localized: "中性")),
+            ("transitioning", String(localized: "转换中")),
+            ("trending", String(localized: "趋势中")),
+            ("stable", String(localized: "稳定")),
         ]
-        return replacements.reduce(text) { result, item in result.replacingOccurrences(of: item.0, with: item.1) }
+        let rendered = replacements.reduce(text) {
+            $0.replacingOccurrences(of: $1.0, with: $1.1)
+        }
+        return rendered.replacingOccurrences(
+            of: #"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b"#,
+            with: String(localized: "内部状态"),
+            options: .regularExpression
+        )
     }
 
     private static func price(_ value: Double) -> String { String(format: "%.4f", value) }
@@ -253,11 +282,11 @@ struct AgentBasisDisclosureView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text("分析依据")
-                    .font(DesignTypography.text(size: 13, weight: .semibold))
+                    .font(DesignTypography.text(.callout, weight: .semibold))
                     .foregroundStyle(DesignTokens.fg)
                 Spacer()
                 Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                    .font(DesignTypography.text(size: 11, weight: .semibold))
+                    .font(DesignTypography.text(.caption2, weight: .semibold))
                     .foregroundStyle(DesignTokens.fg3)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -299,7 +328,7 @@ struct AgentBasisDisclosureView: View {
     private func tableSection(title: LocalizedStringKey, identifier: String, table: AgentBasisTableModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .font(DesignTypography.text(.caption, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
             AgentBasisWideTable(model: table, width: contentWidth, identifier: identifier)
         }
@@ -308,18 +337,18 @@ struct AgentBasisDisclosureView: View {
     private var structureSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("结构辅助块")
-                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .font(DesignTypography.text(.caption, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
                 .padding(.bottom, 6)
             ForEach(Array(model.structure.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { AppHairlineDivider() }
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(verbatim: AgentBasisPresentation.factTitle(row.kind))
-                        .font(DesignTypography.text(size: 11, weight: .regular))
+                        .font(DesignTypography.text(.caption2, weight: .regular))
                         .foregroundStyle(DesignTokens.fg3)
                     Spacer(minLength: 8)
                     Text(verbatim: AgentBasisPresentation.factText(row))
-                        .font(DesignTypography.number(size: 11, weight: .medium))
+                        .font(DesignTypography.number(.caption2, weight: .medium))
                         .foregroundStyle(signedColor(row.signedValue))
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
@@ -343,12 +372,12 @@ struct AgentBasisDisclosureView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .font(DesignTypography.text(.caption, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
                 .padding(.bottom, 6)
             if nodes.isEmpty {
                 Text(empty)
-                    .font(DesignTypography.text(size: 11, weight: .regular))
+                    .font(DesignTypography.text(.caption2, weight: .regular))
                     .foregroundStyle(DesignTokens.fg3)
                     .padding(.vertical, 5)
             } else {
@@ -372,7 +401,7 @@ private struct AgentBasisTraceRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Text(node.isProgramFilled ? "程序" : "模型")
-                .font(DesignTypography.text(size: 10, weight: .semibold))
+                .font(DesignTypography.text(.caption2, weight: .semibold))
                 .foregroundStyle(node.isProgramFilled ? DesignTokens.acc : DesignTokens.fg2)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
@@ -381,29 +410,29 @@ private struct AgentBasisTraceRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(node.nodeId)
-                    .font(DesignTypography.number(size: 11, weight: .semibold))
+                    .font(DesignTypography.number(.caption2, weight: .semibold))
                     .foregroundStyle(DesignTokens.fg)
                 if !node.question.isEmpty {
                     Text(verbatim: AgentBasisPresentation.humanized(node.question))
-                        .font(DesignTypography.text(size: 11, weight: .regular))
+                        .font(DesignTypography.text(.caption2, weight: .regular))
                         .foregroundStyle(DesignTokens.fg)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !node.answer.isEmpty {
                     Text(verbatim: AgentBasisPresentation.humanized(node.answer))
-                        .font(DesignTypography.number(size: 11, weight: .medium))
+                        .font(DesignTypography.number(.caption2, weight: .medium))
                         .foregroundStyle(DesignTokens.fg)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !node.reason.isEmpty {
                     Text(verbatim: AgentBasisPresentation.humanized(node.reason))
-                        .font(DesignTypography.text(size: 11, weight: .regular))
+                        .font(DesignTypography.text(.caption2, weight: .regular))
                         .foregroundStyle(DesignTokens.fg3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !node.barRange.isEmpty {
                     Text(verbatim: AgentBasisPresentation.humanized(node.barRange))
-                        .font(DesignTypography.number(size: 11, weight: .medium))
+                        .font(DesignTypography.number(.caption2, weight: .medium))
                         .foregroundStyle(DesignTokens.fg2)
                 }
             }
@@ -461,7 +490,7 @@ private struct AgentBasisWideTable: View {
         HStack(alignment: .center, spacing: 8) {
             ForEach(model.columns, id: \.id) { column in
                 Text(verbatim: AgentBasisPresentation.columnTitle(column.kind))
-                    .font(DesignTypography.text(size: 10, weight: .semibold))
+                    .font(DesignTypography.text(.caption2, weight: .semibold))
                     .foregroundStyle(DesignTokens.fg3)
                     .frame(
                         minWidth: AgentBasisPresentation.columnWidth(column.kind),
@@ -478,7 +507,7 @@ private struct AgentBasisWideTable: View {
         HStack(alignment: .center, spacing: 8) {
             ForEach(Array(zip(model.columns, row)), id: \.0.id) { column, cell in
                 Text(verbatim: AgentBasisPresentation.cellText(cell, column: column.kind))
-                    .font(DesignTypography.number(size: 11, weight: .medium))
+                    .font(DesignTypography.number(.caption2, weight: .medium))
                     .foregroundStyle(signedColor(cell.signedValue))
                     .frame(
                         minWidth: AgentBasisPresentation.columnWidth(column.kind),

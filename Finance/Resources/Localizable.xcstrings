@@ -1527,6 +1527,12 @@
             "state": "translated",
             "value": "Analysis pipeline"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分析管线"
+          }
         }
       }
     },
@@ -3590,6 +3596,12 @@
             "state": "translated",
             "value": "Local feature computation"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地特征计算"
+          }
         }
       }
     },
@@ -3745,6 +3757,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model service setup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型服务配置"
           }
         }
       }
@@ -5121,6 +5139,12 @@
             "state": "translated",
             "value": "Read daily candles"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取日 K"
+          }
         }
       }
     },
@@ -5560,6 +5584,12 @@
             "state": "translated",
             "value": "Retry"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
         }
       }
     },
@@ -5610,6 +5640,12 @@
             "state": "translated",
             "value": "Stage 1"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阶段一"
+          }
         }
       }
     },
@@ -5619,6 +5655,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stage 2"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阶段二"
           }
         }
       }
@@ -5823,6 +5865,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型"
           }
         }
       }
@@ -6584,6 +6632,12 @@
             "state": "translated",
             "value": "Reference plan · not executable · not linked to paper trading"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参考计划 · 不可执行 · 与模拟盘不联动"
+          }
         }
       }
     },
@@ -6593,6 +6647,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This conclusion is produced by program rules and a large language model. It is for reference only, is not investment advice, is not executable, and is not linked to the paper-trading account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本结论由程序规则与大模型共同生成，仅供参考，不构成投资建议，不可执行，与模拟盘账户无任何联动。"
           }
         }
       }
@@ -6744,6 +6804,12 @@
             "state": "translated",
             "value": "Stage-1 diagnosis"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阶段一诊断结果"
+          }
         }
       }
     },
@@ -6753,6 +6819,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cycle %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周期 %@"
           }
         }
       }
@@ -6764,6 +6836,12 @@
             "state": "translated",
             "value": "Direction %@"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方向 %@"
+          }
         }
       }
     },
@@ -6774,6 +6852,12 @@
             "state": "translated",
             "value": "Phase %@"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阶段 %@"
+          }
         }
       }
     },
@@ -6783,6 +6867,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Program rewrites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "程序改写"
           }
         }
       }
@@ -6813,6 +6903,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Analysis basis"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分析依据"
           }
         }
       }
@@ -6883,6 +6979,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Structural block"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结构辅助块"
           }
         }
       }
@@ -7723,7 +7825,37 @@
     "程序投票的方向依据是什么？": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "What supports the program's directional vote?" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "程序投票的方向依据是什么？" } } } },
     "结构失效位在哪，破了意味着什么？": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Where is the structural invalidation level, and what would a break mean?" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "结构失效位在哪，破了意味着什么？" } } } },
     "和同业比，这只股票算强还是弱？": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Is this stock strong or weak compared with its peers?" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "和同业比，这只股票算强还是弱？" } } } },
-    "最近几根 K 线的逐棒几何怎么读？": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "How should I read the bar-by-bar geometry of the latest candles?" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近几根 K 线的逐棒几何怎么读？" } } } }
+    "最近几根 K 线的逐棒几何怎么读？": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "How should I read the bar-by-bar geometry of the latest candles?" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近几根 K 线的逐棒几何怎么读？" } } } },
+    "分析管线，5个步骤": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Analysis pipeline, 5 steps" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "分析管线，5个步骤" } } } },
+    "前往设置": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Settings" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往设置" } } } },
+    "前往设置以修复模型服务配置": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Settings to fix the model service configuration" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往设置以修复模型服务配置" } } } },
+    "参考计划说明": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Reference plan information" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "参考计划说明" } } } },
+    "程序改写，共 %lld 项": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%lld program rewrites" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "程序改写，共 %lld 项" } } } },
+    "尖峰": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Spike" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "尖峰" } } } },
+    "微型通道": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Micro channel" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "微型通道" } } } },
+    "窄通道": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Tight channel" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "窄通道" } } } },
+    "正常通道": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Normal channel" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "正常通道" } } } },
+    "宽通道": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Broad channel" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "宽通道" } } } },
+    "趋势型震荡": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Trending trading range" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "趋势型震荡" } } } },
+    "震荡区间": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Trading range" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "震荡区间" } } } },
+    "极端震荡": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Extreme trading range" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "极端震荡" } } } },
+    "多头": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Bullish" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "多头" } } } },
+    "空头": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Bearish" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "空头" } } } },
+    "中性": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Neutral" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "中性" } } } },
+    "稳定": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Stable" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "稳定" } } } },
+    "转换中": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Transitioning" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "转换中" } } } },
+    "趋势中": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Trending" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "趋势中" } } } },
+    "内部状态": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Internal state" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "内部状态" } } } },
+    "追问请求未能完成": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The follow-up request could not be completed" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "追问请求未能完成" } } } },
+    "追问请求已超时": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The follow-up request timed out" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "追问请求已超时" } } } },
+    "追问服务拒绝了认证": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The follow-up service rejected authentication" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "追问服务拒绝了认证" } } } },
+    "模型服务配置需要修复": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The model service configuration needs attention" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型服务配置需要修复" } } } },
+    "追问服务输出无法解析": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The follow-up service output could not be parsed" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "追问服务输出无法解析" } } } },
+    "本次追问的 token 预算不足": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "This follow-up does not have enough token budget" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "本次追问的 token 预算不足" } } } },
+    "追问服务返回了无法恢复的错误": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The follow-up service returned an unrecoverable error" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "追问服务返回了无法恢复的错误" } } } },
+    "请检查网络后重试追问；已发送的问题会保留。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Check the network and retry the follow-up; the sent question will be kept." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请检查网络后重试追问；已发送的问题会保留。" } } } },
+    "请前往设置检查服务地址、API Key 或额度。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Settings to check the service address, API key, or quota." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请前往设置检查服务地址、API Key 或额度。" } } } },
+    "请稍后重新提问。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Ask again later." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请稍后重新提问。" } } } }
   },
   "version": "1.0"
 }

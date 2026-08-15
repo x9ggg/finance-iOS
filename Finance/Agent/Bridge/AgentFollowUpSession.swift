@@ -1,5 +1,125 @@
 import Foundation
 
+enum AgentFollowUpFailureCategory: String, Sendable, Equatable {
+    case network
+    case contract
+    case authentication
+    case configuration
+    case quota
+    case unrecoverable
+}
+
+enum AgentFollowUpFailureReason: String, Sendable, Equatable {
+    case networkUnavailable
+    case requestTimedOut
+    case authenticationRejected
+    case invalidConfiguration
+    case contractExhausted
+    case quotaExhausted
+    case tokenBudgetExhausted
+    case unexpected
+}
+
+enum AgentFollowUpFailureRecovery: Sendable, Equatable {
+    case retry
+    case settings
+    case none
+}
+
+/// Follow-up failures are classified once at the model boundary. Views receive
+/// only a closed category/recovery contract and never inspect or display raw
+/// provider text. Cancellation deliberately produces no user-visible failure.
+struct AgentFollowUpFailure: Sendable, Equatable {
+    let category: AgentFollowUpFailureCategory
+    let reason: AgentFollowUpFailureReason
+    let recovery: AgentFollowUpFailureRecovery
+
+    static func classify(_ error: Error) -> AgentFollowUpFailure? {
+        if error is CancellationError { return nil }
+        if error is DecodingError {
+            return AgentFollowUpFailure(
+                category: .contract,
+                reason: .contractExhausted,
+                recovery: .retry
+            )
+        }
+        guard let error = error as? LLMError else {
+            return AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none
+            )
+        }
+        switch error {
+        case .cancelled:
+            return nil
+        case .http(let status, _):
+            switch status {
+            case 401, 403:
+                return AgentFollowUpFailure(
+                    category: .authentication,
+                    reason: .authenticationRejected,
+                    recovery: .settings
+                )
+            case 402:
+                return AgentFollowUpFailure(
+                    category: .quota,
+                    reason: .quotaExhausted,
+                    recovery: .settings
+                )
+            case 404:
+                return AgentFollowUpFailure(
+                    category: .configuration,
+                    reason: .invalidConfiguration,
+                    recovery: .settings
+                )
+            case 408:
+                return AgentFollowUpFailure(
+                    category: .network,
+                    reason: .requestTimedOut,
+                    recovery: .retry
+                )
+            case 429, 500...599:
+                return AgentFollowUpFailure(
+                    category: .network,
+                    reason: .networkUnavailable,
+                    recovery: .retry
+                )
+            default:
+                return AgentFollowUpFailure(
+                    category: .unrecoverable,
+                    reason: .unexpected,
+                    recovery: .none
+                )
+            }
+        case .quotaExhausted:
+            return AgentFollowUpFailure(
+                category: .quota,
+                reason: .quotaExhausted,
+                recovery: .settings
+            )
+        case .badURL:
+            return AgentFollowUpFailure(
+                category: .configuration,
+                reason: .invalidConfiguration,
+                recovery: .settings
+            )
+        case .transport:
+            return AgentFollowUpFailure(
+                category: .network,
+                reason: .networkUnavailable,
+                recovery: .retry
+            )
+        case .trackingTokenBudgetInsufficient:
+            return AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .tokenBudgetExhausted,
+                recovery: .none
+            )
+        }
+    }
+}
+
 /// Memory-only follow-up turns; never calls PendingWriter.
 actor AgentFollowUpSession {
     private let record: JSONValue

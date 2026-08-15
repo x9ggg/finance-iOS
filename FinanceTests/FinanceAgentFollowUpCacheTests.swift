@@ -117,6 +117,50 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(unrecoverable.recovery, .none)
     }
 
+    func testFollowUpFailuresExposeOnlyTypedAllowedRecoveryActions() throws {
+        let network = try XCTUnwrap(AgentFollowUpFailure.classify(LLMError.transport("offline")))
+        let timeout = try XCTUnwrap(AgentFollowUpFailure.classify(LLMError.http(status: 408, body: "timeout")))
+        let contract = try XCTUnwrap(AgentFollowUpFailure.classify(
+            DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "invalid payload"))
+        ))
+        let authentication = try XCTUnwrap(AgentFollowUpFailure.classify(
+            LLMError.http(status: 401, body: "invalid key")
+        ))
+        let configuration = try XCTUnwrap(AgentFollowUpFailure.classify(LLMError.badURL("not-a-url")))
+        let quota = try XCTUnwrap(AgentFollowUpFailure.classify(LLMError.quotaExhausted("quota")))
+        let unrecoverable = try XCTUnwrap(AgentFollowUpFailure.classify(
+            LLMError.trackingTokenBudgetInsufficient("budget")
+        ))
+
+        XCTAssertEqual(network, .init(category: .network, reason: .networkUnavailable, recovery: .retry))
+        XCTAssertEqual(timeout, .init(category: .network, reason: .requestTimedOut, recovery: .retry))
+        XCTAssertEqual(contract, .init(category: .contract, reason: .contractExhausted, recovery: .retry))
+        XCTAssertEqual(authentication.recovery, .settings)
+        XCTAssertEqual(authentication.category, .authentication)
+        XCTAssertEqual(configuration.recovery, .settings)
+        XCTAssertEqual(configuration.category, .configuration)
+        XCTAssertEqual(quota.recovery, .settings)
+        XCTAssertEqual(unrecoverable.recovery, .none)
+        XCTAssertNil(AgentFollowUpFailure.classify(LLMError.cancelled))
+        XCTAssertNil(AgentFollowUpFailure.classify(CancellationError()))
+    }
+
+    func testStageOneDiagnosisUsesClosedIdentitiesAndLocalizedHumanSemantics() throws {
+        let outcome = AnalysisOutcome(stage1: .object([
+            "cycle_position": .string("normal_channel"),
+            "direction": .string("bearish"),
+            "market_phase": .string("trending"),
+        ]))
+        let diagnosis = try XCTUnwrap(AgentNoPlanPresentation.diagnosis(from: outcome))
+        XCTAssertEqual(diagnosis.cyclePosition, .normalChannel)
+        XCTAssertEqual(diagnosis.direction, .bearish)
+        XCTAssertEqual(diagnosis.marketPhase, .trending)
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition), String(localized: "正常通道"))
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.direction(diagnosis.direction), String(localized: "空头"))
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.phase(try XCTUnwrap(diagnosis.marketPhase)), String(localized: "趋势中"))
+        XCTAssertFalse(AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition).contains("normal_channel"))
+    }
+
     func testEnglishAnalysisChromeUsesCatalogTranslations() {
         let englishURL = try! XCTUnwrap(Bundle.main.url(forResource: "en", withExtension: "lproj"))
         let english = try! XCTUnwrap(Bundle(url: englishURL))
@@ -124,6 +168,12 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             english.localizedString(forKey: key, value: nil, table: "Localizable")
         }
         XCTAssertEqual(localized("分析管线"), "Analysis pipeline")
+        XCTAssertEqual(localized("分析管线，5个步骤"), "Analysis pipeline, 5 steps")
+        XCTAssertEqual(localized("前往设置"), "Open Settings")
+        XCTAssertEqual(
+            localized("前往设置以修复模型服务配置"),
+            "Open Settings to fix the model service configuration"
+        )
         XCTAssertEqual(localized("本地指标摘要"), "Local metrics summary")
         XCTAssertEqual(localized("区位"), "Zone")
         XCTAssertEqual(localized("用户消息：%@"), "User message: %@")
@@ -151,6 +201,10 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             localized("模型输出在重试后仍不符合契约"),
             "The model output still violates the contract after retries"
         )
+        XCTAssertEqual(localized("正常通道"), "Normal channel")
+        XCTAssertEqual(localized("趋势中"), "Trending")
+        XCTAssertEqual(localized("程序改写，共 %lld 项"), "%lld program rewrites")
+        XCTAssertEqual(localized("参考计划说明"), "Reference plan information")
     }
 
     func testFinishedRunPublishesCompletedFiveStepProgress() async throws {

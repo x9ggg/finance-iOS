@@ -68,7 +68,24 @@ enum AgentUITestFixtures {
     }
 
     static func makeFollowUpReplayClient(for security: SecurityID) -> AgentReplayStreamingClient {
-        AgentReplayStreamingClient(replies: [
+        switch ProcessInfo.processInfo.environment["UITEST_AGENT_FOLLOWUP_FAILURE"] {
+        case "network":
+            return AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(error: .transport("fixture offline")),
+                AgentScriptedLLMReply(content: "夹具回复：网络恢复后追问成功。"),
+            ])
+        case "authentication":
+            return AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(error: .http(status: 401, body: "fixture invalid key")),
+            ])
+        case "unrecoverable":
+            return AgentReplayStreamingClient(replies: [
+                AgentScriptedLLMReply(error: .trackingTokenBudgetInsufficient("fixture budget")),
+            ])
+        default:
+            break
+        }
+        return AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(
                 content: "夹具回复：方向依据来自均线斜率与通道结构。",
                 chunks: ["夹具回复：方向依据来自均线斜率", "与通道结构。"],
