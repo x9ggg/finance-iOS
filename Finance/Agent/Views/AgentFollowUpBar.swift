@@ -219,7 +219,10 @@ struct AgentFollowUpTranscript: View {
     }
 
     private var bubbleMaxWidth: CGFloat {
-        dynamicTypeSize.isAccessibilitySize ? .infinity : 300
+        // Keep the transcript bubbles narrower than the page at every text size.
+        // A finite cap still lets accessibility text wrap while preventing the
+        // trailing HStack from expanding the bubble to the full viewport.
+        300
     }
 
     private var suggestionColumns: [GridItem] {
