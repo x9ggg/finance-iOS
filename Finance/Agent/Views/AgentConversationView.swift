@@ -530,20 +530,21 @@ struct AgentConversationView: View {
     private func runAnalysis(generation: Int, token: CancelToken) async {
         let retry = retryArtifacts
         let core = agentSettings.coreSettings()
+        let lifecycle = analysisLifecycle
         let callbacks = StreamCallbacks(
             onEvent: { event in
-                guard self.analysisLifecycle.accepts(token) else { return }
+                guard lifecycle.accepts(token) else { return }
                 Task { @MainActor in
-                    guard self.analysisLifecycle.accepts(token) else { return }
+                    guard lifecycle.accepts(token) else { return }
                     apply(event, generation: generation)
                 }
             },
             onContentToken: { stage, chunk in
                 guard stage == .stage2 else { return }
-                guard self.analysisLifecycle.accepts(token) else { return }
+                guard lifecycle.accepts(token) else { return }
                 Task { @MainActor in
                     guard generation == runGeneration,
-                          self.analysisLifecycle.accepts(token) else { return }
+                          lifecycle.accepts(token) else { return }
                     streamText += chunk
                 }
             },
@@ -551,7 +552,7 @@ struct AgentConversationView: View {
                 Task { @MainActor in
                     guard generation == runGeneration,
                           round.stage == .stage2,
-                          self.analysisLifecycle.accepts(token) else { return }
+                          lifecycle.accepts(token) else { return }
                     stage2RawResponse = round.rawResponse
                 }
             }
@@ -588,14 +589,14 @@ struct AgentConversationView: View {
             onProgress: { next in
                 Task { @MainActor in
                     guard generation == runGeneration,
-                          self.analysisLifecycle.accepts(token) else { return }
+                          lifecycle.accepts(token) else { return }
                     pipelineProgress = next
                 }
             },
             onLocalFeatures: { snapshot in
                 Task { @MainActor in
                     guard generation == runGeneration,
-                          self.analysisLifecycle.accepts(token) else { return }
+                          lifecycle.accepts(token) else { return }
                     // Capture the validated snapshot at the generation-safe
                     // local-feature seam. Model-boundary retries can now
                     // reuse it without touching the Repository.
@@ -786,6 +787,7 @@ struct AgentConversationView: View {
             turnIndex = followUpTurns.count - 1
         }
         let session = existingOrNewFollowUpSession()
+        let lifecycle = followUpLifecycle
         let task = followUpLifecycle.start { [self] token in
             do {
                 let reply = try await session.send(
@@ -793,16 +795,16 @@ struct AgentConversationView: View {
                     cancel: token,
                     onReasoning: { _ in },
                     onContent: { chunk in
-                        guard self.followUpLifecycle.accepts(token) else { return }
+                        guard lifecycle.accepts(token) else { return }
                         Task { @MainActor in
                             guard generation == self.followUpGeneration,
-                                  self.followUpLifecycle.accepts(token) else { return }
+                                  lifecycle.accepts(token) else { return }
                             followUpStreaming += chunk
                         }
                     }
                 )
                 guard generation == self.followUpGeneration,
-                      self.followUpLifecycle.accepts(token) else { return }
+                      lifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex) {
                     followUpTurns[turnIndex].assistantText = reply.reply
                     followUpTurns[turnIndex].failure = nil
@@ -811,15 +813,15 @@ struct AgentConversationView: View {
                 isFollowUpStreaming = false
             } catch is CancellationError {
                 guard generation == self.followUpGeneration,
-                      self.followUpLifecycle.accepts(token) else { return }
+                      lifecycle.accepts(token) else { return }
                 isFollowUpStreaming = false
             } catch LLMError.cancelled {
                 guard generation == self.followUpGeneration,
-                      self.followUpLifecycle.accepts(token) else { return }
+                      lifecycle.accepts(token) else { return }
                 isFollowUpStreaming = false
             } catch {
                 guard generation == self.followUpGeneration,
-                      self.followUpLifecycle.accepts(token) else { return }
+                      lifecycle.accepts(token) else { return }
                 if followUpTurns.indices.contains(turnIndex),
                    let failure = AgentFollowUpFailure.classify(error) {
                     followUpTurns[turnIndex].failure = failure

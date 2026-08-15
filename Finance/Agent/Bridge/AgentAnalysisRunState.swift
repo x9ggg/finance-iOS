@@ -75,10 +75,11 @@ final class AgentStage2RetryClient: LLMStreamingClient, @unchecked Sendable {
         onReasoning: @escaping @Sendable (String) -> Void,
         onContent: @escaping @Sendable (String) -> Void
     ) async throws -> AIReply {
-        lock.lock()
-        let shouldSupply = !suppliedStage1
-        if shouldSupply { suppliedStage1 = true }
-        lock.unlock()
+        let shouldSupply = lock.withLock {
+            guard !suppliedStage1 else { return false }
+            suppliedStage1 = true
+            return true
+        }
         guard shouldSupply else {
             return try await wrapped.streamChat(
                 messages: messages, provider: provider, cancel: cancel,
@@ -315,7 +316,7 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 boundary: .dailyKline,
                 cause: classification.repositoryCause
             )
-        case .http(let status, _):
+        case .http:
             switch AgentBridgeFailureClassifier.disposition(for: classification) {
             case .network(let networkReason):
                 return network(

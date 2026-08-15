@@ -19,16 +19,14 @@ final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable 
     }
 
     var callCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return recordedMessages.count
+        lock.withLock { recordedMessages.count }
     }
 
     func recordedUserTexts(at callIndex: Int) -> [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        guard recordedMessages.indices.contains(callIndex) else { return [] }
-        return recordedMessages[callIndex].filter { $0.role == "user" }.map(\.content)
+        lock.withLock {
+            guard recordedMessages.indices.contains(callIndex) else { return [] }
+            return recordedMessages[callIndex].filter { $0.role == "user" }.map(\.content)
+        }
     }
 
     func streamChat(
@@ -38,10 +36,10 @@ final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable 
         onReasoning: @escaping @Sendable (String) -> Void,
         onContent: @escaping @Sendable (String) -> Void
     ) async throws -> AIReply {
-        lock.lock()
-        recordedMessages.append(messages)
-        let reply = remaining.isEmpty ? nil : remaining.removeFirst()
-        lock.unlock()
+        let reply = lock.withLock {
+            recordedMessages.append(messages)
+            return remaining.isEmpty ? nil : remaining.removeFirst()
+        }
 
         if cancel.isCancelled { throw LLMError.cancelled }
         guard let reply else { throw LLMError.transport("replay exhausted") }

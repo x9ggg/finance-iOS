@@ -714,6 +714,44 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(client.callCount, 2)
     }
 
+    func testStageTwoRetrySuppliesRetainedStageOneOnceBeforeForwarding() async throws {
+        let retainedStageOne = JSONValue.object([
+            "gate_result": .string("proceed"),
+            "diagnosis": .string("retained-stage-one"),
+        ])
+        let wrapped = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: "wrapped-stage-two"),
+        ])
+        let client = AgentStage2RetryClient(wrapped: wrapped, stage1: retainedStageOne)
+        let firstChunks = StreamChunkCollector()
+        let secondChunks = StreamChunkCollector()
+
+        let first = try await client.streamChat(
+            messages: [ChatMessage(role: "user", content: "stage-one-request")],
+            provider: coreSettings().provider,
+            cancel: CancelToken(),
+            onReasoning: { _ in },
+            onContent: { firstChunks.append($0) }
+        )
+
+        XCTAssertEqual(try JSONValue.parse(first.content), retainedStageOne)
+        XCTAssertEqual(firstChunks.values.joined(), first.content)
+        XCTAssertEqual(wrapped.callCount, 0)
+
+        let second = try await client.streamChat(
+            messages: [ChatMessage(role: "user", content: "stage-two-request")],
+            provider: coreSettings().provider,
+            cancel: CancelToken(),
+            onReasoning: { _ in },
+            onContent: { secondChunks.append($0) }
+        )
+
+        XCTAssertEqual(second.content, "wrapped-stage-two")
+        XCTAssertEqual(secondChunks.values.joined(), "wrapped-stage-two")
+        XCTAssertEqual(wrapped.callCount, 1)
+        XCTAssertEqual(wrapped.recordedUserTexts(at: 0), ["stage-two-request"])
+    }
+
     func testRepositoryNetworkCancellationFinishesSilently() async {
         let result = await AgentAnalysisRunner.run(
             settings: coreSettings(),
@@ -1114,15 +1152,15 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         let pending = AgentCorePaths.recordsPendingDir
         let before = followupFiles(in: pending)
-        var streamed = ""
+        let streamed = StreamChunkCollector()
         let reply = try await session.send(
             userText: AgentFollowUpPresentation.text(.direction),
             cancel: CancelToken(),
             onReasoning: { _ in },
-            onContent: { streamed += $0 }
+            onContent: { streamed.append($0) }
         )
         XCTAssertEqual(reply.reply, "方向由五信号投票裁定。")
-        XCTAssertEqual(streamed, "方向由五信号投票裁定。")
+        XCTAssertEqual(streamed.values.joined(), "方向由五信号投票裁定。")
         XCTAssertEqual(client.callCount, 1)
         let payload = client.recordedUserTexts(at: 0).joined(separator: "\n")
         XCTAssertTrue(payload.contains(identity.barsFingerprint), payload)

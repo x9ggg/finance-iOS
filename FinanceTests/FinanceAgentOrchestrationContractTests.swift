@@ -577,6 +577,36 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         var rounds: [AnalysisRound]
     }
 
+    private final class SubmitCapture: @unchecked Sendable {
+        private let lock = NSLock()
+        private var eventNames: [String] = []
+        private var stage2Tokens: [String] = []
+        private var rounds: [AnalysisRound] = []
+
+        func appendEvent(_ name: String) {
+            lock.withLock { eventNames.append(name) }
+        }
+
+        func appendStageTwoToken(_ chunk: String) {
+            lock.withLock { stage2Tokens.append(chunk) }
+        }
+
+        func appendRound(_ round: AnalysisRound) {
+            lock.withLock { rounds.append(round) }
+        }
+
+        func result(outcome: AnalysisOutcome) -> SubmitResult {
+            lock.withLock {
+                SubmitResult(
+                    outcome: outcome,
+                    eventNames: eventNames,
+                    stage2Tokens: stage2Tokens,
+                    rounds: rounds
+                )
+            }
+        }
+    }
+
     private func assertContractRetry(
         firstContent: String,
         expectedCategoryHint: String,
@@ -625,26 +655,17 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         client: AgentReplayStreamingClient,
         cancel: CancelToken = CancelToken()
     ) async -> SubmitResult {
-        let lock = NSLock()
-        var eventNames: [String] = []
-        var stage2Tokens: [String] = []
-        var rounds: [AnalysisRound] = []
+        let capture = SubmitCapture()
         let callbacks = StreamCallbacks(
             onEvent: { event in
-                lock.lock()
-                eventNames.append(Self.name(of: event))
-                lock.unlock()
+                capture.appendEvent(Self.name(of: event))
             },
             onContentToken: { stage, chunk in
                 guard stage == .stage2 else { return }
-                lock.lock()
-                stage2Tokens.append(chunk)
-                lock.unlock()
+                capture.appendStageTwoToken(chunk)
             },
             onRoundRecorded: { round in
-                lock.lock()
-                rounds.append(round)
-                lock.unlock()
+                capture.appendRound(round)
             }
         )
         let orchestrator = TwoStageOrchestrator(client: client, traceDirectory: traceDirectory)
@@ -654,17 +675,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             cancel: cancel,
             callbacks: callbacks
         )
-        lock.lock()
-        let capturedNames = eventNames
-        let capturedTokens = stage2Tokens
-        let capturedRounds = rounds
-        lock.unlock()
-        return SubmitResult(
-            outcome: outcome,
-            eventNames: capturedNames,
-            stage2Tokens: capturedTokens,
-            rounds: capturedRounds
-        )
+        return capture.result(outcome: outcome)
     }
 
     private static func name(of event: OrchestratorEvent) -> String {

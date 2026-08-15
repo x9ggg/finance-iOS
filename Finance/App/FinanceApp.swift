@@ -133,10 +133,10 @@ struct RootTabView: View {
         }
         .environment(\.hidesAppTabBar, $hidesAppTabBar)
         .onPreferenceChange(HidesAppTabBarPreference.self) { hidesAppTabBar = $0 }
-        .onChange(of: hidesAppTabBar) { hidden in
+        .onChange(of: hidesAppTabBar) { _, hidden in
             if hidden { lockedSection = selectedSection }
         }
-        .onChange(of: selectedSection) { newValue in
+        .onChange(of: selectedSection) { _, newValue in
             if hidesAppTabBar, newValue != lockedSection {
                 selectedSection = lockedSection
             }
