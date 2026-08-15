@@ -6,6 +6,8 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
     func testSummaryHasNineStableMappingsAndUsesAtMostFortyBars() throws {
         let snapshot = makeSnapshot(count: 45)
         let summary = AgentDeterministicSummary.make(snapshot: snapshot)
+        let sameNewestForty = makeSnapshot(bars: Array(snapshot.closedBars.prefix(40)))
+        let fortyBarSummary = AgentDeterministicSummary.make(snapshot: sameNewestForty)
 
         XCTAssertEqual(summary.metrics.map(\.kind), [
             .currentPrice, .ema20, .atr14,
@@ -14,6 +16,8 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
         ])
         XCTAssertEqual(summary.metrics.count, 9)
         XCTAssertEqual(summary.metrics.first?.value, snapshot.closedBars.first?.close)
+        XCTAssertEqual(summary.metrics, fortyBarSummary.metrics)
+        XCTAssertEqual(summary.tags, fortyBarSummary.tags)
     }
 
     func testWarmupIndicatorsAreUnavailableRatherThanZero() {
@@ -33,6 +37,30 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
         XCTAssertTrue(tags.contains { $0.kind == .breakoutEvent })
     }
 
+    func testTagIdentityUsesClosedHLCandidateAndBreakoutLevelTypes() {
+        let high = AgentFeatureTag(
+            kind: .hlCount,
+            semantic: .bullish,
+            identity: .hl(high: .h2, low: .none)
+        )
+        let lowBreakout = AgentFeatureTag(
+            kind: .breakoutEvent,
+            semantic: .bearish,
+            identity: .breakout(event: .failed, level: .rangeLow)
+        )
+
+        XCTAssertEqual(high.identity, .hl(high: .h2, low: .none))
+        XCTAssertEqual(high.id, "hl-h2-none")
+        XCTAssertEqual(lowBreakout.identity, .breakout(event: .failed, level: .rangeLow))
+        XCTAssertEqual(lowBreakout.id, "breakout-failed-range_low")
+    }
+
+    func testTagSemanticsMapToGainLossAndNeutralColorRoles() {
+        XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .bullish), .gain)
+        XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .bearish), .loss)
+        XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .neutral), .neutral)
+    }
+
     private func makeSnapshot(count: Int) -> AnalysisSnapshot {
         let bars = (0..<count).map { index in
             let close = 100.0 + Double(count - index) * 0.2
@@ -47,6 +75,10 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
                 closed: true
             )
         }
+        return makeSnapshot(bars: bars)
+    }
+
+    private func makeSnapshot(bars: [KlineBar]) -> AnalysisSnapshot {
         let instrument = MarketInstrument(providerID: "fixture", exchangeOrVenue: "SSE", sourceSymbol: "600000")
         let series = MarketSeries(
             instrument: instrument,

@@ -9,6 +9,8 @@ struct AgentFollowUpTurn: Identifiable, Equatable {
 }
 
 struct AgentFollowUpTranscript: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let turns: [AgentFollowUpTurn]
     let streamingText: String
     let showsPeerNotice: Bool
@@ -20,12 +22,12 @@ struct AgentFollowUpTranscript: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("追问")
-                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .font(DesignTypography.text(.callout, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
                 .accessibilityAddTraits(.isHeader)
             if showsPeerNotice {
                 Text(AgentFollowUpCopy.crossSectionNotice)
-                    .font(DesignTypography.text(size: 12, weight: .medium))
+                    .font(DesignTypography.text(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.amber)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("agent.followup.cross-section")
@@ -35,7 +37,7 @@ struct AgentFollowUpTranscript: View {
                     HStack {
                         Spacer(minLength: 24)
                         Text(verbatim: turn.userText)
-                            .font(DesignTypography.text(size: 13, weight: .semibold))
+                            .font(DesignTypography.text(.body, weight: .semibold))
                             .foregroundStyle(DesignTokens.accInk)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -43,7 +45,7 @@ struct AgentFollowUpTranscript: View {
                             .padding(.vertical, 9)
                             .background(DesignTokens.acc)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .frame(maxWidth: 300, alignment: .trailing)
+                            .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
                             .accessibilityLabel(Text("用户消息：\(turn.userText)"))
                             .accessibilityIdentifier("agent.followup.user-bubble.\(turn.id)")
                     }
@@ -53,11 +55,11 @@ struct AgentFollowUpTranscript: View {
                     if !turn.assistantText.isEmpty {
                         HStack {
                             Text(turn.assistantText)
-                                .font(DesignTypography.text(size: 13, weight: .regular))
+                                .font(DesignTypography.text(.body, weight: .regular))
                                 .foregroundStyle(DesignTokens.fg)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
-                                .frame(maxWidth: 300, alignment: .leading)
+                                .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
                                 .accessibilityLabel(Text("AI 回复：\(turn.assistantText)"))
                                 .accessibilityIdentifier("agent.followup.assistant-message.\(turn.id)")
                             Spacer(minLength: 24)
@@ -66,7 +68,7 @@ struct AgentFollowUpTranscript: View {
                     if let failureMessage = turn.failureMessage {
                         HStack(spacing: 8) {
                             Text(failureMessage)
-                                .font(DesignTypography.text(size: 11, weight: .medium))
+                                .font(DesignTypography.text(.caption, weight: .medium))
                                 .foregroundStyle(DesignTokens.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -79,7 +81,7 @@ struct AgentFollowUpTranscript: View {
                     }
                     if turn.isPeerComparison {
                         Text(AgentFollowUpCopy.crossSectionNotice)
-                            .font(DesignTypography.text(size: 11, weight: .medium))
+                            .font(DesignTypography.text(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -89,11 +91,11 @@ struct AgentFollowUpTranscript: View {
             if isStreaming {
                 HStack {
                     Text(streamingText)
-                        .font(DesignTypography.text(size: 13, weight: .regular))
+                        .font(DesignTypography.text(.body, weight: .regular))
                         .foregroundStyle(DesignTokens.fg)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
-                        .frame(maxWidth: 300, alignment: .leading)
+                        .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
                         .accessibilityLabel(Text("AI 回复：\(streamingText)"))
                         .accessibilityIdentifier("agent.followup.stream")
                     Spacer(minLength: 24)
@@ -109,7 +111,7 @@ struct AgentFollowUpTranscript: View {
 
     private var suggestionChips: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 148), spacing: 8, alignment: .leading)],
+            columns: suggestionColumns,
             alignment: .leading,
             spacing: 8
         ) {
@@ -118,7 +120,7 @@ struct AgentFollowUpTranscript: View {
                     onAsk(item)
                 } label: {
                     Text(verbatim: item.text)
-                        .font(DesignTypography.text(size: 12, weight: .medium))
+                        .font(DesignTypography.text(.callout, weight: .medium))
                         .foregroundStyle(DesignTokens.acc)
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, 10)
@@ -139,6 +141,17 @@ struct AgentFollowUpTranscript: View {
         }
         .accessibilityElement(children: .contain)
     }
+
+    private var bubbleMaxWidth: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? .infinity : 300
+    }
+
+    private var suggestionColumns: [GridItem] {
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(minimum: 0), spacing: 8, alignment: .leading)]
+        }
+        return [GridItem(.adaptive(minimum: 148), spacing: 8, alignment: .leading)]
+    }
 }
 
 struct AgentFollowUpInputBar: View {
@@ -154,7 +167,7 @@ struct AgentFollowUpInputBar: View {
     var body: some View {
         HStack(spacing: 10) {
             TextField(placeholder, text: $draft, axis: .vertical)
-                .font(DesignTypography.text(size: 13, weight: .regular))
+                .font(DesignTypography.text(.body, weight: .regular))
                 .foregroundStyle(DesignTokens.fg)
                 .lineLimit(1...4)
                 .textInputAutocapitalization(.never)
@@ -171,7 +184,7 @@ struct AgentFollowUpInputBar: View {
 
             Button(action: onSubmit) {
                 Image(systemName: "arrow.up")
-                    .font(DesignTypography.text(size: 15, weight: .bold))
+                    .font(DesignTypography.text(.body, weight: .bold))
                     .foregroundStyle(DesignTokens.accInk)
                     .frame(width: 36, height: 36)
                     .background(canSend ? DesignTokens.acc : DesignTokens.fg3)

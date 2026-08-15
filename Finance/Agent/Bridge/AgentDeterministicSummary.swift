@@ -13,14 +13,23 @@ struct AgentFeatureTag: Equatable, Sendable, Identifiable {
     enum Semantic: String, Sendable, Equatable { case bullish, bearish, neutral }
     enum Identity: Equatable, Sendable {
         enum Zone: String, Sendable { case upperThird = "upper_third", middleThird = "middle_third", lowerThird = "lower_third", unknown }
-        enum Swing: String, Sendable { case uptrend, downtrend, tradingRange = "trading_range", unknown }
+        enum Swing: String, Sendable {
+            case higherHighHigherLow = "HH+HL"
+            case lowerLowLowerHigh = "LL+LH"
+            case mixed
+            case insufficient
+            case unknown
+        }
+        enum HighCount: String, Sendable { case none, h1, h2, h3, unknown }
+        enum LowCount: String, Sendable { case none, l1, l2, l3, unknown }
         enum Barbwire: String, Sendable { case candidate, clear }
         enum Event: String, Sendable { case breakout, test, failed, none, unknown }
+        enum BreakoutLevel: String, Sendable { case rangeHigh = "range_high", rangeLow = "range_low", unknown }
         case zone(Zone)
         case swing(Swing)
-        case hl(bull: String, bear: String)
+        case hl(high: HighCount, low: LowCount)
         case barbwire(Barbwire)
-        case breakout(event: Event, level: String?)
+        case breakout(event: Event, level: BreakoutLevel?)
     }
     let kind: Kind
     let semantic: Semantic
@@ -29,9 +38,9 @@ struct AgentFeatureTag: Equatable, Sendable, Identifiable {
         switch identity {
         case .zone(let value): return "zone-\(value.rawValue)"
         case .swing(let value): return "swing-\(value.rawValue)"
-        case .hl(let bull, let bear): return "hl-\(bull)-\(bear)"
+        case .hl(let high, let low): return "hl-\(high.rawValue)-\(low.rawValue)"
         case .barbwire(let value): return "barbwire-\(value.rawValue)"
-        case .breakout(let event, let level): return "breakout-\(event.rawValue)-\(level ?? "none")"
+        case .breakout(let event, let level): return "breakout-\(event.rawValue)-\(level?.rawValue ?? "none")"
         }
     }
 }
@@ -41,7 +50,14 @@ struct AgentDeterministicSummary: Equatable, Sendable {
     let tags: [AgentFeatureTag]
 
     static func make(snapshot: AnalysisSnapshot) -> AgentDeterministicSummary {
-        let frame = snapshot.asKlineFrame()
+        let bars = Array(snapshot.closedBars.prefix(40))
+        let summarySnapshot = AnalysisSnapshot(
+            series: snapshot.series,
+            closedBars: bars,
+            provenance: snapshot.provenance,
+            k1OpenTimeUTCMs: bars.first?.tsOpen ?? snapshot.k1OpenTimeUTCMs
+        )
+        let frame = summarySnapshot.asKlineFrame()
         let features = MarketFeatures.computeSimpleMarketFeatures(frame, lookback: 40)
         let metrics: [AgentSummaryMetric] = [
             .init(kind: .currentPrice, value: finite(frame.bars.first?.close)), .init(kind: .ema20, value: finite(frame.indicators.ema20.first)), .init(kind: .atr14, value: finite(frame.indicators.atr14.first)),
@@ -55,16 +71,37 @@ struct AgentDeterministicSummary: Equatable, Sendable {
         var tags = [
             AgentFeatureTag(kind: .zone, semantic: zoneSemantic(f.zone), identity: .zone(zoneIdentity(f.zone))),
             AgentFeatureTag(kind: .swingStructure, semantic: .neutral, identity: .swing(swingIdentity(f.swingStructure))),
-            AgentFeatureTag(kind: .hlCount, semantic: hlSemantic(f.hlCount), identity: .hl(bull: f.hlCount.bullCandidate, bear: f.hlCount.bearCandidate)),
+            AgentFeatureTag(
+                kind: .hlCount,
+                semantic: hlSemantic(f.hlCount),
+                identity: .hl(
+                    high: highCountIdentity(f.hlCount.bullCandidate),
+                    low: lowCountIdentity(f.hlCount.bearCandidate)
+                )
+            ),
             AgentFeatureTag(kind: .barbwire, semantic: .neutral, identity: .barbwire(f.barbwireCandidate ? .candidate : .clear)),
         ]
         if f.breakoutEvents.isEmpty { tags.append(AgentFeatureTag(kind: .breakoutEvent, semantic: .neutral, identity: .breakout(event: .none, level: nil))) }
-        else { for event in f.breakoutEvents.prefix(4) { tags.append(AgentFeatureTag(kind: .breakoutEvent, semantic: eventSemantic(event.event), identity: .breakout(event: eventIdentity(event.event), level: event.levelKind))) } }
+        else {
+            for event in f.breakoutEvents.prefix(4) {
+                tags.append(AgentFeatureTag(
+                    kind: .breakoutEvent,
+                    semantic: eventSemantic(event.event),
+                    identity: .breakout(
+                        event: eventIdentity(event.event),
+                        level: breakoutLevelIdentity(event.levelKind)
+                    )
+                ))
+            }
+        }
         return tags
     }
     private static func zoneIdentity(_ value: String) -> AgentFeatureTag.Identity.Zone { AgentFeatureTag.Identity.Zone(rawValue: value) ?? .unknown }
     private static func swingIdentity(_ value: String) -> AgentFeatureTag.Identity.Swing { AgentFeatureTag.Identity.Swing(rawValue: value) ?? .unknown }
+    private static func highCountIdentity(_ value: String) -> AgentFeatureTag.Identity.HighCount { AgentFeatureTag.Identity.HighCount(rawValue: value) ?? .unknown }
+    private static func lowCountIdentity(_ value: String) -> AgentFeatureTag.Identity.LowCount { AgentFeatureTag.Identity.LowCount(rawValue: value) ?? .unknown }
     private static func eventIdentity(_ value: String) -> AgentFeatureTag.Identity.Event { AgentFeatureTag.Identity.Event(rawValue: value) ?? .unknown }
+    private static func breakoutLevelIdentity(_ value: String) -> AgentFeatureTag.Identity.BreakoutLevel { AgentFeatureTag.Identity.BreakoutLevel(rawValue: value) ?? .unknown }
     private static func zoneSemantic(_ zone: String) -> AgentFeatureTag.Semantic { switch zone { case "upper_third": return .bearish; case "lower_third": return .bullish; default: return .neutral } }
     private static func hlSemantic(_ state: HLCountState) -> AgentFeatureTag.Semantic { if state.bullCandidate != "none" && state.bearCandidate == "none" { return .bullish }; if state.bearCandidate != "none" && state.bullCandidate == "none" { return .bearish }; return .neutral }
     private static func eventSemantic(_ event: String) -> AgentFeatureTag.Semantic { event == "breakout" ? .bullish : (event == "failed" ? .bearish : .neutral) }

@@ -99,12 +99,196 @@ enum AgentAnalysisPipelineStepState: String, CaseIterable, Sendable, Equatable {
     case failed
 }
 
+enum AgentAnalysisFailureCategory: String, Sendable, Equatable {
+    case network
+    case contract
+    case authentication
+    case configuration
+    case unavailableData
+    case quota
+    case unrecoverable
+}
+
+enum AgentAnalysisFailureReason: String, Sendable, Equatable {
+    case missingModel
+    case missingEndpoint
+    case invalidEndpoint
+    case missingCredential
+    case networkUnavailable
+    case requestTimedOut
+    case authenticationRejected
+    case contractExhausted
+    case noUsableBars
+    case unsupportedData
+    case quotaExhausted
+    case tokenBudgetExhausted
+    case unexpected
+}
+
+enum AgentAnalysisFailureRecovery: Sendable, Equatable {
+    case retry(AgentAnalysisRetryBoundary)
+    case settings
+    case none
+}
+
+/// Typed error state handed to Views. Raw provider/Core text is retained only
+/// for diagnostics; UI recovery and copy never depend on substring guessing.
+struct AgentAnalysisFailure: Sendable, Equatable {
+    let category: AgentAnalysisFailureCategory
+    let reason: AgentAnalysisFailureReason
+    let recovery: AgentAnalysisFailureRecovery
+    let diagnostic: String?
+
+    static func configuration(
+        reason: AgentAnalysisFailureReason,
+        diagnostic: String? = nil
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .configuration,
+            reason: reason,
+            recovery: .settings,
+            diagnostic: diagnostic
+        )
+    }
+
+    static func repository(_ failure: RepositoryKlineBridgeFailure) -> AgentAnalysisFailure {
+        switch failure {
+        case .unsupported:
+            return AgentAnalysisFailure(
+                category: .unavailableData,
+                reason: .unsupportedData,
+                recovery: .none,
+                diagnostic: failure.localizedDescription
+            )
+        case .noUsableBars:
+            return AgentAnalysisFailure(
+                category: .unavailableData,
+                reason: .noUsableBars,
+                recovery: .none,
+                diagnostic: failure.localizedDescription
+            )
+        case .fetchFailed(let message, _):
+            return classifyRepositoryFetch(message)
+        }
+    }
+
+    static func thrownLoadError(_ error: Error) -> AgentAnalysisFailure {
+        if let source = error as? DataSourceError {
+            switch source {
+            case .network, .allSourcesFailed:
+                return network(diagnostic: source.localizedDescription, boundary: .dailyKline)
+            case .timeout:
+                return network(
+                    diagnostic: source.localizedDescription,
+                    boundary: .dailyKline,
+                    reason: .requestTimedOut
+                )
+            case .badResponse:
+                return contract(diagnostic: source.localizedDescription, boundary: .dailyKline)
+            case .unsupported:
+                return AgentAnalysisFailure(
+                    category: .unavailableData,
+                    reason: .unsupportedData,
+                    recovery: .none,
+                    diagnostic: source.localizedDescription
+                )
+            }
+        }
+        return AgentAnalysisFailure(
+            category: .unrecoverable,
+            reason: .unexpected,
+            recovery: .none,
+            diagnostic: error.localizedDescription
+        )
+    }
+
+    static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
+        if message == "API 额度耗尽，请充值或更换 API" || message.hasPrefix("额度耗尽：") {
+            return AgentAnalysisFailure(
+                category: .quota,
+                reason: .quotaExhausted,
+                recovery: .settings,
+                diagnostic: message
+            )
+        }
+        if message.hasPrefix("HTTP 401") || message.hasPrefix("HTTP 403") {
+            return AgentAnalysisFailure(
+                category: .authentication,
+                reason: .authenticationRejected,
+                recovery: .settings,
+                diagnostic: message
+            )
+        }
+        if message.hasPrefix("HTTP 408") || message.hasPrefix("HTTP 429")
+            || message.hasPrefix("网络错误：") {
+            return network(
+                diagnostic: message,
+                boundary: boundary,
+                reason: message.hasPrefix("HTTP 408") ? .requestTimedOut : .networkUnavailable
+            )
+        }
+        if message == "正文中未找到 JSON 对象（以 { 开头）。"
+            || message == "JSON 语法错误或被截断，修复后仍无法解析。"
+            || message.hasPrefix("缺少必填字段：")
+            || message.hasPrefix("字段值/一致性错误：") {
+            return contract(diagnostic: message, boundary: boundary)
+        }
+        if message.hasPrefix("本次运行 token 预算不足") {
+            return AgentAnalysisFailure(
+                category: .unrecoverable,
+                reason: .tokenBudgetExhausted,
+                recovery: .none,
+                diagnostic: message
+            )
+        }
+        return AgentAnalysisFailure(
+            category: .unrecoverable,
+            reason: .unexpected,
+            recovery: .none,
+            diagnostic: message
+        )
+    }
+
+    private static func classifyRepositoryFetch(_ message: String) -> AgentAnalysisFailure {
+        if message.hasPrefix("数据解析失败:") {
+            return contract(diagnostic: message, boundary: .dailyKline)
+        }
+        return network(diagnostic: message, boundary: .dailyKline)
+    }
+
+    private static func network(
+        diagnostic: String,
+        boundary: AgentAnalysisRetryBoundary,
+        reason: AgentAnalysisFailureReason = .networkUnavailable
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .network,
+            reason: reason,
+            recovery: .retry(boundary),
+            diagnostic: diagnostic
+        )
+    }
+
+    private static func contract(
+        diagnostic: String,
+        boundary: AgentAnalysisRetryBoundary
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .contract,
+            reason: .contractExhausted,
+            recovery: .retry(boundary),
+            diagnostic: diagnostic
+        )
+    }
+}
+
 enum AgentAnalysisPipelineStepDetail: Sendable, Equatable {
     case candleCount(Int)
     case partial
     case watchAndWait
     case skipped
-    case failure(String)
+    case cancelled
+    case failure(AgentAnalysisFailure)
 }
 
 struct AgentAnalysisPipelineStepStatus: Sendable, Equatable {
@@ -159,6 +343,12 @@ struct AgentAnalysisPipelineProgress: Sendable, Equatable {
             update(step, state: .failed, detail: detail)
         }
     }
+
+    mutating func cancelInFlight() {
+        for step in AgentAnalysisPipelineStep.allCases where status(for: step).state == .inProgress {
+            update(step, state: .skipped, detail: .cancelled)
+        }
+    }
 }
 
 struct AgentModelServiceReadiness: Sendable, Equatable {
@@ -178,20 +368,20 @@ struct AgentModelServiceReadiness: Sendable, Equatable {
         self.hasCredential = hasCredential
     }
 
-    func failureMessage() -> String? {
+    func failure() -> AgentAnalysisFailure? {
         if model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "请先配置模型"
+            return .configuration(reason: .missingModel)
         }
         switch AgentEndpointURL.validate(baseURL, provider: providerKind) {
         case .accepted:
             break
         case .emptyPending:
-            return "请先填写 HTTPS 基址"
+            return .configuration(reason: .missingEndpoint)
         case .rejected(let reason):
-            return reason
+            return .configuration(reason: .invalidEndpoint, diagnostic: reason)
         }
         if !hasCredential {
-            return "请先输入 API Key"
+            return .configuration(reason: .missingCredential)
         }
         return nil
     }
@@ -210,7 +400,7 @@ enum AgentConfigurationRecovery {
             settings: settings,
             providerKind: providerKind,
             hasCredential: hasCredential
-        ).failureMessage() == nil
+        ).failure() == nil
     }
 }
 
@@ -246,7 +436,8 @@ actor AgentAnalysisRunSession {
 }
 
 enum AgentAnalysisResult: Sendable {
-    case failed(String)
+    case failed(AgentAnalysisFailure)
+    case cancelled
     case finished(closedBarCount: Int, outcome: AnalysisOutcome)
     case locallyCompleted(closedBarCount: Int, snapshot: AnalysisSnapshot)
 }
@@ -277,25 +468,33 @@ enum AgentAnalysisRunner {
             return result
         }
 
-        func abort(_ message: String, failing step: AgentAnalysisPipelineStep) async -> AgentAnalysisResult {
+        func abort(
+            _ failure: AgentAnalysisFailure,
+            failing step: AgentAnalysisPipelineStep
+        ) async -> AgentAnalysisResult {
             box.mutate { progress in
-                progress.update(step, state: .failed, detail: .failure(message))
+                progress.update(step, state: .failed, detail: .failure(failure))
                 progress.skipRemaining(after: step)
             }
-            return await finish(.failed(message))
+            return await finish(.failed(failure))
+        }
+
+        func finishCancellation() async -> AgentAnalysisResult {
+            box.mutate { $0.cancelInFlight() }
+            return await finish(.cancelled)
         }
 
         box.mutate { $0.update(.configuration, state: .inProgress) }
         await publish()
         if cancel.isCancelled {
-            return await abort("分析已取消", failing: .configuration)
+            return await finishCancellation()
         }
         let resolvedReadiness = readiness ?? AgentModelServiceReadiness(
             settings: settings,
             providerKind: .generic,
             hasCredential: true
         )
-        if let failure = resolvedReadiness.failureMessage() {
+        if let failure = resolvedReadiness.failure() {
             return await abort(failure, failing: .configuration)
         }
         box.mutate { $0.update(.configuration, state: .completed) }
@@ -304,24 +503,27 @@ enum AgentAnalysisRunner {
         box.mutate { $0.update(.dailyKline, state: .inProgress) }
         await publish()
         if cancel.isCancelled {
-            return await abort("分析已取消", failing: .dailyKline)
+            return await finishCancellation()
         }
 
         let loaded: AgentSnapshotLoadResult
         do {
             loaded = try await load()
         } catch is CancellationError {
-            return await abort("分析已取消", failing: .dailyKline)
+            return await finishCancellation()
         } catch {
-            return await abort(error.localizedDescription, failing: .dailyKline)
+            return await abort(
+                AgentAnalysisFailure.thrownLoadError(error),
+                failing: .dailyKline
+            )
         }
         if cancel.isCancelled {
-            return await abort("分析已取消", failing: .dailyKline)
+            return await finishCancellation()
         }
 
         switch loaded {
-        case .failed(let message):
-            return await abort(message, failing: .dailyKline)
+        case .failed(let failure):
+            return await abort(failure, failing: .dailyKline)
         case .eligible(let snapshot, let closedBarCount, let diagnostics):
             box.mutate {
                 $0.setDiagnostics(diagnostics)
@@ -332,7 +534,7 @@ enum AgentAnalysisRunner {
             box.mutate { $0.update(.localFeatures, state: .inProgress) }
             await publish()
             if cancel.isCancelled {
-                return await abort("分析已取消", failing: .localFeatures)
+                return await finishCancellation()
             }
             _ = snapshot.asKlineFrame()
             onLocalFeatures?(snapshot)
@@ -375,32 +577,34 @@ enum AgentAnalysisRunner {
         box: ProgressBox
     ) -> AgentAnalysisResult {
         switch result {
-        case .failed(let message):
+        case .failed(let failure):
             box.mutate { progress in
-                progress.failInFlight(detail: .failure(message))
+                progress.failInFlight(detail: .failure(failure))
                 if progress.status(for: .stage1).state == .waiting {
-                    progress.update(.stage1, state: .failed, detail: .failure(message))
+                    progress.update(.stage1, state: .failed, detail: .failure(failure))
                     progress.update(.stage2, state: .skipped)
                 } else if progress.status(for: .stage2).state == .waiting
                     || progress.status(for: .stage2).state == .inProgress {
-                    progress.update(.stage2, state: .failed, detail: .failure(message))
+                    progress.update(.stage2, state: .failed, detail: .failure(failure))
                 }
             }
-            return .failed(message)
+            return .failed(failure)
         case .finished(let closedBarCount, let outcome):
             if outcome.terminalStatus?.rawValue == "cancelled" {
-                box.mutate { $0.failInFlight(detail: .failure("分析已取消")) }
-                return .failed("分析已取消")
+                box.mutate { $0.cancelInFlight() }
+                return .cancelled
             }
             if outcome.terminalStatus?.rawValue == "failed" {
                 let message = outcome.errorMessage ?? "分析失败"
+                let boundary: AgentAnalysisRetryBoundary = outcome.stage1 == nil ? .stage1 : .stage2
+                let failure = AgentAnalysisFailure.model(message, boundary: boundary)
                 box.mutate { progress in
                     if outcome.stage1 == nil {
-                        progress.update(.stage1, state: .failed, detail: .failure(message))
+                        progress.update(.stage1, state: .failed, detail: .failure(failure))
                         progress.update(.stage2, state: .skipped)
                     } else {
                         progress.update(.stage1, state: .completed)
-                        progress.update(.stage2, state: .failed, detail: .failure(message))
+                        progress.update(.stage2, state: .failed, detail: .failure(failure))
                     }
                 }
                 return .finished(closedBarCount: closedBarCount, outcome: outcome)
@@ -448,7 +652,11 @@ enum AgentAnalysisRunner {
                 case .stage1Done:
                     progress.update(.stage1, state: .completed)
                 case .stage1Failed(let message):
-                    progress.update(.stage1, state: .failed, detail: .failure(message))
+                    progress.update(
+                        .stage1,
+                        state: .failed,
+                        detail: .failure(AgentAnalysisFailure.model(message, boundary: .stage1))
+                    )
                     progress.update(.stage2, state: .skipped)
                 case .stage2Started, .stage2Retry:
                     progress.update(.stage2, state: .inProgress)
@@ -457,11 +665,24 @@ enum AgentAnalysisRunner {
                         progress.update(.stage2, state: .completed)
                     }
                 case .stage2Failed(let message):
-                    progress.update(.stage2, state: .failed, detail: .failure(message))
+                    progress.update(
+                        .stage2,
+                        state: .failed,
+                        detail: .failure(AgentAnalysisFailure.model(message, boundary: .stage2))
+                    )
                 case .cancelled:
-                    progress.failInFlight(detail: .failure("分析已取消"))
+                    progress.cancelInFlight()
                 case .insufficientData(let message):
-                    progress.update(.localFeatures, state: .failed, detail: .failure(message))
+                    progress.update(
+                        .localFeatures,
+                        state: .failed,
+                        detail: .failure(AgentAnalysisFailure(
+                            category: .unavailableData,
+                            reason: .noUsableBars,
+                            recovery: .none,
+                            diagnostic: message
+                        ))
+                    )
                     progress.update(.stage1, state: .skipped)
                     progress.update(.stage2, state: .skipped)
                 case .runCreated, .recordSaved:

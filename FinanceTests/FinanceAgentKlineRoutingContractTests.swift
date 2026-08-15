@@ -42,10 +42,12 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         )
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
-        guard case .failed(let message) = result else {
+        guard case .failed(let failure) = result else {
             return XCTFail("empty load must be a technical failure, got \(result)")
         }
-        XCTAssertFalse(message.isEmpty)
+        XCTAssertEqual(failure.category, .unavailableData)
+        XCTAssertEqual(failure.reason, .noUsableBars)
+        XCTAssertEqual(failure.recovery, .none)
         XCTAssertNotEqual(
             AgentNoPlanPresentation.card(outcome: AnalysisOutcome())?.productSource,
             .dataQuality
@@ -281,7 +283,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             settings: coreSettings(),
             cancel: CancelToken(),
             callbacks: StreamCallbacks(),
-            load: { .failed(failure.localizedDescription) },
+            load: { .failed(.repository(failure)) },
             makeClient: {
                 constructed += 1
                 return client
@@ -347,7 +349,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             XCTFail("expected empty quality failure, got \(outcome)")
             throw OutcomeError.unexpected
         }
-        return .failed(failure.localizedDescription)
+        return .failed(.repository(failure))
     }
 
     private func coreSettings() -> AgentCoreSettings {

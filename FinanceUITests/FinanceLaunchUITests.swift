@@ -2046,12 +2046,53 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertLessThanOrEqual(summary.frame.maxX, window.frame.maxX + 1)
     }
 
-    private func launchPaperAgentJourney(holdAnalysis: Bool = false) -> XCUIApplication {
+    func testAgentAccessibilityTextSizeKeepsSummaryAndComposerInsideWindow() {
+        let app = launchPaperAgentJourney(accessibilityTextSize: true)
+        openPaperAgent(in: app)
+        let shortcut = app.buttons["agent.code.shortcut.000001"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
+        shortcut.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            let accept = app.buttons["agent.confirm.accept"]
+            XCTAssertTrue(waitForHittable(accept, timeout: 3))
+            accept.tap()
+        }
+
+        let window = app.windows.firstMatch
+        let summary = app.descendants(matching: .any)["agent.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 12))
+        XCTAssertLessThanOrEqual(summary.frame.maxX, window.frame.maxX + 1)
+        XCTAssertGreaterThanOrEqual(summary.frame.minX, window.frame.minX - 1)
+        XCTAssertTrue(summary.label.localizedCaseInsensitiveContains("Local metrics summary"))
+
+        let composer = app.descendants(matching: .any)["agent.followup.composer"]
+        let send = app.buttons["agent.followup.send"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 4))
+        XCTAssertTrue(send.exists)
+        XCTAssertLessThanOrEqual(send.frame.maxX, window.frame.maxX + 1)
+        XCTAssertGreaterThanOrEqual(send.frame.minX, window.frame.minX - 1)
+        assertMinimumTouchTarget(send)
+    }
+
+    private func launchPaperAgentJourney(
+        holdAnalysis: Bool = false,
+        accessibilityTextSize: Bool = false
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
         ]
+        if accessibilityTextSize {
+            app.launchArguments += [
+                "-UIPreferredContentSizeCategoryName",
+                "UICTContentSizeCategoryAccessibilityXXXL",
+            ]
+        }
         app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
         app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
         if holdAnalysis {

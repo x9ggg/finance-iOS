@@ -71,10 +71,16 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             XCTAssertEqual(progress.status(for: step).state, .waiting)
             XCTAssertNil(progress.status(for: step).detail)
         }
+        let sampleFailure = AgentAnalysisFailure(
+            category: .network,
+            reason: .networkUnavailable,
+            recovery: .retry(.stage1),
+            diagnostic: nil
+        )
         for state in AgentAnalysisPipelineStepState.allCases {
-            progress.update(.stage1, state: state, detail: .failure(state.rawValue))
+            progress.update(.stage1, state: state, detail: .failure(sampleFailure))
             XCTAssertEqual(progress.status(for: .stage1).state, state)
-            XCTAssertEqual(progress.status(for: .stage1).detail, .failure(state.rawValue))
+            XCTAssertEqual(progress.status(for: .stage1).detail, .failure(sampleFailure))
         }
     }
 
@@ -90,6 +96,40 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(AgentAnalysisPipelinePresentation.toneColorRole(.failed), .red)
         XCTAssertEqual(AgentAnalysisPipelinePresentation.toneColorRole(.waiting), .low)
         XCTAssertEqual(AgentAnalysisPipelinePresentation.toneColorRole(.skipped), .low)
+    }
+
+    func testTypedFailureCategoriesDriveOnlyAllowedRecoveryActions() {
+        let network = AgentAnalysisFailure.model("网络错误：offline", boundary: .stage1)
+        let contract = AgentAnalysisFailure.model(
+            "JSON 语法错误或被截断，修复后仍无法解析。",
+            boundary: .stage2
+        )
+        let authentication = AgentAnalysisFailure.model("HTTP 401：invalid key", boundary: .stage1)
+        let unrecoverable = AgentAnalysisFailure.model("provider safety refusal", boundary: .stage1)
+
+        XCTAssertEqual(network.category, .network)
+        XCTAssertEqual(network.recovery, .retry(.stage1))
+        XCTAssertEqual(contract.category, .contract)
+        XCTAssertEqual(contract.recovery, .retry(.stage2))
+        XCTAssertEqual(authentication.category, .authentication)
+        XCTAssertEqual(authentication.recovery, .settings)
+        XCTAssertEqual(unrecoverable.category, .unrecoverable)
+        XCTAssertEqual(unrecoverable.recovery, .none)
+    }
+
+    func testEnglishAnalysisChromeUsesCatalogTranslations() {
+        let englishURL = try! XCTUnwrap(Bundle.main.url(forResource: "en", withExtension: "lproj"))
+        let english = try! XCTUnwrap(Bundle(url: englishURL))
+        func localized(_ key: String) -> String {
+            english.localizedString(forKey: key, value: nil, table: "Localizable")
+        }
+        XCTAssertEqual(localized("分析管线"), "Analysis pipeline")
+        XCTAssertEqual(localized("本地指标摘要"), "Local metrics summary")
+        XCTAssertEqual(localized("区位"), "Zone")
+        XCTAssertEqual(
+            localized("模型输出在重试后仍不符合契约"),
+            "The model output still violates the contract after retries"
+        )
     }
 
     func testFinishedRunPublishesCompletedFiveStepProgress() async throws {
@@ -181,10 +221,12 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 hasCredential: true
             )
         )
-        guard case .failed(let message) = result else {
+        guard case .failed(let failure) = result else {
             return XCTFail("expected configuration failure, got \(result)")
         }
-        XCTAssertEqual(message, "请先配置模型")
+        XCTAssertEqual(failure.category, .configuration)
+        XCTAssertEqual(failure.reason, .missingModel)
+        XCTAssertEqual(failure.recovery, .settings)
         XCTAssertEqual(loads, 0)
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
@@ -332,10 +374,9 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertTrue(baseLateCallbackDelivered)
         XCTAssertTrue(chunks.values.isEmpty)
         let result = await results.value
-        guard case .failed(let message) = result else {
-            return XCTFail("cancelled base analysis must fail as cancelled, got \(String(describing: result))")
+        guard case .cancelled = result else {
+            return XCTFail("cancelled base analysis must finish silently, got \(String(describing: result))")
         }
-        XCTAssertEqual(message, "分析已取消")
     }
 
     @MainActor
@@ -899,7 +940,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             XCTFail("expected empty quality failure, got \(outcome)")
             throw OutcomeError.unexpected
         }
-        return .failed(failure.localizedDescription)
+        return .failed(.repository(failure))
     }
 
     private func waitStage1JSON() -> String {

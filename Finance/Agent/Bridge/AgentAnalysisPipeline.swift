@@ -1,7 +1,7 @@
 import Foundation
 
 enum AgentAnalysisSessionResult: Sendable {
-    case failed(String)
+    case failed(AgentAnalysisFailure)
     case finished(closedBarCount: Int, outcome: AnalysisOutcome)
 }
 
@@ -15,8 +15,8 @@ enum AgentAnalysisPipeline {
         traceDirectory: URL? = nil
     ) async -> AgentAnalysisSessionResult {
         switch loaded {
-        case .failed(let message):
-            return .failed(message)
+        case .failed(let failure):
+            return .failed(failure)
         case .eligible(let snapshot, let closedBarCount, _):
             let client = makeClient()
             let orchestrator: TwoStageOrchestrator

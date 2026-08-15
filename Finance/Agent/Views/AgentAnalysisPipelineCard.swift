@@ -10,10 +10,10 @@ struct AgentAnalysisPipelineCard: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("分析管线")
-                    .font(DesignTypography.text(size: 13, weight: .semibold))
+                    .font(DesignTypography.text(.subheadline, weight: .semibold))
                     .foregroundStyle(DesignTokens.fg)
                 Text(verbatim: modelName)
-                    .font(DesignTypography.number(size: 11, weight: .medium))
+                    .font(DesignTypography.number(.caption, weight: .medium))
                     .foregroundStyle(DesignTokens.fg2)
                     // Keep the configured model in the spoken label so VoiceOver and
                     // XCTest expose the same dynamic value as the visible row.
@@ -52,48 +52,77 @@ struct AgentAnalysisPipelineCard: View {
 }
 
 private struct AgentAnalysisPipelineRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let step: AgentAnalysisPipelineStep
     let status: AgentAnalysisPipelineStepStatus
     let onRetry: ((AgentAnalysisPipelineStep) -> Void)?
     let onSettings: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(AgentAnalysisPipelinePresentation.indicatorColor(status.state))
-                .frame(width: 8, height: 8)
-            Text(AgentAnalysisPipelinePresentation.title(step))
-                .font(DesignTypography.text(size: 13, weight: .semibold))
-                .foregroundStyle(AgentAnalysisPipelinePresentation.titleColor(status.state))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let trailing = AgentAnalysisPipelinePresentation.trailingText(step: step, status: status) {
-                Text(trailing)
-                    .font(DesignTypography.number(size: 11, weight: .medium))
-                    .foregroundStyle(AgentAnalysisPipelinePresentation.detailColor(status.state))
-                    .multilineTextAlignment(.trailing)
-            }
-            if status.state == .failed {
-                if step == .configuration, onSettings != nil {
-                    Button("前往设置") { onSettings?() }
-                        .font(DesignTypography.text(size: 11, weight: .semibold))
-                        .accessibilityLabel(Text("前往设置以修复模型服务配置"))
-                        .accessibilityIdentifier("agent.pipeline.settings")
-                } else if step != .configuration, onRetry != nil,
-                          AgentAnalysisPipelinePresentation.isRetryableFailure(status.detail) {
-                    Button("重试") { onRetry?(step) }
-                        .font(DesignTypography.text(size: 11, weight: .semibold))
-                        .accessibilityLabel(Text("重试\(AgentAnalysisPipelinePresentation.title(step))"))
-                        .accessibilityIdentifier("agent.pipeline.retry.\(step.rawValue)")
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    rowContent
+                    recoveryAction
+                }
+            } else {
+                HStack(spacing: 10) {
+                    rowContent
+                    recoveryAction
                 }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(minHeight: 44)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(AgentAnalysisPipelinePresentation.title(step)))
-        .accessibilityValue(Text(AgentAnalysisPipelinePresentation.accessibilityValue(step: step, status: status)))
+        .accessibilityValue(Text(verbatim: AgentAnalysisPipelinePresentation.accessibilityValue(step: step, status: status)))
         .accessibilityIdentifier("agent.pipeline.\(step.rawValue)")
+    }
+
+    private var rowContent: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Circle()
+                .fill(AgentAnalysisPipelinePresentation.indicatorColor(status.state))
+                .frame(width: 8, height: 8)
+            Text(AgentAnalysisPipelinePresentation.title(step))
+                .font(DesignTypography.text(.subheadline, weight: .semibold))
+                .foregroundStyle(AgentAnalysisPipelinePresentation.titleColor(status.state))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let trailing = AgentAnalysisPipelinePresentation.trailingText(step: step, status: status) {
+                Text(verbatim: trailing)
+                    .font(DesignTypography.number(.caption, weight: .medium))
+                    .foregroundStyle(AgentAnalysisPipelinePresentation.detailColor(status.state))
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var recoveryAction: some View {
+        if status.state == .failed, case .failure(let failure) = status.detail {
+            switch failure.recovery {
+            case .settings:
+                if onSettings != nil {
+                    Button("前往设置") { onSettings?() }
+                        .font(DesignTypography.text(.caption, weight: .semibold))
+                        .accessibilityLabel(Text("前往设置以修复模型服务配置"))
+                        .accessibilityIdentifier("agent.pipeline.settings")
+                }
+            case .retry:
+                if onRetry != nil {
+                    Button("重试") { onRetry?(step) }
+                        .font(DesignTypography.text(.caption, weight: .semibold))
+                        .accessibilityLabel(Text("重试") + Text(verbatim: " ") + Text(AgentAnalysisPipelinePresentation.title(step)))
+                        .accessibilityIdentifier("agent.pipeline.retry.\(step.rawValue)")
+                }
+            case .none:
+                EmptyView()
+            }
+        }
     }
 }
 
@@ -113,10 +142,6 @@ enum AgentAnalysisPipelineToneColor: String, Sendable, Equatable {
 }
 
 enum AgentAnalysisPipelinePresentation {
-    enum FailureCategory: Equatable, Sendable {
-        case network, contract, authentication, configuration, cancelled, unrecoverable
-        var retryable: Bool { self == .network || self == .contract }
-    }
     static func title(_ step: AgentAnalysisPipelineStep) -> LocalizedStringKey {
         switch step {
         case .configuration: return "模型服务配置"
@@ -136,8 +161,8 @@ enum AgentAnalysisPipelinePresentation {
         case .skipped:
             return String(localized: "已跳过")
         case .failed:
-            if case .failure(let message) = status.detail, !message.isEmpty {
-                return localizedFailureMessage(message)
+            if case .failure(let failure) = status.detail {
+                return failureReason(failure)
             }
             return String(localized: "失败")
         case .completed:
@@ -210,40 +235,48 @@ enum AgentAnalysisPipelinePresentation {
             return String(localized: "完成 · 建议观望")
         case .skipped:
             return String(localized: "已跳过")
-        case .failure(let message):
-            return localizedFailureMessage(message)
+        case .cancelled:
+            return String(localized: "已停止")
+        case .failure(let failure):
+            return failureReason(failure)
         }
     }
 
-    static func localizedFailureMessage(_ message: String) -> String {
-        switch message {
-        case "请先配置模型": return String(localized: "请先配置模型")
-        case "请先填写 HTTPS 基址": return String(localized: "请先填写 HTTPS 基址")
-        case "请先输入 API Key": return String(localized: "请先输入 API Key")
-        case "没有可用 K 线": return String(localized: "没有可用 K 线")
-        case "K 线时间戳乱序，没有可用分析序列":
-            return String(localized: "K 线时间戳乱序，没有可用分析序列")
-        case "K 线时间戳重复，没有可用分析序列":
-            return String(localized: "K 线时间戳重复，没有可用分析序列")
-        case "净化后没有可用 K 线": return String(localized: "净化后没有可用 K 线")
-        case "分析已取消": return String(localized: "分析已取消")
-        default: return message
+    static func failureReason(_ failure: AgentAnalysisFailure) -> String {
+        switch failure.reason {
+        case .missingModel: return String(localized: "尚未选择分析模型")
+        case .missingEndpoint: return String(localized: "尚未配置模型服务地址")
+        case .invalidEndpoint: return String(localized: "模型服务地址无效")
+        case .missingCredential: return String(localized: "尚未配置 API Key")
+        case .networkUnavailable: return String(localized: "网络请求未能完成")
+        case .requestTimedOut: return String(localized: "网络请求已超时")
+        case .authenticationRejected: return String(localized: "模型服务拒绝了认证")
+        case .contractExhausted: return String(localized: "模型输出在重试后仍不符合契约")
+        case .noUsableBars: return String(localized: "没有可用于分析的已收盘 K 线")
+        case .unsupportedData: return String(localized: "当前数据源不支持所需日 K 数据")
+        case .quotaExhausted: return String(localized: "模型服务额度已耗尽")
+        case .tokenBudgetExhausted: return String(localized: "本次分析的 token 预算不足")
+        case .unexpected: return String(localized: "分析服务返回了无法恢复的错误")
         }
     }
 
-    static func isRetryableFailure(_ detail: AgentAnalysisPipelineStepDetail?) -> Bool {
-        guard case .failure(let message) = detail else { return false }
-        return failureCategory(message).retryable
-    }
-
-    static func failureCategory(_ message: String) -> FailureCategory {
-        switch message {
-        case "网络错误", "Network error", "请求超时", "Request timed out", "HTTP 408", "HTTP 429": return .network
-        case "解码失败", "Decode failed", "契约校验失败", "Contract validation failed": return .contract
-        case "认证失败", "Authentication failed", "API Key 无效": return .authentication
-        case "请先配置模型", "请先填写 HTTPS 基址", "请先输入 API Key": return .configuration
-        case "分析已取消", "已取消": return .cancelled
-        default: return .unrecoverable
+    static func failureNextStep(_ failure: AgentAnalysisFailure) -> String {
+        switch failure.recovery {
+        case .retry:
+            return String(localized: "请重试当前步骤；已完成的分析结果会保留。")
+        case .settings:
+            return String(localized: "请前往设置检查模型、服务地址、API Key 或额度。")
+        case .none:
+            switch failure.reason {
+            case .noUsableBars:
+                return String(localized: "请稍后刷新行情，确认取得有效日 K 后再分析。")
+            case .unsupportedData:
+                return String(localized: "请返回并选择支持日 K 的市场或数据源。")
+            case .tokenBudgetExhausted:
+                return String(localized: "请新建一次分析并减少本次模型上下文。")
+            default:
+                return String(localized: "请稍后新建一次分析；若问题持续，请检查模型设置。")
+            }
         }
     }
 }

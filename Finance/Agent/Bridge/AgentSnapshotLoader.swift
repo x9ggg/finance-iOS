@@ -6,7 +6,7 @@ enum AgentSnapshotLoadResult: Sendable {
         closedBarCount: Int,
         diagnostics: AgentKlineQualityDiagnostics
     )
-    case failed(String)
+    case failed(AgentAnalysisFailure)
 
     var diagnostics: AgentKlineQualityDiagnostics {
         switch self {
@@ -50,7 +50,7 @@ enum AgentSnapshotLoader {
                 diagnostics: diagnostics
             )
         case .failed(let failure):
-            return .failed(failure.localizedDescription)
+            return .failed(.repository(failure))
         }
     }
 }

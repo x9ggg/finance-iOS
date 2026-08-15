@@ -122,9 +122,7 @@ struct AgentConversationView: View {
     @State private var pipelineProgress = AgentAnalysisPipelineProgress.fresh()
     @State private var deterministicSummary: AgentDeterministicSummary?
     @State private var streamText = ""
-    @State private var blockedMessage: String?
     @State private var showsConclusion = false
-    @State private var statusMessage: String?
     @State private var noPlan: AgentNoPlanCardModel?
     @State private var qualityOutcome: DataQualityNoPlanOutcome?
     @State private var diagnosis: AgentStage1DiagnosisModel?
@@ -167,7 +165,7 @@ struct AgentConversationView: View {
                     }
                     if !pipelineProgress.diagnostics.issues.isEmpty {
                         Text(pipelineProgress.diagnostics.continuationExplanation)
-                            .font(DesignTypography.text(size: 11, weight: .medium))
+                            .font(DesignTypography.text(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.amber)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(Text("数据质量诊断：\(pipelineProgress.diagnostics.continuationExplanation)"))
@@ -182,7 +180,7 @@ struct AgentConversationView: View {
                     }
                     if !streamText.isEmpty {
                         Text(streamText)
-                            .font(DesignTypography.text(size: 13, weight: .regular))
+                            .font(DesignTypography.text(.body, weight: .regular))
                             .foregroundStyle(DesignTokens.fg)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
@@ -198,25 +196,28 @@ struct AgentConversationView: View {
                     if !rewrites.isEmpty {
                         rewriteBlock
                     }
-                    if let blockedMessage {
-                        Text(AgentAnalysisPipelinePresentation.localizedFailureMessage(blockedMessage))
-                            .font(DesignTypography.text(size: 13, weight: .medium))
-                            .foregroundStyle(DesignTokens.amber)
+                    if let activeFailure {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: AgentAnalysisPipelinePresentation.failureReason(activeFailure))
+                                .font(DesignTypography.text(.body, weight: .semibold))
+                                .foregroundStyle(DesignTokens.amber)
+                            Text(verbatim: AgentAnalysisPipelinePresentation.failureNextStep(activeFailure))
+                                .font(DesignTypography.text(.callout, weight: .regular))
+                                .foregroundStyle(DesignTokens.fg2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(Text("分析失败说明"))
                             .accessibilityIdentifier("agent.conversation.blocked")
-                    }
-                    if let statusMessage, blockedMessage == nil, noPlan == nil, !showsConclusion {
-                        Text(AgentAnalysisPipelinePresentation.localizedFailureMessage(statusMessage))
-                            .font(DesignTypography.text(size: 12, weight: .medium))
-                            .foregroundStyle(DesignTokens.fg3)
                     }
                     if showsConclusion {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(AgentReferencePlanCopy.planLabel)
-                                .font(DesignTypography.text(size: 12, weight: .semibold))
+                                .font(DesignTypography.text(.callout, weight: .semibold))
                                 .foregroundStyle(DesignTokens.amber)
                                 .accessibilityIdentifier("agent.conversation.plan-label")
                             Text(AgentReferencePlanCopy.disclaimer)
-                                .font(DesignTypography.text(size: 11, weight: .medium))
+                                .font(DesignTypography.text(.caption, weight: .medium))
                                 .foregroundStyle(DesignTokens.fg3)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("agent.conversation.disclaimer")
@@ -278,7 +279,16 @@ struct AgentConversationView: View {
     }
 
     private var showsFollowUp: Bool {
-        blockedMessage == nil && (showsConclusion || noPlan != nil)
+        activeFailure == nil && (showsConclusion || noPlan != nil)
+    }
+
+    private var activeFailure: AgentAnalysisFailure? {
+        for step in AgentAnalysisPipelineStep.allCases.reversed() {
+            if case .failure(let failure) = pipelineProgress.status(for: step).detail {
+                return failure
+            }
+        }
+        return nil
     }
 
     private var followUpComposerEnabled: Bool {
@@ -292,21 +302,21 @@ struct AgentConversationView: View {
     private func diagnosisBlock(_ model: AgentStage1DiagnosisModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("阶段一诊断结果")
-                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .font(DesignTypography.text(.callout, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
             if !model.cyclePosition.isEmpty {
                 Text(String(format: String(localized: "周期 %@"), model.cyclePosition))
-                    .font(DesignTypography.number(size: 12, weight: .medium))
+                    .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
             }
             if !model.direction.isEmpty {
                 Text(String(format: String(localized: "方向 %@"), model.direction))
-                    .font(DesignTypography.number(size: 12, weight: .medium))
+                    .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
             }
             if let phase = model.marketPhase, !phase.isEmpty {
                 Text(String(format: String(localized: "阶段 %@"), phase))
-                    .font(DesignTypography.number(size: 12, weight: .medium))
+                    .font(DesignTypography.number(.callout, weight: .medium))
                     .foregroundStyle(DesignTokens.fg)
             }
         }
@@ -318,21 +328,21 @@ struct AgentConversationView: View {
     private var rewriteBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("程序改写")
-                .font(DesignTypography.text(size: 12, weight: .semibold))
+                .font(DesignTypography.text(.callout, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg2)
             ForEach(Array(rewrites.enumerated()), id: \.element.id) { index, item in
                 VStack(alignment: .leading, spacing: 2) {
                     if item.before.isEmpty && item.after.isEmpty {
                         Text(item.field)
-                            .font(DesignTypography.number(size: 11, weight: .medium))
+                            .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     } else {
                         Text("\(item.field): \(item.before) → \(item.after)")
-                            .font(DesignTypography.number(size: 11, weight: .medium))
+                            .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     }
                     Text(item.reason)
-                        .font(DesignTypography.text(size: 11, weight: .regular))
+                        .font(DesignTypography.text(.caption, weight: .regular))
                         .foregroundStyle(DesignTokens.fg3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -361,9 +371,7 @@ struct AgentConversationView: View {
         pipelineProgress = .fresh()
         deterministicSummary = nil
         streamText = ""
-        blockedMessage = nil
         showsConclusion = false
-        statusMessage = nil
         noPlan = nil
         qualityOutcome = nil
         diagnosis = nil
@@ -495,8 +503,10 @@ struct AgentConversationView: View {
         }
         guard analysisLifecycle.accepts(token) else { return }
         switch result {
-        case .failed(let message):
-            blockedMessage = message
+        case .failed:
+            break
+        case .cancelled:
+            applyCancellation(generation: generation)
         case .finished(_, let outcome):
             apply(outcome, generation: generation)
         case .locallyCompleted(_, let snapshot):
@@ -516,8 +526,8 @@ struct AgentConversationView: View {
             streamText = ""
         case .cancelled:
             applyCancellation(generation: generation)
-        case .stage1Failed(let message), .stage2Failed(let message), .insufficientData(let message):
-            statusMessage = message
+        case .stage1Failed, .stage2Failed, .insufficientData:
+            break
         default:
             break
         }
@@ -548,23 +558,17 @@ struct AgentConversationView: View {
         if let card = AgentNoPlanPresentation.card(outcome: outcome) {
             noPlan = card
             showsConclusion = false
-            statusMessage = nil
             return
         }
         if AgentNoPlanPresentation.showsConclusionBadge(outcome: outcome) {
             showsConclusion = true
-            statusMessage = nil
             return
-        }
-        if let message = outcome.errorMessage, !message.isEmpty {
-            statusMessage = message
         }
     }
 
     @MainActor
     private func applyCancellation(generation: Int) {
         guard generation == runGeneration else { return }
-        statusMessage = "分析已取消"
         showsConclusion = false
         noPlan = nil
         qualityOutcome = nil
