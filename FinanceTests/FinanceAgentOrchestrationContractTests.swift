@@ -302,6 +302,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     // MARK: - No-Plan sources
 
+    func testNoPlanSourceTitleFormatsEnglishMachineCode() {
+        let title = AgentNoPlanPresentation.sourceTitle(.modelResult, machineCode: "model_result")
+        XCTAssertEqual(title, "Source: model conclusion · Code: model_result")
+    }
+
     func testStage1WaitNeverCallsStage2Client() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [
