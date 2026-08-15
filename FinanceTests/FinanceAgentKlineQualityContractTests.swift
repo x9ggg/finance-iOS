@@ -650,6 +650,20 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
                 .httpRejected(status: 400)
             ),
             (
+                DataSourceError.allSourcesFailed("腾讯: timeout; Yahoo: timeout"),
+                .unrecoverable,
+                .unexpected,
+                .none,
+                .repositoryLoad
+            ),
+            (
+                DataSourceError.badResponse("malformed payload"),
+                .contract,
+                .contractExhausted,
+                .retry(.dailyKline),
+                .contractParse
+            ),
+            (
                 NSError(domain: "FinanceTests.Repository", code: 77, userInfo: [NSLocalizedDescriptionKey: "unknown"]),
                 .unrecoverable,
                 .unexpected,
@@ -695,6 +709,32 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
             XCTAssertEqual(failure.recovery, recovery, String(describing: error))
             XCTAssertEqual(failure.cause, cause, String(describing: error))
         }
+    }
+
+    func testAllSourcesFailedAggregateUsesSafeNonRetryRepositoryFailure() {
+        let aggregateDetail = "腾讯: provider-secret-body; Yahoo: HTTP 503"
+        let error = DataSourceError.allSourcesFailed(aggregateDetail)
+        let classification = AgentBridgeFailureClassifier.classify(error)
+
+        XCTAssertEqual(classification, .unexpected(diagnostic: "数据源聚合失败"))
+        XCTAssertEqual(
+            AgentBridgeFailureClassifier.disposition(for: classification),
+            .unrecoverable
+        )
+
+        let failure = AgentAnalysisFailure.thrownLoadError(error)
+        XCTAssertEqual(failure.category, .unrecoverable)
+        XCTAssertEqual(failure.reason, .unexpected)
+        XCTAssertEqual(failure.recovery, .none)
+        XCTAssertEqual(failure.cause, .repositoryLoad)
+
+        let userCopy = AgentAnalysisPipelinePresentation.failureAccessibilityLabel(
+            failure,
+            locale: Locale(identifier: "en")
+        )
+        XCTAssertFalse(userCopy.contains(aggregateDetail))
+        XCTAssertFalse(userCopy.localizedCaseInsensitiveContains("network"))
+        XCTAssertFalse(userCopy.localizedCaseInsensitiveContains("retry"))
     }
 
     // MARK: - Helpers

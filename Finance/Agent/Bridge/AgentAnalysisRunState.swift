@@ -287,7 +287,12 @@ enum AgentBridgeFailureClassifier {
             }
             return .contract(diagnostic: error.localizedDescription)
         case .allSourcesFailed:
-            return .transport(diagnostic: error.localizedDescription)
+            // The aggregate currently carries only a joined localized string,
+            // not typed child failures. Its providers may have failed for
+            // parsing, HTTP, unsupported, or permanent reasons, so it is not
+            // evidence for a network retry. Keep the detail internal and use
+            // the conservative repository-failure path instead.
+            return .unexpected(diagnostic: "数据源聚合失败")
         }
     }
 
