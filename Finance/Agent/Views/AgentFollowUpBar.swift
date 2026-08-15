@@ -57,7 +57,7 @@ enum AgentFollowUpFailurePresentation {
         case .contractExhausted: return AgentViewsSemanticLocalizer.localized("追问服务输出无法解析", locale: locale)
         case .quotaExhausted: return AgentViewsSemanticLocalizer.localized("模型服务额度已耗尽", locale: locale)
         case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次追问的 token 预算不足", locale: locale)
-        case .unexpected: return AgentViewsSemanticLocalizer.localized("追问服务返回了无法恢复的错误", locale: locale)
+        case .unexpected: return AgentViewsSemanticLocalizer.localized("追问服务输出无法解析", locale: locale)
         }
     }
 

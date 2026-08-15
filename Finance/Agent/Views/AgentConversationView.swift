@@ -134,6 +134,7 @@ struct AgentAnalysisFlowView: View {
     let security: SecurityID
     let name: String
 
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var agentSettings: AgentSettingsStore
     @State private var confirmed: Bool
 
@@ -172,7 +173,7 @@ struct AgentAnalysisFlowView: View {
     }
 
     private var headerSubtitle: Text {
-        Text(verbatim: "\(security.market.displayName) · \(security.code) · \(agentSettings.model)")
+        Text(verbatim: "\(AgentViewsSemanticLocalizer.marketDisplayName(security.market, locale: locale)) · \(security.code) · \(agentSettings.model)")
     }
 }
 
@@ -192,7 +193,6 @@ struct AgentConversationView: View {
     @State private var streamText = ""
     @State private var showsConclusion = false
     @State private var noPlan: AgentNoPlanSemanticModel?
-    @State private var qualityOutcome: DataQualityNoPlanOutcome?
     @State private var diagnosis: AgentStage1DiagnosisModel?
     @State private var rewrites: [AgentProgramRewrite] = []
     @State private var stage2RawResponse: String?
@@ -473,7 +473,6 @@ struct AgentConversationView: View {
         streamText = ""
         showsConclusion = false
         noPlan = nil
-        qualityOutcome = nil
         diagnosis = nil
         rewrites = []
         stage2RawResponse = nil
@@ -612,7 +611,6 @@ struct AgentConversationView: View {
         case .locallyCompleted(_, let snapshot):
             retainedSnapshot = snapshot
             deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
-            qualityOutcome = nil
             noPlan = nil
         }
         retryArtifacts = nil
@@ -671,7 +669,6 @@ struct AgentConversationView: View {
         guard generation == runGeneration else { return }
         showsConclusion = false
         noPlan = nil
-        qualityOutcome = nil
         retainedSnapshot = nil
         deterministicSummary = nil
         retainedOutcome = nil
@@ -820,8 +817,7 @@ struct AgentConversationView: View {
             record: AgentFollowUpRecord.make(
                 security: security,
                 settings: agentSettings.coreSettings(),
-                outcome: retainedOutcome,
-                quality: qualityOutcome
+                outcome: retainedOutcome
             ),
             sourceSnapshot: retainedSnapshot,
             settings: agentSettings.coreSettings(),

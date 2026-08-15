@@ -363,8 +363,20 @@ final class ProductionReleaseGateTests: XCTestCase {
         for marker in [
             "AgentDataQualityPresentation.issue", "DataQualityIssueCode",
             "数据质量诊断：%@。%@", "Text(verbatim:",
+            "@Environment(\\.locale)", "AgentViewsSemanticLocalizer.marketDisplayName",
         ] {
             XCTAssertTrue(conversation.contains(marker), "conversation missing \(marker)")
+        }
+        let codeInput = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentCodeInputView.swift"),
+            encoding: .utf8
+        )
+        for marker in [
+            "@Environment(\\.locale)",
+            "AgentViewsSemanticLocalizer.marketDisplayName",
+            "Text(verbatim:",
+        ] {
+            XCTAssertTrue(codeInput.contains(marker), "code input missing locale-aware market marker \(marker)")
         }
         for marker in [
             "用户消息：%@", "AI 回复：%@", "inputAccessibilityLabel",
@@ -398,10 +410,14 @@ final class ProductionReleaseGateTests: XCTestCase {
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
             encoding: .utf8
         )
+        XCTAssertTrue(
+            conversation.contains("AgentMessageAccessibility.assistant(streamText, locale: locale)")
+                || conversation.contains("AgentMessageAccessibility.assistant(streamText)"),
+            "Agent conversation must use the locale-aware assistant accessibility call"
+        )
         for marker in [
             ".dynamicTypeSize(.xSmall ... .accessibility5)",
             "agent.summary.quality-diagnostic",
-            "AgentMessageAccessibility.assistant(streamText)",
             "agent.conversation.diagnosis",
             "agent.rewrite.list"
         ] {
@@ -412,7 +428,10 @@ final class ProductionReleaseGateTests: XCTestCase {
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentDeterministicSummaryView.swift"),
             encoding: .utf8
         )
-        XCTAssertTrue(summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric)))"))
+        XCTAssertTrue(
+            summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric, locale: locale)))")
+                || summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric)))")
+        )
         XCTAssertTrue(summary.contains("agent.summary.feature-tags"))
         XCTAssertTrue(summary.contains("UpDownColor.for_"), "Feature tag colors must use the configured direction convention")
     }

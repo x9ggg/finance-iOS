@@ -35,7 +35,8 @@ struct AgentFollowUpFailure: Sendable, Equatable {
     let recovery: AgentFollowUpFailureRecovery
 
     static func classify(_ error: Error) -> AgentFollowUpFailure? {
-        switch AgentBridgeFailureClassifier.classify(error) {
+        let classification = AgentBridgeFailureClassifier.classify(error)
+        switch AgentBridgeFailureClassifier.disposition(for: classification) {
         case .cancelled:
             return nil
         case .contract:
@@ -44,62 +45,29 @@ struct AgentFollowUpFailure: Sendable, Equatable {
                 reason: .contractExhausted,
                 recovery: .retry
             )
-        case .http(let status, _):
-            switch status {
-            case 401, 403:
-                return AgentFollowUpFailure(
-                    category: .authentication,
-                    reason: .authenticationRejected,
-                    recovery: .settings
-                )
-            case 402:
-                return AgentFollowUpFailure(
-                    category: .quota,
-                    reason: .quotaExhausted,
-                    recovery: .settings
-                )
-            case 404:
-                return AgentFollowUpFailure(
-                    category: .configuration,
-                    reason: .invalidConfiguration,
-                    recovery: .settings
-                )
-            case 408:
-                return AgentFollowUpFailure(
-                    category: .network,
-                    reason: .requestTimedOut,
-                    recovery: .retry
-                )
-            case 429, 500...599:
-                return AgentFollowUpFailure(
-                    category: .network,
-                    reason: .networkUnavailable,
-                    recovery: .retry
-                )
-            default:
-                return AgentFollowUpFailure(
-                    category: .unrecoverable,
-                    reason: .unexpected,
-                    recovery: .none
-                )
-            }
-        case .quota:
+        case .authentication:
             return AgentFollowUpFailure(
-                category: .quota,
-                reason: .quotaExhausted,
+                category: .authentication,
+                reason: .authenticationRejected,
                 recovery: .settings
             )
-        case .badURL:
+        case .configuration:
             return AgentFollowUpFailure(
                 category: .configuration,
                 reason: .invalidConfiguration,
                 recovery: .settings
             )
-        case .transport:
+        case .network(let networkReason):
             return AgentFollowUpFailure(
                 category: .network,
-                reason: .networkUnavailable,
+                reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
                 recovery: .retry
+            )
+        case .quota:
+            return AgentFollowUpFailure(
+                category: .quota,
+                reason: .quotaExhausted,
+                recovery: .settings
             )
         case .tokenBudget:
             return AgentFollowUpFailure(
@@ -107,7 +75,7 @@ struct AgentFollowUpFailure: Sendable, Equatable {
                 reason: .tokenBudgetExhausted,
                 recovery: .none
             )
-        case .unexpected:
+        case .unrecoverable:
             return AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .unexpected,

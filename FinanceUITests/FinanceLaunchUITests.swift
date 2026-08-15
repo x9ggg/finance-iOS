@@ -1995,8 +1995,8 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(headerSubtitle.waitForExistence(timeout: 3))
         XCTAssertFalse(headerTitle.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         XCTAssertTrue(
-            headerSubtitle.label.contains("深"),
-            "Header subtitle must show the live market: \(headerSubtitle.label)"
+            headerSubtitle.label.contains("SZ"),
+            "English header subtitle must show the localized market code: \(headerSubtitle.label)"
         )
         XCTAssertTrue(
             headerSubtitle.label.contains("000001"),

@@ -28,6 +28,10 @@ enum AgentViewsSemanticLocalizer {
         return key
     }
 
+    static func marketDisplayName(_ market: Market, locale: Locale = .current) -> String {
+        localized(market.displayName, locale: locale)
+    }
+
     static func zone(_ code: String, locale: Locale = .current) -> String {
         switch code {
         case "upper_third": return localized("区间上部", locale: locale)

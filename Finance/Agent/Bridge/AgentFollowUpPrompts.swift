@@ -28,8 +28,7 @@ enum AgentFollowUpRecord {
     static func make(
         security: SecurityID,
         settings: AgentCoreSettings,
-        outcome: AnalysisOutcome?,
-        quality: DataQualityNoPlanOutcome?
+        outcome: AnalysisOutcome?
     ) -> JSONValue {
         var meta: [String: JSONValue] = [
             "symbol": .string(security.code),
@@ -40,10 +39,7 @@ enum AgentFollowUpRecord {
                 "model": .string(settings.provider.model),
             ]),
         ]
-        if let quality {
-            meta["no_plan_source"] = .string("data_quality")
-            meta["no_plan_codes"] = .string(quality.issues.map(\.code.rawValue).joined(separator: ","))
-        } else if let source = outcome?.noPlanSource {
+        if let source = outcome?.noPlanSource {
             meta["no_plan_source"] = .string(source.rawValue)
         }
         return .object([

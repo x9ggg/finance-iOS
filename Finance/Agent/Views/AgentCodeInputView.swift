@@ -27,6 +27,7 @@ struct AgentCodeMatch: Equatable {
 }
 
 struct AgentCodeInputView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var agentSettings: AgentSettingsStore
     @EnvironmentObject private var watchlist: WatchlistStore
@@ -121,7 +122,7 @@ struct AgentCodeInputView: View {
                 Text(match.name)
                     .font(DesignTypography.text(size: 15, weight: .semibold))
                     .foregroundStyle(DesignTokens.fg)
-                Text("\(match.security.market.displayName) · \(match.security.code)")
+                Text(verbatim: "\(AgentViewsSemanticLocalizer.marketDisplayName(match.security.market, locale: locale)) · \(match.security.code)")
                     .font(DesignTypography.number(size: 11, weight: .medium))
                     .foregroundStyle(DesignTokens.fg3)
             }

@@ -257,7 +257,7 @@ enum AgentAnalysisPipelinePresentation {
         case .unsupportedData: return AgentViewsSemanticLocalizer.localized("当前数据源不支持所需日 K 数据", locale: locale)
         case .quotaExhausted: return AgentViewsSemanticLocalizer.localized("模型服务额度已耗尽", locale: locale)
         case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次分析的 token 预算不足", locale: locale)
-        case .unexpected: return AgentViewsSemanticLocalizer.localized("分析服务返回了无法恢复的错误", locale: locale)
+        case .unexpected: return AgentViewsSemanticLocalizer.localized("刷新失败：响应无法解析", locale: locale)
         }
     }
 

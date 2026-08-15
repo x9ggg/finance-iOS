@@ -24,11 +24,11 @@
 
 ## Acceptance-finding fix handoff — 2026-08-15
 
-- 修复提交：`2c5d9c0693efd26f0b7159f9bc34a673484a5dda`（在追加本记录后 amend）；`AgentAnalysisPipelineCard` 的模型行现在把实际配置模型直接暴露为 VoiceOver/XCTest label，以“模型”提示补充语义，稳定 identifier 保持不变。
+- 修复提交：`0b0ccebf914aa72c316ca7ce3d74feb52d16a7b6`（分支上的实际提交）；它取代 amend 前的 `2c5d9c0693efd26f0b7159f9bc34a673484a5dda` 引用。`AgentAnalysisPipelineCard` 的模型行现在把实际配置模型直接暴露为 VoiceOver/XCTest label，以“模型”提示补充语义，稳定 identifier 保持不变。
 - 定向 UI：`FinanceLaunchUITests/testAnalysisPipelineShowsFiveStepsAndDisablesComposerDuringRun`，1/1 passed，iPhone Air / iOS 26.5，设备 `C3415024-7575-481B-93EB-D1723775456F`；结果包：`/tmp/finance-refresh-ticket07-fix-ui.xcresult`。
 - `Finance/Resources/Localizable.xcstrings` 未触碰，SHA-256 仍为 `6098283a1390cce4eafdc92487c8f026084434d5b80a9d532677de1382911ca6`；既有 `Finance.xcodeproj/project.pbxproj` 工作区改动保持未暂存。
 - 本记录仅为修复交接，未标记 resolved、未更新 map；待独立只读验收确认 0 open findings。
 
 ## Answer
 
-Resolved 2026-08-15. Directional acceptance passed: 17/17 architecture/docs and 3/3 iPhone Air UI tests, 0 open findings (`/tmp/ticket07-reaccept-unit.xcresult`, `/tmp/ticket07-reaccept-ui.xcresult`). Final default offline Finance acceptance passed after `79853f8774657f49a5d113c83744534216fa7898`: iPhone Air iOS 26.5, **294 total / 291 passed / 3 skipped / 0 failed / 0 expected failures**, result `/tmp/finance-refresh-final-offline-20260815.xcresult`. Live Provider was not run. Ticket 04–07 directional acceptance evidence is recorded in their Answers. User-owned `Finance/Resources/Localizable.xcstrings` was never staged or committed and remains SHA-256 `6098283a1390cce4eafdc92487c8f026084434d5b80a9d532677de1382911ca6`.
+Resolved 2026-08-15. Directional acceptance passed: 17/17 architecture/docs and 3/3 iPhone Air UI tests, 0 open findings (`/tmp/ticket07-reaccept-unit.xcresult`, `/tmp/ticket07-reaccept-ui.xcresult`). The earlier default offline Finance bundle after `79853f8774657f49a5d113c83744534216fa7898` recorded **294 total / 291 passed / 3 skipped / 0 failed / 0 expected failures**, but it was run from a dirty workspace and is historical evidence only, not clean-commit release proof. Live Provider was not run. Ticket 04–07 directional acceptance evidence is recorded in their Answers. User-owned `Finance/Resources/Localizable.xcstrings` was never staged or committed and remains SHA-256 `6098283a1390cce4eafdc92487c8f026084434d5b80a9d532677de1382911ca6`.

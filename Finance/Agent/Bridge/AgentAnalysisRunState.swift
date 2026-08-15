@@ -143,6 +143,36 @@ enum AgentBridgeFailureClassification: Sendable, Equatable {
     case transport(diagnostic: String)
     case tokenBudget(diagnostic: String)
     case unexpected(diagnostic: String)
+
+    var diagnostic: String {
+        switch self {
+        case .cancelled:
+            return "请求已取消"
+        case .contract(let diagnostic), .http(_, let diagnostic), .quota(let diagnostic),
+             .badURL(let diagnostic), .transport(let diagnostic), .tokenBudget(let diagnostic),
+             .unexpected(let diagnostic):
+            return diagnostic
+        }
+    }
+}
+
+enum AgentBridgeNetworkFailureReason: Sendable, Equatable {
+    case unavailable
+    case timedOut
+}
+
+/// Canonical recovery disposition shared by base analysis and follow-up.
+/// The callers retain their own typed failure contracts, but HTTP/status
+/// semantics are decided exactly once at this Bridge boundary.
+enum AgentBridgeFailureDisposition: Sendable, Equatable {
+    case cancelled
+    case contract
+    case authentication
+    case configuration
+    case network(AgentBridgeNetworkFailureReason)
+    case quota
+    case tokenBudget
+    case unrecoverable
 }
 
 enum AgentBridgeFailureClassifier {
@@ -183,6 +213,9 @@ enum AgentBridgeFailureClassifier {
             }
             return .http(status: status, diagnostic: message)
         }
+        if message.hasPrefix("无效的 base_url：") || message.hasPrefix("无效的 base_url:") {
+            return .badURL(diagnostic: message)
+        }
         if message == "API 额度耗尽，请充值或更换 API" || message.hasPrefix("额度耗尽：") {
             return .quota(diagnostic: message)
         }
@@ -199,6 +232,40 @@ enum AgentBridgeFailureClassifier {
             return .tokenBudget(diagnostic: message)
         }
         return .unexpected(diagnostic: message)
+    }
+
+    static func disposition(
+        for classification: AgentBridgeFailureClassification
+    ) -> AgentBridgeFailureDisposition {
+        switch classification {
+        case .cancelled:
+            return .cancelled
+        case .contract:
+            return .contract
+        case .http(let status, _):
+            switch status {
+            case 401, 403:
+                return .authentication
+            case 404:
+                return .configuration
+            case 408:
+                return .network(.timedOut)
+            case 429, 500...599:
+                return .network(.unavailable)
+            default:
+                return .unrecoverable
+            }
+        case .quota:
+            return .quota
+        case .badURL:
+            return .configuration
+        case .transport:
+            return .network(.unavailable)
+        case .tokenBudget:
+            return .tokenBudget
+        case .unexpected:
+            return .unrecoverable
+        }
     }
 
     private static func httpStatus(in message: String) -> Int? {
@@ -284,7 +351,8 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     }
 
     static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
-        switch AgentBridgeFailureClassifier.classify(message: message) {
+        let classification = AgentBridgeFailureClassifier.classify(message: message)
+        switch AgentBridgeFailureClassifier.disposition(for: classification) {
         case .cancelled:
             return AgentAnalysisFailure(
                 category: .unrecoverable,
@@ -292,53 +360,43 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 recovery: .none,
                 diagnostic: message
             )
-        case .http(let status, let diagnostic):
-            switch status {
-            case 401, 403:
-                return AgentAnalysisFailure(
-                    category: .authentication,
-                    reason: .authenticationRejected,
-                    recovery: .settings,
-                    diagnostic: diagnostic
-                )
-            case 404:
-                return configuration(reason: .invalidEndpoint, diagnostic: diagnostic)
-            case 408:
-                return network(diagnostic: diagnostic, boundary: boundary, reason: .requestTimedOut)
-            case 429, 500...599:
-                return network(diagnostic: diagnostic, boundary: boundary)
-            default:
-                return AgentAnalysisFailure(
-                    category: .unrecoverable,
-                    reason: .unexpected,
-                    recovery: .none,
-                    diagnostic: diagnostic
-                )
-            }
-        case .quota(let diagnostic):
+        case .authentication:
+            return AgentAnalysisFailure(
+                category: .authentication,
+                reason: .authenticationRejected,
+                recovery: .settings,
+                diagnostic: classification.diagnostic
+            )
+        case .configuration:
+            return configuration(reason: .invalidEndpoint, diagnostic: classification.diagnostic)
+        case .network(let networkReason):
+            return network(
+                diagnostic: classification.diagnostic,
+                boundary: boundary,
+                reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable
+            )
+        case .quota:
             return AgentAnalysisFailure(
                 category: .quota,
                 reason: .quotaExhausted,
                 recovery: .settings,
-                diagnostic: diagnostic
+                diagnostic: classification.diagnostic
             )
-        case .transport(let diagnostic):
-            return network(diagnostic: diagnostic, boundary: boundary)
-        case .contract(let diagnostic):
-            return contract(diagnostic: diagnostic, boundary: boundary)
-        case .tokenBudget(let diagnostic):
+        case .contract:
+            return contract(diagnostic: classification.diagnostic, boundary: boundary)
+        case .tokenBudget:
             return AgentAnalysisFailure(
                 category: .unrecoverable,
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
-                diagnostic: diagnostic
+                diagnostic: classification.diagnostic
             )
-        case .badURL(let diagnostic), .unexpected(let diagnostic):
+        case .unrecoverable:
             return AgentAnalysisFailure(
                 category: .unrecoverable,
                 reason: .unexpected,
                 recovery: .none,
-                diagnostic: diagnostic
+                diagnostic: classification.diagnostic
             )
         }
     }

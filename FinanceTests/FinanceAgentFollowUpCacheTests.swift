@@ -117,6 +117,62 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(unrecoverable.recovery, .none)
     }
 
+    func testBadURLAnalysisFailureIsTypedConfigurationAndRoutesToSettings() {
+        let failure = AgentAnalysisFailure.model(
+            "无效的 base_url：not-a-url",
+            boundary: .stage1
+        )
+
+        XCTAssertEqual(failure.category, .configuration)
+        XCTAssertEqual(failure.reason, .invalidEndpoint)
+        XCTAssertEqual(failure.recovery, .settings)
+    }
+
+    func testUnexpectedAnalysisFailureHasSafeConcreteLocalizedReasonAndNextStep() {
+        let diagnostic = "provider-secret-body"
+        let failure = AgentAnalysisFailure.model(diagnostic, boundary: .stage2)
+        let reason = AgentAnalysisPipelinePresentation.failureReason(
+            failure,
+            locale: Locale(identifier: "en")
+        )
+        let nextStep = AgentAnalysisPipelinePresentation.failureNextStep(
+            failure,
+            locale: Locale(identifier: "en")
+        )
+        let label = AgentAnalysisPipelinePresentation.failureAccessibilityLabel(
+            failure,
+            locale: Locale(identifier: "en")
+        )
+
+        XCTAssertEqual(failure.category, .unrecoverable)
+        XCTAssertEqual(failure.recovery, .none)
+        XCTAssertTrue(reason.contains("response"), reason)
+        XCTAssertTrue(nextStep.contains("new analysis"), nextStep)
+        XCTAssertFalse(reason.contains(diagnostic), reason)
+        XCTAssertFalse(label.contains(diagnostic), label)
+        XCTAssertNotEqual(reason, "The analysis service returned an unrecoverable error")
+    }
+
+    func testBridgeDispositionOwnsHTTPRecoveryMappingForBothAdapters() {
+        let cases: [(Int, AgentBridgeFailureDisposition)] = [
+            (401, .authentication),
+            (404, .configuration),
+            (408, .network(.timedOut)),
+            (429, .network(.unavailable)),
+            (503, .network(.unavailable)),
+            (400, .unrecoverable),
+        ]
+        for (status, expected) in cases {
+            let error = LLMError.http(status: status, body: "provider detail")
+            let classification = AgentBridgeFailureClassifier.classify(error)
+            XCTAssertEqual(
+                AgentBridgeFailureClassifier.disposition(for: classification),
+                expected,
+                "HTTP \(status)"
+            )
+        }
+    }
+
     func testBaseFailureAccessibilityIncludesReasonAndNextStep() {
         let failure = AgentAnalysisFailure(
             category: .network,
@@ -312,6 +368,14 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 locale: english
             ).contains("追问")
         )
+    }
+
+    func testInjectedEnglishLocaleUsesMarketCodesInAgentChrome() {
+        let english = Locale(identifier: "en")
+        XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.sh, locale: english), "SH")
+        XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.sz, locale: english), "SZ")
+        XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.hk, locale: english), "HK")
+        XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.us, locale: english), "US")
     }
 
     func testFinishedRunPublishesCompletedFiveStepProgress() async throws {
@@ -576,8 +640,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             record: AgentFollowUpRecord.make(
                 security: shenzhen,
                 settings: coreSettings(),
-                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot),
-                quality: nil
+                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot)
             ),
             sourceSnapshot: snapshot,
             settings: coreSettings(),
@@ -722,8 +785,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             record: AgentFollowUpRecord.make(
                 security: shenzhen,
                 settings: coreSettings(),
-                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot),
-                quality: nil
+                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot)
             ),
             sourceSnapshot: snapshot,
             settings: coreSettings(),
@@ -761,8 +823,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             record: AgentFollowUpRecord.make(
                 security: shenzhen,
                 settings: coreSettings(),
-                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot),
-                quality: nil
+                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot)
             ),
             sourceSnapshot: snapshot,
             settings: coreSettings(),
