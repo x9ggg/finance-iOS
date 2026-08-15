@@ -146,11 +146,11 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         XCTAssertEqual(failure.category, .unrecoverable)
         XCTAssertEqual(failure.recovery, .none)
-        XCTAssertTrue(reason.contains("network"), reason)
+        XCTAssertTrue(reason.contains("unrecoverable"), reason)
         XCTAssertTrue(nextStep.contains("new analysis"), nextStep)
         XCTAssertFalse(reason.contains(diagnostic), reason)
         XCTAssertFalse(label.contains(diagnostic), label)
-        XCTAssertNotEqual(reason, "The analysis service returned an unrecoverable error")
+        XCTAssertFalse(reason.localizedCaseInsensitiveContains("network"), reason)
     }
 
     func testBridgeDispositionOwnsHTTPRecoveryMappingForBothAdapters() {
@@ -203,6 +203,79 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             try XCTUnwrap(AgentFollowUpFailure.classify(error)).recovery,
             .retry
         )
+    }
+
+    func testValidatorNormalizationObjectFailureIsContractRetry() {
+        let failure = AgentAnalysisFailure.model(
+            "归一化后不是 JSON 对象。",
+            boundary: .stage2
+        )
+
+        XCTAssertEqual(failure.category, .contract)
+        XCTAssertEqual(failure.reason, .contractExhausted)
+        XCTAssertEqual(failure.recovery, .retry(.stage2))
+        XCTAssertEqual(failure.cause, .contractParse)
+    }
+
+    func testFollowUpHTTPPresentationMatchesSharedDisposition() throws {
+        for status in [429, 500, 503] {
+            let failure = try XCTUnwrap(
+                AgentFollowUpFailure.classify(LLMError.http(status: status, body: "provider detail"))
+            )
+            XCTAssertEqual(failure.recovery, .retry, "HTTP \(status)")
+            XCTAssertTrue(
+                AgentFollowUpFailurePresentation.nextStep(failure, locale: Locale(identifier: "en"))
+                    .localizedCaseInsensitiveContains("retry"),
+                "HTTP \(status)"
+            )
+            XCTAssertFalse(
+                AgentFollowUpFailurePresentation.reason(failure, locale: Locale(identifier: "en"))
+                    .localizedCaseInsensitiveContains("unrecoverable"),
+                "HTTP \(status)"
+            )
+        }
+
+        let rejected = try XCTUnwrap(
+            AgentFollowUpFailure.classify(LLMError.http(status: 400, body: "bad request"))
+        )
+        XCTAssertEqual(rejected.recovery, .none)
+        XCTAssertTrue(
+            AgentFollowUpFailurePresentation.reason(rejected, locale: Locale(identifier: "en"))
+                .contains("400")
+        )
+        XCTAssertFalse(
+            AgentFollowUpFailurePresentation.nextStep(rejected, locale: Locale(identifier: "en"))
+                .localizedCaseInsensitiveContains("retry")
+        )
+
+        let unknown = try XCTUnwrap(
+            AgentFollowUpFailure.classify(
+                NSError(domain: "FinanceTests.Provider", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "provider-specific failure"
+                ])
+            )
+        )
+        XCTAssertEqual(unknown.cause, .providerFailure)
+        XCTAssertEqual(unknown.recovery, .none)
+        XCTAssertFalse(
+            AgentFollowUpFailurePresentation.reason(unknown, locale: Locale(identifier: "en"))
+                .localizedCaseInsensitiveContains("network")
+        )
+    }
+
+    func testSettingsRecoveryRetiresFollowUpSessionBeforeAReattempt() throws {
+        let sourceURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift")
+        let source = try String(contentsOf: sourceURL, encoding: .utf8)
+        let recovery = try XCTUnwrap(source.range(of: "onChange(of: showsAgentSettings)"))
+        let recoverySource = String(source[recovery.lowerBound...])
+
+        XCTAssertTrue(recoverySource.contains("resetFollowUpState()"))
+        XCTAssertTrue(source.contains("followUpSession = nil"))
+        XCTAssertTrue(source.contains("client: AgentStreamingClientFactory.makeFollowUp"))
+        XCTAssertTrue(source.contains("settings: agentSettings.coreSettings()"))
     }
 
     func testHTTPServerFailuresRetryAndConfigured404RepairsSettings() {
@@ -301,7 +374,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             .init(codingPath: [], debugDescription: "provider-secret-body")
         )
         XCTAssertEqual(
-            AgentBridgeFailureClassifier.classify(decodingError).safeCause,
+            AgentBridgeFailureClassifier.classify(decodingError).cause,
             .contractParse
         )
 
@@ -327,7 +400,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         XCTAssertEqual(contract.cause, .contractParse)
         XCTAssertEqual(rejected.cause, .httpRejected(status: 400))
-        XCTAssertEqual(provider.cause, .providerTransport)
+        XCTAssertEqual(provider.cause, .providerFailure)
         XCTAssertEqual(repository.cause, .repositoryLoad)
 
         let locale = Locale(identifier: "en")

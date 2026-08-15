@@ -141,6 +141,7 @@ enum AgentBridgeFailureClassification: Sendable, Equatable {
     case quota(diagnostic: String)
     case badURL(diagnostic: String)
     case transport(diagnostic: String)
+    case timeout(diagnostic: String)
     case tokenBudget(diagnostic: String)
     case unexpected(diagnostic: String)
 
@@ -149,7 +150,8 @@ enum AgentBridgeFailureClassification: Sendable, Equatable {
         case .cancelled:
             return "请求已取消"
         case .contract(let diagnostic), .http(_, let diagnostic), .quota(let diagnostic),
-             .badURL(let diagnostic), .transport(let diagnostic), .tokenBudget(let diagnostic),
+             .badURL(let diagnostic), .transport(let diagnostic), .timeout(let diagnostic),
+             .tokenBudget(let diagnostic),
              .unexpected(let diagnostic):
             return diagnostic
         }
@@ -162,14 +164,16 @@ enum AgentBridgeFailureCause: Sendable, Equatable {
     case contractParse
     case httpRejected(status: Int)
     case providerTransport
+    case providerFailure
     case repositoryLoad
 }
 
 extension AgentBridgeFailureClassification {
-    /// The only failure detail presentation adapters may use.  The existing
-    /// diagnostic remains available to internal diagnostics, but is never
-    /// suitable for user-facing copy.
-    var safeCause: AgentBridgeFailureCause? {
+    /// The only failure detail presentation adapters may use. The diagnostic
+    /// remains available to internal diagnostics, but is never suitable for
+    /// user-facing copy. Unknown failures intentionally have their own cause;
+    /// they must not be presented as a network failure.
+    var cause: AgentBridgeFailureCause? {
         switch self {
         case .contract:
             return .contractParse
@@ -177,14 +181,14 @@ extension AgentBridgeFailureClassification {
             return .httpRejected(status: status)
         case .quota:
             return nil
-        case .transport, .unexpected:
+        case .transport, .timeout:
             return .providerTransport
+        case .unexpected:
+            return .providerFailure
         case .cancelled, .badURL, .tokenBudget:
             return nil
         }
     }
-
-    var cause: AgentBridgeFailureCause? { safeCause }
 }
 
 enum AgentBridgeNetworkFailureReason: Sendable, Equatable {
@@ -209,8 +213,25 @@ enum AgentBridgeFailureDisposition: Sendable, Equatable {
 enum AgentBridgeFailureClassifier {
     static func classify(_ error: Error) -> AgentBridgeFailureClassification {
         if error is CancellationError { return .cancelled }
+        if let source = error as? DataSourceError {
+            return classify(dataSourceError: source)
+        }
         if error is DecodingError {
             return .contract(diagnostic: error.localizedDescription)
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut:
+                return .timeout(diagnostic: urlError.localizedDescription)
+            case .cancelled:
+                return .cancelled
+            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost,
+                 .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed,
+                 .resourceUnavailable, .secureConnectionFailed, .cannotLoadFromNetwork:
+                return .transport(diagnostic: urlError.localizedDescription)
+            default:
+                break
+            }
         }
         if let error = error as? LLMError {
             switch error {
@@ -237,6 +258,39 @@ enum AgentBridgeFailureClassifier {
         return classify(message: error.localizedDescription)
     }
 
+    static func classify(dataSourceError error: DataSourceError) -> AgentBridgeFailureClassification {
+        switch error {
+        case .unsupported:
+            return .unexpected(diagnostic: error.localizedDescription)
+        case .network(let underlying):
+            let underlyingClassification = classify(underlying)
+            switch underlyingClassification {
+            case .cancelled:
+                return .cancelled
+            case .timeout:
+                return underlyingClassification
+            default:
+                return .transport(diagnostic: error.localizedDescription)
+            }
+        case .timeout:
+            return .timeout(diagnostic: error.localizedDescription)
+        case .badResponse(let message):
+            // DataSourceError already identifies this as a response parsing
+            // boundary. Only an explicitly carried HTTP status is promoted to
+            // HTTP semantics; all other bad responses remain contract parse
+            // failures and are eligible for the approved contract retry.
+            let payload = message.hasPrefix("数据解析失败:")
+                ? String(message.dropFirst("数据解析失败:".count)).trimmingCharacters(in: .whitespaces)
+                : message
+            if let status = httpStatus(in: payload) {
+                return .http(status: status, diagnostic: error.localizedDescription)
+            }
+            return .contract(diagnostic: error.localizedDescription)
+        case .allSourcesFailed:
+            return .transport(diagnostic: error.localizedDescription)
+        }
+    }
+
     static func classify(message: String) -> AgentBridgeFailureClassification {
         if let status = httpStatus(in: message) {
             if status == 402 || isQuotaExhaustedText(message) {
@@ -255,6 +309,7 @@ enum AgentBridgeFailureClassifier {
         }
         if message == "正文中未找到 JSON 对象（以 { 开头）。"
             || message == "JSON 语法错误或被截断，修复后仍无法解析。"
+            || message == "归一化后不是 JSON 对象。"
             || message.hasPrefix("缺少必填字段：")
             || message.hasPrefix("字段值/一致性错误：") {
             return .contract(diagnostic: message)
@@ -292,6 +347,8 @@ enum AgentBridgeFailureClassifier {
             return .configuration
         case .transport:
             return .network(.unavailable)
+        case .timeout:
+            return .network(.timedOut)
         case .tokenBudget:
             return .tokenBudget
         case .unexpected:
@@ -318,8 +375,6 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     let recovery: AgentAnalysisFailureRecovery
     let diagnostic: String?
     let cause: AgentBridgeFailureCause?
-
-    var safeCause: AgentBridgeFailureCause? { cause }
 
     init(
         category: AgentAnalysisFailureCategory,
@@ -365,34 +420,17 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 recovery: .none,
                 diagnostic: failure.localizedDescription
             )
-        case .fetchFailed(let message, _):
-            return classifyRepositoryFetch(message)
+        case .fetchFailed(let message, let facts):
+            return classifyRepositoryFetch(
+                message: message,
+                classification: facts.failureClassification
+            )
         }
     }
 
     static func thrownLoadError(_ error: Error) -> AgentAnalysisFailure {
         if let source = error as? DataSourceError {
-            switch source {
-            case .network, .allSourcesFailed:
-                return network(
-                    diagnostic: source.localizedDescription,
-                    boundary: .dailyKline,
-                    cause: .repositoryLoad
-                )
-            case .timeout:
-                return network(
-                    diagnostic: source.localizedDescription,
-                    boundary: .dailyKline,
-                    reason: .requestTimedOut,
-                    cause: .repositoryLoad
-                )
-            case .badResponse:
-                return contract(
-                    diagnostic: source.localizedDescription,
-                    boundary: .dailyKline,
-                    cause: .repositoryLoad
-                )
-            case .unsupported:
+            if case .unsupported = source {
                 return AgentAnalysisFailure(
                     category: .unavailableData,
                     reason: .unsupportedData,
@@ -401,12 +439,9 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 )
             }
         }
-        return AgentAnalysisFailure(
-            category: .unrecoverable,
-            reason: .unexpected,
-            recovery: .none,
-            diagnostic: error.localizedDescription,
-            cause: .repositoryLoad
+        return classifyRepositoryFetch(
+            message: error.localizedDescription,
+            classification: AgentBridgeFailureClassifier.classify(error)
         )
     }
 
@@ -419,7 +454,7 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .unexpected,
                 recovery: .none,
                 diagnostic: message,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .authentication:
             return AgentAnalysisFailure(
@@ -427,20 +462,20 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .authenticationRejected,
                 recovery: .settings,
                 diagnostic: classification.diagnostic,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .configuration:
             return configuration(
                 reason: .invalidEndpoint,
                 diagnostic: classification.diagnostic,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .network(let networkReason):
             return network(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
                 reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .quota:
             return AgentAnalysisFailure(
@@ -448,13 +483,13 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .quotaExhausted,
                 recovery: .settings,
                 diagnostic: classification.diagnostic,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .contract:
             return contract(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .tokenBudget:
             return AgentAnalysisFailure(
@@ -462,7 +497,7 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
                 diagnostic: classification.diagnostic,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         case .unrecoverable:
             return AgentAnalysisFailure(
@@ -470,23 +505,72 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .unexpected,
                 recovery: .none,
                 diagnostic: classification.diagnostic,
-                cause: classification.safeCause
+                cause: classification.cause
             )
         }
     }
 
-    private static func classifyRepositoryFetch(_ message: String) -> AgentAnalysisFailure {
-        if message.hasPrefix("数据解析失败:") {
-            return contract(
+    private static func classifyRepositoryFetch(
+        message: String,
+        classification: AgentBridgeFailureClassification?
+    ) -> AgentAnalysisFailure {
+        guard let classification else {
+            return unrecoverableRepositoryFailure(diagnostic: message)
+        }
+
+        switch classification {
+        case .transport:
+            return network(
                 diagnostic: message,
                 boundary: .dailyKline,
                 cause: .repositoryLoad
             )
+        case .timeout:
+            return network(
+                diagnostic: message,
+                boundary: .dailyKline,
+                reason: .requestTimedOut,
+                cause: .repositoryLoad
+            )
+        case .contract:
+            return contract(
+                diagnostic: message,
+                boundary: .dailyKline,
+                cause: .contractParse
+            )
+        case .http(let status, _):
+            switch AgentBridgeFailureClassifier.disposition(for: classification) {
+            case .network(let networkReason):
+                return network(
+                    diagnostic: message,
+                    boundary: .dailyKline,
+                    reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
+                    cause: .httpRejected(status: status)
+                )
+            default:
+                // Public repository HTTP responses are not model-service
+                // configuration. A rejected response is terminal here;
+                // notably HTTP 400 never receives a retry action.
+                return unrecoverableRepositoryFailure(
+                    diagnostic: message,
+                    cause: .httpRejected(status: status)
+                )
+            }
+        case .cancelled, .quota, .badURL, .tokenBudget, .unexpected:
+            return unrecoverableRepositoryFailure(diagnostic: message)
         }
-        return network(
-            diagnostic: message,
-            boundary: .dailyKline,
-            cause: .repositoryLoad
+    }
+
+    private static func unrecoverableRepositoryFailure(
+        diagnostic: String,
+        cause: AgentBridgeFailureCause = .repositoryLoad
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .unrecoverable,
+            reason: .unexpected,
+            recovery: .none,
+            diagnostic: diagnostic,
+            cause: cause
         )
     }
 

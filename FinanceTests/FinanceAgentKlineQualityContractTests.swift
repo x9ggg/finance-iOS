@@ -640,6 +640,63 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         XCTAssertEqual(facts.repositoryCacheIdentity, "router.automatic")
     }
 
+    func testRepositoryFetchClassificationKeepsTypedRecoveryBoundaries() async throws {
+        let cases: [(Error, AgentAnalysisFailureCategory, AgentAnalysisFailureReason, AgentAnalysisFailureRecovery, AgentBridgeFailureCause?)] = [
+            (
+                DataSourceError.badResponse("HTTP 400: malformed payload"),
+                .unrecoverable,
+                .unexpected,
+                .none,
+                .httpRejected(status: 400)
+            ),
+            (
+                NSError(domain: "FinanceTests.Repository", code: 77, userInfo: [NSLocalizedDescriptionKey: "unknown"]),
+                .unrecoverable,
+                .unexpected,
+                .none,
+                .repositoryLoad
+            ),
+            (
+                DataSourceError.timeout(provider: "test provider"),
+                .network,
+                .requestTimedOut,
+                .retry(.dailyKline),
+                .repositoryLoad
+            ),
+            (
+                DataSourceError.network(URLError(.notConnectedToInternet)),
+                .network,
+                .networkUnavailable,
+                .retry(.dailyKline),
+                .repositoryLoad
+            ),
+            (
+                DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "bad JSON")),
+                .contract,
+                .contractExhausted,
+                .retry(.dailyKline),
+                .contractParse
+            ),
+        ]
+
+        for (error, category, reason, recovery, cause) in cases {
+            let repository = RecordingKlineRepository(result: .failure(error))
+            let outcome = try await RepositoryKlineQualityPipeline.fetchAndEvaluate(
+                security: shanghai,
+                repository: repository,
+                dataSourceKind: .automatic
+            )
+            guard case .failed(let bridgeFailure) = outcome else {
+                return XCTFail("expected typed fetch failure, got \(outcome)")
+            }
+            let failure = AgentAnalysisFailure.repository(bridgeFailure)
+            XCTAssertEqual(failure.category, category, String(describing: error))
+            XCTAssertEqual(failure.reason, reason, String(describing: error))
+            XCTAssertEqual(failure.recovery, recovery, String(describing: error))
+            XCTAssertEqual(failure.cause, cause, String(describing: error))
+        }
+    }
+
     // MARK: - Helpers
 
     private func evaluate(

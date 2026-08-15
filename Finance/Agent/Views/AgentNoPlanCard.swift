@@ -8,8 +8,6 @@ enum AgentReferencePlanCopy {
 
 /// View-owned adapter from semantic outcomes to localized product copy.
 enum AgentNoPlanPresentation {
-    static let inconsistencyCode = AgentOutcomeProjection.inconsistencyCode
-
     static func card(outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
         AgentOutcomeProjection.noPlan(from: outcome)
     }

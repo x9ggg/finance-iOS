@@ -356,6 +356,11 @@ struct AgentConversationView: View {
         .onChange(of: showsAgentSettings) { _, isPresented in
             guard !isPresented, awaitingConfigurationRecovery else { return }
             awaitingConfigurationRecovery = false
+            // A settings repair changes the provider identity and the
+            // endpoint/model captured by the follow-up actor. Retire that
+            // actor before checking eligibility so a later question can only
+            // construct a session from the repaired settings.
+            resetFollowUpState()
             guard AgentConfigurationRecovery.shouldStartNewAttempt(
                 settings: agentSettings.coreSettings(),
                 providerKind: agentSettings.providerKind,

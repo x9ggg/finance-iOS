@@ -244,32 +244,6 @@ enum AgentAnalysisPipelinePresentation {
     }
 
     static func failureReason(_ failure: AgentAnalysisFailure, locale: Locale = .current) -> String {
-        if let cause = failure.cause {
-            switch cause {
-            case .contractParse:
-                return AgentViewsSemanticLocalizer.localized("模型输出在重试后仍不符合契约", locale: locale)
-            case .httpRejected(let status):
-                switch status {
-                case 401, 403:
-                    return AgentViewsSemanticLocalizer.localized("模型服务拒绝了认证", locale: locale)
-                case 404:
-                    return AgentViewsSemanticLocalizer.localized("模型服务地址无效", locale: locale)
-                case 408:
-                    return AgentViewsSemanticLocalizer.localized("网络请求已超时", locale: locale)
-                default:
-                    break
-                }
-                return String(
-                    format: AgentViewsSemanticLocalizer.localized("刷新失败：HTTP %lld", locale: locale),
-                    locale: locale,
-                    Int64(status)
-                )
-            case .providerTransport:
-                return AgentViewsSemanticLocalizer.localized("刷新失败：网络错误", locale: locale)
-            case .repositoryLoad:
-                return AgentViewsSemanticLocalizer.localized("加载失败", locale: locale)
-            }
-        }
         switch failure.reason {
         case .missingModel: return AgentViewsSemanticLocalizer.localized("尚未选择分析模型", locale: locale)
         case .missingEndpoint: return AgentViewsSemanticLocalizer.localized("尚未配置模型服务地址", locale: locale)
@@ -283,7 +257,19 @@ enum AgentAnalysisPipelinePresentation {
         case .unsupportedData: return AgentViewsSemanticLocalizer.localized("当前数据源不支持所需日 K 数据", locale: locale)
         case .quotaExhausted: return AgentViewsSemanticLocalizer.localized("模型服务额度已耗尽", locale: locale)
         case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次分析的 token 预算不足", locale: locale)
-        case .unexpected: return AgentViewsSemanticLocalizer.localized("刷新失败：响应无法解析", locale: locale)
+        case .unexpected:
+            switch failure.cause {
+            case .httpRejected(let status):
+                return String(
+                    format: AgentViewsSemanticLocalizer.localized("刷新失败：HTTP %lld", locale: locale),
+                    locale: locale,
+                    Int64(status)
+                )
+            case .repositoryLoad:
+                return AgentViewsSemanticLocalizer.localized("加载失败", locale: locale)
+            case .providerFailure, .providerTransport, .contractParse, .none:
+                return AgentViewsSemanticLocalizer.localized("分析服务返回了无法恢复的错误", locale: locale)
+            }
         }
     }
 

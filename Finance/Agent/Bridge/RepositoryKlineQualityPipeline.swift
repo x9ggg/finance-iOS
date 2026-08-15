@@ -11,6 +11,10 @@ struct RepositoryKlineFetchFacts: Equatable, Sendable {
     var allowsFallback: Bool
     var repositoryName: String
     var repositoryCacheIdentity: String
+    /// The repository boundary retains the typed failure classification so
+    /// the analysis Bridge does not have to infer retry semantics from a
+    /// localized error string after a fetch has failed.
+    var failureClassification: AgentBridgeFailureClassification?
 }
 
 enum RepositoryKlineBridgeFailure: Error, Equatable, Sendable, LocalizedError {
@@ -197,7 +201,8 @@ enum RepositoryKlineQualityPipeline {
             intendedSource: intendedSource,
             allowsFallback: dataSourceKind == .automatic,
             repositoryName: repositoryName,
-            repositoryCacheIdentity: repositoryCacheIdentity
+            repositoryCacheIdentity: repositoryCacheIdentity,
+            failureClassification: nil
         )
 
         if !ChartCapabilityMatrix.supportsKLine(
@@ -301,9 +306,13 @@ enum RepositoryKlineQualityPipeline {
                         facts: facts
                     ))
                 }
-                return .failed(.fetchFailed(message: error.localizedDescription, facts: facts))
+                var failedFacts = facts
+                failedFacts.failureClassification = AgentBridgeFailureClassifier.classify(error)
+                return .failed(.fetchFailed(message: error.localizedDescription, facts: failedFacts))
             } catch {
-                return .failed(.fetchFailed(message: error.localizedDescription, facts: facts))
+                var failedFacts = facts
+                failedFacts.failureClassification = AgentBridgeFailureClassifier.classify(error)
+                return .failed(.fetchFailed(message: error.localizedDescription, facts: failedFacts))
             }
         }
     }

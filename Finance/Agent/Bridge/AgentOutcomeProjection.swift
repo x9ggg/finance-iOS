@@ -158,8 +158,6 @@ struct AgentProgramRewrite: Equatable, Sendable, Identifiable {
 /// Pure semantic projection of orchestration output. Presentation copy,
 /// formatting, color and accessibility are all owned by Views.
 enum AgentOutcomeProjection {
-    static let inconsistencyCode = "plan_terminal_inconsistent"
-
     static func noPlan(from outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
         // Only a successfully sealed program decision may produce a normal
         // No-Plan card. Core keeps `.terminalFailure` in a failed outcome for
