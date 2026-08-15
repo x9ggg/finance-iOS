@@ -61,6 +61,23 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
         XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .neutral), .neutral)
     }
 
+    func testUnknownHLCandidatesStayNeutralAndRecognizedCandidatesCarryDirection() {
+        var features = controlledFeatures(swing: "mixed", events: [])
+        features.hlCount = HLCountState(
+            bullCount: 0, bearCount: 0, lastBullTriggerSeq: nil,
+            lastBearTriggerSeq: nil, bullCandidate: "untrusted-h4",
+            bearCandidate: "untrusted-l9", barRange: "K1-K40"
+        )
+        var tag = try! XCTUnwrap(AgentDeterministicSummary.makeTags(features).first { $0.kind == .hlCount })
+        XCTAssertEqual(tag.semantic, .neutral)
+        XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: tag.semantic), .neutral)
+        features.hlCount.bullCandidate = "h3"
+        features.hlCount.bearCandidate = "none"
+        tag = try! XCTUnwrap(AgentDeterministicSummary.makeTags(features).first { $0.kind == .hlCount })
+        XCTAssertEqual(tag.semantic, .bullish)
+        XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: tag.semantic), .gain)
+    }
+
     func testActualFeatureProjectionCombinesSwingEventAndLevelSemantics() {
         var features = controlledFeatures(
             swing: "HH+HL",

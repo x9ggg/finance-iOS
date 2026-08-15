@@ -319,19 +319,19 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertNotNil(result.outcome.stage1)
         let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
         XCTAssertEqual(card.productSource, .stage1Gate)
-        XCTAssertEqual(card.machineCode, NoPlanSource.programGate.rawValue)
+        XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.stage1Gate.rawValue)
         XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
     }
 
     func testNoPlanUserCopyNeverRendersNoPlanSourceRawTokens() {
         let cases: [(NoPlanSource, AgentNoPlanSemanticModel)] = [
-            (.modelResult, .init(productSource: .modelResult, machineCode: NoPlanSource.modelResult.rawValue, detail: .modelFailure(.init(reason: .unexpected, recovery: .none)))),
-            (.programGate, .init(productSource: .stage1Gate, machineCode: NoPlanSource.programGate.rawValue, detail: .stage1Gate)),
-            (.dataQuality, .init(productSource: .dataQuality, machineCode: NoPlanSource.dataQuality.rawValue, detail: .dataUnavailable)),
-            (.analysisConflict, .init(productSource: .analysisConflict, machineCode: NoPlanSource.analysisConflict.rawValue, detail: .analysisConflict)),
-            (.terminalFailure, .init(productSource: .terminalFailure, machineCode: NoPlanSource.terminalFailure.rawValue, detail: .terminalFailure(.init(reason: .unexpected, recovery: .none)))),
-            (.immediateOpportunity, .init(productSource: .stage2Safety, machineCode: NoPlanSource.immediateOpportunity.rawValue, detail: .safetyVeto)),
+            (.modelResult, .init(productSource: .modelResult, machineCode: AgentNoPlanMachineCode.modelResult.rawValue, detail: .modelFailure(.init(reason: .unexpected, recovery: .none)))),
+            (.programGate, .init(productSource: .stage1Gate, machineCode: AgentNoPlanMachineCode.stage1Gate.rawValue, detail: .stage1Gate)),
+            (.dataQuality, .init(productSource: .dataQuality, machineCode: AgentNoPlanMachineCode.dataQuality.rawValue, detail: .dataUnavailable)),
+            (.analysisConflict, .init(productSource: .analysisConflict, machineCode: AgentNoPlanMachineCode.analysisConflict.rawValue, detail: .analysisConflict)),
+            (.terminalFailure, .init(productSource: .terminalFailure, machineCode: AgentNoPlanMachineCode.terminalFailure.rawValue, detail: .terminalFailure(.init(reason: .unexpected, recovery: .none)))),
+            (.immediateOpportunity, .init(productSource: .stage2Safety, machineCode: AgentNoPlanMachineCode.stage2Safety.rawValue, detail: .safetyVeto)),
         ]
 
         for (source, model) in cases {
@@ -341,7 +341,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             XCTAssertFalse(sourceTitle.contains(source.rawValue))
             XCTAssertFalse(explanation.contains(source.rawValue))
             XCTAssertFalse(accessibility.contains(source.rawValue))
-            XCTAssertFalse(accessibility.contains(model.machineCode))
+            XCTAssertTrue(accessibility.contains(model.machineCode))
         }
     }
 
@@ -398,7 +398,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertNotNil(result.outcome.analysisConflict)
         let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
         XCTAssertEqual(card.productSource, .stage2Safety)
-        XCTAssertEqual(card.machineCode, NoPlanSource.analysisConflict.rawValue)
+        XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.analysisConflict.rawValue)
         XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
     }
@@ -457,8 +457,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             "terminal": .object(["outcome": .string("wait")]),
         ])
         let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: outcome))
-        XCTAssertEqual(card.machineCode, AgentNoPlanPresentation.inconsistencyCode)
-        XCTAssertEqual(card.machineCode, "plan_terminal_inconsistent")
+        XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.inconsistency.rawValue)
         XCTAssertTrue(AgentNoPlanPresentation.isInconsistentPlan(outcome))
         XCTAssertFalse(AgentNoPlanPresentation.showsReferencePlan(outcome: outcome))
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: outcome))

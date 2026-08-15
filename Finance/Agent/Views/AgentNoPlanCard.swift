@@ -34,15 +34,18 @@ enum AgentNoPlanPresentation {
         AgentOutcomeProjection.isInconsistentPlan(outcome)
     }
 
-    static func sourceTitle(_ source: AgentNoPlanProductSource) -> String {
+    static func sourceTitle(_ source: AgentNoPlanProductSource, machineCode: String? = nil) -> String {
+        let sourceLabel: String
         switch source {
-        case .dataQuality: return String(localized: "来源：数据质量")
-        case .stage1Gate: return String(localized: "来源：阶段一闸门")
-        case .stage2Safety: return String(localized: "来源：阶段二安全闸门")
-        case .analysisConflict: return String(localized: "来源：分析冲突")
-        case .modelResult: return String(localized: "来源：模型结论")
-        case .terminalFailure: return String(localized: "来源：分析失败")
+        case .dataQuality: sourceLabel = String(localized: "来源：数据质量")
+        case .stage1Gate: sourceLabel = String(localized: "来源：阶段一闸门")
+        case .stage2Safety: sourceLabel = String(localized: "来源：阶段二安全闸门")
+        case .analysisConflict: sourceLabel = String(localized: "来源：分析冲突")
+        case .modelResult: sourceLabel = String(localized: "来源：模型结论")
+        case .terminalFailure: sourceLabel = String(localized: "来源：分析失败")
         }
+        guard let machineCode, !machineCode.isEmpty else { return sourceLabel }
+        return String(format: String(localized: "%@ · 代码：%@"), sourceLabel, machineCode)
     }
 
     static func explanation(_ detail: AgentNoPlanDetail) -> String {
@@ -67,7 +70,7 @@ enum AgentNoPlanPresentation {
     static func accessibilityLabel(for model: AgentNoPlanSemanticModel) -> String {
         String(
             format: String(localized: "没有参考计划：%@，%@"),
-            sourceTitle(model.productSource), explanation(model.detail)
+            sourceTitle(model.productSource, machineCode: model.machineCode), explanation(model.detail)
         )
     }
 
@@ -169,7 +172,7 @@ struct AgentNoPlanCard: View {
     let model: AgentNoPlanSemanticModel
 
     private var sourceTitle: String {
-        AgentNoPlanPresentation.sourceTitle(model.productSource)
+        AgentNoPlanPresentation.sourceTitle(model.productSource, machineCode: model.machineCode)
     }
 
     private var explanation: String {

@@ -9,6 +9,18 @@ enum AgentNoPlanProductSource: String, Sendable, Equatable {
     case terminalFailure
 }
 
+/// Stable product/audit identifiers. These are intentionally separate from
+/// `NoPlanSource.rawValue`, whose Core spelling is an implementation detail.
+enum AgentNoPlanMachineCode: String, Sendable, Equatable {
+    case dataQuality = "agent.source.data-quality"
+    case stage1Gate = "agent.source.stage1-gate"
+    case stage2Safety = "agent.source.stage2-safety"
+    case analysisConflict = "agent.source.analysis-conflict"
+    case modelResult = "agent.source.model-result"
+    case terminalFailure = "agent.source.terminal-failure"
+    case inconsistency = "agent.source.plan-inconsistent"
+}
+
 enum AgentNoPlanDetail: Equatable, Sendable {
     case stage1Gate
     case dataUnavailable
@@ -155,7 +167,7 @@ enum AgentOutcomeProjection {
         if isInconsistentPlan(outcome) {
             return AgentNoPlanSemanticModel(
                 productSource: .analysisConflict,
-                machineCode: inconsistencyCode,
+                machineCode: AgentNoPlanMachineCode.inconsistency.rawValue,
                 detail: .analysisConflict
             )
         }
@@ -166,7 +178,7 @@ enum AgentOutcomeProjection {
         if source == .programGate, outcome.gateShortcircuited {
             return AgentNoPlanSemanticModel(
                 productSource: .stage1Gate,
-                machineCode: source.rawValue,
+                machineCode: AgentNoPlanMachineCode.stage1Gate.rawValue,
                 detail: .stage1Gate
             )
         }
@@ -175,7 +187,7 @@ enum AgentOutcomeProjection {
         case .dataQuality:
             return AgentNoPlanSemanticModel(
                 productSource: .dataQuality,
-                machineCode: source.rawValue,
+                machineCode: AgentNoPlanMachineCode.dataQuality.rawValue,
                 detail: .dataUnavailable
             )
         case .programGate, .analysisConflict, .immediateOpportunity:
@@ -189,19 +201,21 @@ enum AgentOutcomeProjection {
             }
             return AgentNoPlanSemanticModel(
                 productSource: .stage2Safety,
-                machineCode: source.rawValue,
+                machineCode: source == .analysisConflict
+                    ? AgentNoPlanMachineCode.analysisConflict.rawValue
+                    : AgentNoPlanMachineCode.stage2Safety.rawValue,
                 detail: detail
             )
         case .modelResult:
             return AgentNoPlanSemanticModel(
                 productSource: .modelResult,
-                machineCode: source.rawValue,
+                machineCode: AgentNoPlanMachineCode.modelResult.rawValue,
                 detail: .modelFailure(failureSemantic(from: outcome))
             )
         case .terminalFailure:
             return AgentNoPlanSemanticModel(
                 productSource: .terminalFailure,
-                machineCode: source.rawValue,
+                machineCode: AgentNoPlanMachineCode.terminalFailure.rawValue,
                 detail: .terminalFailure(failureSemantic(from: outcome))
             )
         }

@@ -104,7 +104,19 @@ struct AgentDeterministicSummary: Equatable, Sendable {
     private static func breakoutLevelIdentity(_ value: String) -> AgentFeatureTag.Identity.BreakoutLevel { AgentFeatureTag.Identity.BreakoutLevel(rawValue: value) ?? .unknown }
     private static func zoneSemantic(_ zone: String) -> AgentFeatureTag.Semantic { switch zone { case "upper_third": return .bearish; case "lower_third": return .bullish; default: return .neutral } }
     private static func swingSemantic(_ swing: String) -> AgentFeatureTag.Semantic { switch swing { case "HH+HL": return .bullish; case "LL+LH": return .bearish; default: return .neutral } }
-    private static func hlSemantic(_ state: HLCountState) -> AgentFeatureTag.Semantic { if state.bullCandidate != "none" && state.bearCandidate == "none" { return .bullish }; if state.bearCandidate != "none" && state.bullCandidate == "none" { return .bearish }; return .neutral }
+    /// Only the six typed H/L candidates carry direction.  In particular, an
+    /// unknown token is not evidence of a candidate merely because it is a
+    /// non-empty string (Core output is deliberately treated as untrusted at
+    /// this presentation boundary).
+    private static func hlSemantic(_ state: HLCountState) -> AgentFeatureTag.Semantic {
+        let bullish = Set(["h1", "h2", "h3"])
+        let bearish = Set(["l1", "l2", "l3"])
+        let isBullish = bullish.contains(state.bullCandidate)
+        let isBearish = bearish.contains(state.bearCandidate)
+        if isBullish && !isBearish { return .bullish }
+        if isBearish && !isBullish { return .bearish }
+        return .neutral
+    }
     private static func eventSemantic(_ event: String, levelKind: String) -> AgentFeatureTag.Semantic {
         switch (event, levelKind) {
         case ("breakout", "range_high"), ("test", "range_high"), ("failed", "range_low"):
