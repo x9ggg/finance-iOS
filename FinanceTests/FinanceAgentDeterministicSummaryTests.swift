@@ -55,6 +55,16 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
         XCTAssertEqual(lowBreakout.id, "breakout-failed-range_low")
     }
 
+    func testHLSummaryAccessibilityLocalizesNoneAndUnknownWithoutRawTokens() {
+        let noneLabel = AgentDeterministicSummaryView.hlAccessibilityLabel(high: .none, low: .none)
+        let unknownLabel = AgentDeterministicSummaryView.hlAccessibilityLabel(high: .unknown, low: .unknown)
+
+        XCTAssertTrue(noneLabel.contains(String(localized: "无")))
+        XCTAssertTrue(unknownLabel.contains(String(localized: "未知")))
+        XCTAssertFalse(noneLabel.contains("NONE"))
+        XCTAssertFalse(unknownLabel.contains("UNKNOWN"))
+    }
+
     func testTagSemanticsMapToGainLossAndNeutralColorRoles() {
         XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .bullish), .gain)
         XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .bearish), .loss)

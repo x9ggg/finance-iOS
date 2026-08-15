@@ -192,11 +192,7 @@ struct AgentDeterministicSummaryView: View {
         case .swing(let value):
             return join(String(localized: "波段结构"), localizedSwing(value))
         case .hl(let high, let low):
-            return [
-                String(localized: "H/L 计数"),
-                "\(String(localized: "多头候选")) \(high.rawValue.uppercased())",
-                "\(String(localized: "空头候选")) \(low.rawValue.uppercased())",
-            ].joined(separator: ", ")
+            return Self.hlAccessibilityLabel(high: high, low: low)
         case .barbwire(let value):
             return value == .candidate ? String(localized: "铁丝网候选") : String(localized: "非铁丝网候选")
         case .breakout(let event, let level):
@@ -204,6 +200,37 @@ struct AgentDeterministicSummaryView: View {
                 .filter { !$0.isEmpty }
                 .joined(separator: ", ")
         }
+    }
+
+    static func localizedHigh(_ value: AgentFeatureTag.Identity.HighCount) -> String {
+        switch value {
+        case .none: return String(localized: "无")
+        case .h1: return String(localized: "H1")
+        case .h2: return String(localized: "H2")
+        case .h3: return String(localized: "H3")
+        case .unknown: return String(localized: "未知")
+        }
+    }
+
+    static func localizedLow(_ value: AgentFeatureTag.Identity.LowCount) -> String {
+        switch value {
+        case .none: return String(localized: "无")
+        case .l1: return String(localized: "L1")
+        case .l2: return String(localized: "L2")
+        case .l3: return String(localized: "L3")
+        case .unknown: return String(localized: "未知")
+        }
+    }
+
+    static func hlAccessibilityLabel(
+        high: AgentFeatureTag.Identity.HighCount,
+        low: AgentFeatureTag.Identity.LowCount
+    ) -> String {
+        [
+            String(localized: "H/L 计数"),
+            "\(String(localized: "多头候选")) \(localizedHigh(high))",
+            "\(String(localized: "空头候选")) \(localizedLow(low))",
+        ].joined(separator: ", ")
     }
 
     private func localizedZone(_ value: AgentFeatureTag.Identity.Zone) -> String {
