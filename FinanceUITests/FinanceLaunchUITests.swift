@@ -1524,8 +1524,14 @@ final class FinanceLaunchUITests: XCTestCase {
             "Empty bars must surface a technical failure, not a diagnosis"
         )
         XCTAssertTrue(
-            blocked.label.localizedCaseInsensitiveContains("No usable"),
+            blocked.label.localizedCaseInsensitiveContains("No closed")
+                || blocked.label.localizedCaseInsensitiveContains("No usable"),
             "English fixture must use the English failure resource: \(blocked.label)"
+        )
+        XCTAssertTrue(
+            blocked.label.localizedCaseInsensitiveContains("Refresh market data")
+                || blocked.label.localizedCaseInsensitiveContains("analyze again"),
+            "Failure accessibility must include the localized next step: \(blocked.label)"
         )
         XCTAssertFalse(
             blocked.label.contains("没有可用"),
@@ -1544,6 +1550,7 @@ final class FinanceLaunchUITests: XCTestCase {
         let dailySpoken = "\(daily.label) \(daily.value ?? "")"
         XCTAssertTrue(
             dailySpoken.localizedCaseInsensitiveContains("Failed")
+                || dailySpoken.localizedCaseInsensitiveContains("No closed")
                 || dailySpoken.localizedCaseInsensitiveContains("No usable")
                 || dailySpoken.contains("失败")
                 || dailySpoken.contains("没有可用"),
@@ -1695,7 +1702,8 @@ final class FinanceLaunchUITests: XCTestCase {
 
         let firstUser = app.descendants(matching: .any)["agent.followup.user-bubble.turn-1"]
         XCTAssertTrue(firstUser.waitForExistence(timeout: 4), "Free text must render as a user bubble")
-        XCTAssertGreaterThan(firstUser.frame.minX, page.frame.midX - 24, "User bubble must trail on the right")
+        XCTAssertGreaterThanOrEqual(firstUser.frame.maxX, page.frame.maxX - 20, "User bubble must trail on the right")
+        XCTAssertLessThanOrEqual(firstUser.frame.width, 302, "User bubble must stay width-constrained")
         XCTAssertTrue(waitForDisabled(input, timeout: 2), "Composer must be disabled while follow-up streams")
         XCTAssertTrue(waitForDisabled(send, timeout: 2))
         let firstAssistant = app.descendants(matching: .any)["agent.followup.assistant-message.turn-1"]
@@ -1721,7 +1729,8 @@ final class FinanceLaunchUITests: XCTestCase {
         directionChip.tap()
         let secondUser = app.descendants(matching: .any)["agent.followup.user-bubble.turn-2"]
         XCTAssertTrue(secondUser.waitForExistence(timeout: 4), "Suggestion must use the user bubble renderer")
-        XCTAssertGreaterThan(secondUser.frame.minX, page.frame.midX - 24)
+        XCTAssertGreaterThanOrEqual(secondUser.frame.maxX, page.frame.maxX - 20)
+        XCTAssertLessThanOrEqual(secondUser.frame.width, 302, "Suggested user bubble must stay width-constrained")
         XCTAssertFalse(directionChip.exists, "Consumed suggestion must disappear")
         XCTAssertFalse(input.isEnabled)
         XCTAssertTrue(app.descendants(matching: .any)["agent.followup.assistant-message.turn-2"].waitForExistence(timeout: 8))

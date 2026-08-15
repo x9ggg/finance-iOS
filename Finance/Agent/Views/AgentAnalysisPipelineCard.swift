@@ -78,7 +78,7 @@ private struct AgentAnalysisPipelineRow: View {
         .frame(minHeight: 44)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(AgentAnalysisPipelinePresentation.title(step)))
-        .accessibilityValue(Text(verbatim: AgentAnalysisPipelinePresentation.accessibilityValue(step: step, status: status)))
+        .accessibilityValue(Text(verbatim: AgentAnalysisPipelinePresentation.accessibilityValue(status: status)))
         .accessibilityIdentifier("agent.pipeline.\(step.rawValue)")
     }
 
@@ -91,7 +91,7 @@ private struct AgentAnalysisPipelineRow: View {
                 .font(DesignTypography.text(.subheadline, weight: .semibold))
                 .foregroundStyle(AgentAnalysisPipelinePresentation.titleColor(status.state))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let trailing = AgentAnalysisPipelinePresentation.trailingText(step: step, status: status) {
+            if let trailing = AgentAnalysisPipelinePresentation.trailingText(status: status) {
                 Text(verbatim: trailing)
                     .font(DesignTypography.number(.caption, weight: .medium))
                     .foregroundStyle(AgentAnalysisPipelinePresentation.detailColor(status.state))
@@ -152,7 +152,7 @@ enum AgentAnalysisPipelinePresentation {
         }
     }
 
-    static func trailingText(step: AgentAnalysisPipelineStep, status: AgentAnalysisPipelineStepStatus) -> String? {
+    static func trailingText(status: AgentAnalysisPipelineStepStatus) -> String? {
         switch status.state {
         case .waiting:
             return String(localized: "等待")
@@ -170,8 +170,8 @@ enum AgentAnalysisPipelinePresentation {
         }
     }
 
-    static func accessibilityValue(step: AgentAnalysisPipelineStep, status: AgentAnalysisPipelineStepStatus) -> String {
-        trailingText(step: step, status: status) ?? ""
+    static func accessibilityValue(status: AgentAnalysisPipelineStepStatus) -> String {
+        trailingText(status: status) ?? ""
     }
 
     static func indicatorColor(_ state: AgentAnalysisPipelineStepState) -> Color {
@@ -278,5 +278,9 @@ enum AgentAnalysisPipelinePresentation {
                 return String(localized: "请稍后新建一次分析；若问题持续，请检查模型设置。")
             }
         }
+    }
+
+    static func failureAccessibilityLabel(_ failure: AgentAnalysisFailure) -> String {
+        failureReason(failure) + " " + failureNextStep(failure)
     }
 }

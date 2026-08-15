@@ -284,7 +284,7 @@ struct AgentConversationView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                             .accessibilityElement(children: .combine)
-                            .accessibilityLabel(Text("分析失败说明"))
+                            .accessibilityLabel(Text(verbatim: AgentAnalysisPipelinePresentation.failureAccessibilityLabel(activeFailure)))
                             .accessibilityIdentifier("agent.conversation.blocked")
                     }
                     if showsConclusion {
@@ -424,13 +424,13 @@ struct AgentConversationView: View {
             ForEach(Array(rewrites.enumerated()), id: \.element.id) { index, item in
                 VStack(alignment: .leading, spacing: 2) {
                     if item.before.isEmpty && item.after.isEmpty {
-                            Text(verbatim: AgentNoPlanPresentation.rewriteField(item.field, auditCode: item.auditFieldCode))
+                            Text(verbatim: AgentNoPlanPresentation.rewriteField(item.field))
                             .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)
                     } else {
                         Text(verbatim: String(
                             format: String(localized: "字段 %@：%@ 改为 %@"),
-                            AgentNoPlanPresentation.rewriteField(item.field, auditCode: item.auditFieldCode),
+                            AgentNoPlanPresentation.rewriteField(item.field),
                             AgentNoPlanPresentation.rewriteValue(item.before, field: item.field),
                             AgentNoPlanPresentation.rewriteValue(item.after, field: item.field)
                         ))

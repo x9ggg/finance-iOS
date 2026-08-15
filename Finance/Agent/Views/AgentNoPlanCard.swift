@@ -106,7 +106,7 @@ enum AgentNoPlanPresentation {
         )
     }
 
-    static func rewriteField(_ field: AgentProgramRewriteField, auditCode: String) -> String {
+    static func rewriteField(_ field: AgentProgramRewriteField) -> String {
         switch field {
         case .entryPrice: return String(localized: "入场价")
         case .stopLossPrice: return String(localized: "止损价")

@@ -117,6 +117,38 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(unrecoverable.recovery, .none)
     }
 
+    func testBaseFailureAccessibilityIncludesReasonAndNextStep() {
+        let failure = AgentAnalysisFailure(
+            category: .network,
+            reason: .networkUnavailable,
+            recovery: .retry(.stage1),
+            diagnostic: "offline"
+        )
+        let reason = AgentAnalysisPipelinePresentation.failureReason(failure)
+        let nextStep = AgentAnalysisPipelinePresentation.failureNextStep(failure)
+        let label = AgentAnalysisPipelinePresentation.failureAccessibilityLabel(failure)
+
+        XCTAssertTrue(label.contains(reason))
+        XCTAssertTrue(label.contains(nextStep))
+        XCTAssertFalse(label == String(localized: "分析失败说明"))
+    }
+
+    func testAnalysisAndFollowUpShareTypedBridgeFailureClassification() throws {
+        let error = LLMError.http(status: 503, body: "provider detail")
+        guard case .http(let status, _) = AgentBridgeFailureClassifier.classify(error) else {
+            return XCTFail("HTTP errors must be classified at the Bridge boundary")
+        }
+        XCTAssertEqual(status, 503)
+        XCTAssertEqual(
+            AgentAnalysisFailure.model("HTTP 503：provider detail", boundary: .stage1).recovery,
+            .retry(.stage1)
+        )
+        XCTAssertEqual(
+            try XCTUnwrap(AgentFollowUpFailure.classify(error)).recovery,
+            .retry
+        )
+    }
+
     func testHTTPServerFailuresRetryAndConfigured404RepairsSettings() {
         for status in [500, 502, 503, 504] {
             let message = try! XCTUnwrap(LLMError.http(status: status, body: "provider detail").errorDescription)

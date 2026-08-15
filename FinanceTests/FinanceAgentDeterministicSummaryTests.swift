@@ -71,6 +71,44 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
         XCTAssertEqual(AgentFeatureTagPresentation.colorRole(for: .neutral), .neutral)
     }
 
+    func testTagColorsFollowConfiguredGainLossConvention() {
+        XCTAssertEqual(
+            AgentFeatureTagPresentation.configuredColorRole(
+                for: .bullish,
+                convention: .redUpGreenDown
+            ),
+            .red
+        )
+        XCTAssertEqual(
+            AgentFeatureTagPresentation.configuredColorRole(
+                for: .bearish,
+                convention: .redUpGreenDown
+            ),
+            .green
+        )
+        XCTAssertEqual(
+            AgentFeatureTagPresentation.configuredColorRole(
+                for: .bullish,
+                convention: .greenUpRedDown
+            ),
+            .green
+        )
+        XCTAssertEqual(
+            AgentFeatureTagPresentation.configuredColorRole(
+                for: .bearish,
+                convention: .greenUpRedDown
+            ),
+            .red
+        )
+        XCTAssertEqual(
+            AgentFeatureTagPresentation.configuredColorRole(
+                for: .neutral,
+                convention: .greenUpRedDown
+            ),
+            .neutral
+        )
+    }
+
     func testUnknownHLCandidatesStayNeutralAndRecognizedCandidatesCarryDirection() {
         var features = controlledFeatures(swing: "mixed", events: [])
         features.hlCount = HLCountState(

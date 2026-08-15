@@ -106,6 +106,7 @@ Tencent / Eastmoney / Yahoo 适配器：符号转换、HTTPS 拉取、脱敏解�
 
 - `AgentSnapshotLoader` 是 Bridge 到 `AppSettings.repository` 的唯一行情入口；Bridge 负责规范化、非阻断质量诊断和 20 根模型前提路由。Views 只消费 `AgentAnalysisPipelineProgress` / `AnalysisSnapshot` 等展示模型。
 - 质量诊断（数量不足 120、连续性缺口、陈旧、日历未知）在存在可解析已收盘 K 线时以警告继续；少于 20 根时保留本地事实并跳过两个模型阶段。Core 的阶段一闸门和阶段二安全闸门仍不可绕过或弱化。
+- 空响应、无可用已收盘 K 线、解析/解码失败和网络/传输失败是明确的技术失败；它们不伪装成数据质量 No-Plan。No-Plan 仅来自阶段一闸门或阶段二安全闸门的正常裁决。
 - Repository 的短时行情缓存继续保留，但缓存只复用行情，不复用分析结论。每次进入 `AgentAnalysisFlow` 都清空页面会话并重新运行本地计算；满足 20 根前提的阶段一/阶段二会再次调用模型，可能产生新的模型费用。
 - Bridge 不恢复跨页面分析结果，也不把追问消息写入持久化会话；同一页面内的追问冻结本次 `AnalysisSnapshot`。离开页面由 Views 取消运行和流式写回。
 

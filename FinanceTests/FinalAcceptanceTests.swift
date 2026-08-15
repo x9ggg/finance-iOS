@@ -379,7 +379,10 @@ final class ProductionReleaseGateTests: XCTestCase {
             contentsOf: repoRoot.appendingPathComponent("CONTEXT.md"),
             encoding: .utf8
         )
-        for marker in ["数据质量诊断", "阶段一闸门", "阶段二安全闸门", "新的模型费用"] {
+        for marker in [
+            "数据质量诊断", "阶段一闸门", "阶段二安全闸门", "新的模型费用",
+            "空数据、无可用已收盘 K 线、解析/解码失败和网络/传输失败均是技术失败",
+        ] {
             XCTAssertTrue(context.contains(marker), "CONTEXT.md must distinguish (marker)")
         }
 
@@ -398,7 +401,7 @@ final class ProductionReleaseGateTests: XCTestCase {
         for marker in [
             ".dynamicTypeSize(.xSmall ... .accessibility5)",
             "agent.summary.quality-diagnostic",
-            "AI 回复：\\(streamText)",
+            "AgentMessageAccessibility.assistant(streamText)",
             "agent.conversation.diagnosis",
             "agent.rewrite.list"
         ] {
@@ -411,6 +414,7 @@ final class ProductionReleaseGateTests: XCTestCase {
         )
         XCTAssertTrue(summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric)))"))
         XCTAssertTrue(summary.contains("agent.summary.feature-tags"))
+        XCTAssertTrue(summary.contains("UpDownColor.for_"), "Feature tag colors must use the configured direction convention")
     }
 
     func testFixturesLiveOnlyInTestTarget() throws {

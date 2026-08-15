@@ -131,6 +131,87 @@ enum AgentAnalysisFailureRecovery: Sendable, Equatable {
     case none
 }
 
+/// The model boundary has two callers (base analysis and follow-up). Keep raw
+/// provider errors classified in one Bridge seam so neither caller has to
+/// infer HTTP/retry semantics from localized strings independently.
+enum AgentBridgeFailureClassification: Sendable, Equatable {
+    case cancelled
+    case contract(diagnostic: String)
+    case http(status: Int, diagnostic: String)
+    case quota(diagnostic: String)
+    case badURL(diagnostic: String)
+    case transport(diagnostic: String)
+    case tokenBudget(diagnostic: String)
+    case unexpected(diagnostic: String)
+}
+
+enum AgentBridgeFailureClassifier {
+    static func classify(_ error: Error) -> AgentBridgeFailureClassification {
+        if error is CancellationError { return .cancelled }
+        if error is DecodingError {
+            return .contract(diagnostic: error.localizedDescription)
+        }
+        if let error = error as? LLMError {
+            switch error {
+            case .cancelled:
+                return .cancelled
+            case .http(let status, let body):
+                if status == 402 || isQuotaExhaustedText(body) {
+                    return .quota(diagnostic: error.errorDescription ?? body)
+                }
+                return .http(
+                    status: status,
+                    diagnostic: error.errorDescription ?? "HTTP \(status)"
+                )
+            case .quotaExhausted(let message):
+                return .quota(diagnostic: error.errorDescription ?? message)
+            case .badURL(let message):
+                return .badURL(diagnostic: error.errorDescription ?? message)
+            case .transport(let message):
+                return .transport(diagnostic: error.errorDescription ?? message)
+            case .trackingTokenBudgetInsufficient(let message):
+                return .tokenBudget(diagnostic: error.errorDescription ?? message)
+            }
+        }
+        return classify(message: error.localizedDescription)
+    }
+
+    static func classify(message: String) -> AgentBridgeFailureClassification {
+        if let status = httpStatus(in: message) {
+            if status == 402 || isQuotaExhaustedText(message) {
+                return .quota(diagnostic: message)
+            }
+            return .http(status: status, diagnostic: message)
+        }
+        if message == "API 额度耗尽，请充值或更换 API" || message.hasPrefix("额度耗尽：") {
+            return .quota(diagnostic: message)
+        }
+        if message.hasPrefix("网络错误：") {
+            return .transport(diagnostic: message)
+        }
+        if message == "正文中未找到 JSON 对象（以 { 开头）。"
+            || message == "JSON 语法错误或被截断，修复后仍无法解析。"
+            || message.hasPrefix("缺少必填字段：")
+            || message.hasPrefix("字段值/一致性错误：") {
+            return .contract(diagnostic: message)
+        }
+        if message.hasPrefix("本次运行 token 预算不足") {
+            return .tokenBudget(diagnostic: message)
+        }
+        return .unexpected(diagnostic: message)
+    }
+
+    private static func httpStatus(in message: String) -> Int? {
+        let prefix = Array(message.utf8.prefix(5))
+        guard prefix == Array("HTTP ".utf8) else { return nil }
+        let digits = message.utf8.dropFirst(5).prefix { byte in
+            byte >= 48 && byte <= 57
+        }
+        guard !digits.isEmpty else { return nil }
+        return Int(String(decoding: digits, as: UTF8.self))
+    }
+}
+
 /// Typed error state handed to Views. Raw provider/Core text is retained only
 /// for diagnostics; UI recovery and copy never depend on substring guessing.
 struct AgentAnalysisFailure: Sendable, Equatable {
@@ -203,73 +284,63 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     }
 
     static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
-        if let status = httpStatus(in: message) {
-            if (500...599).contains(status) {
-                return network(diagnostic: message, boundary: boundary)
+        switch AgentBridgeFailureClassifier.classify(message: message) {
+        case .cancelled:
+            return AgentAnalysisFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                diagnostic: message
+            )
+        case .http(let status, let diagnostic):
+            switch status {
+            case 401, 403:
+                return AgentAnalysisFailure(
+                    category: .authentication,
+                    reason: .authenticationRejected,
+                    recovery: .settings,
+                    diagnostic: diagnostic
+                )
+            case 404:
+                return configuration(reason: .invalidEndpoint, diagnostic: diagnostic)
+            case 408:
+                return network(diagnostic: diagnostic, boundary: boundary, reason: .requestTimedOut)
+            case 429, 500...599:
+                return network(diagnostic: diagnostic, boundary: boundary)
+            default:
+                return AgentAnalysisFailure(
+                    category: .unrecoverable,
+                    reason: .unexpected,
+                    recovery: .none,
+                    diagnostic: diagnostic
+                )
             }
-            if status == 404 {
-                return configuration(reason: .invalidEndpoint, diagnostic: message)
-            }
-        }
-        if message == "API 额度耗尽，请充值或更换 API" || message.hasPrefix("额度耗尽：") {
+        case .quota(let diagnostic):
             return AgentAnalysisFailure(
                 category: .quota,
                 reason: .quotaExhausted,
                 recovery: .settings,
-                diagnostic: message
+                diagnostic: diagnostic
             )
-        }
-        if message.hasPrefix("HTTP 401") || message.hasPrefix("HTTP 403") {
-            return AgentAnalysisFailure(
-                category: .authentication,
-                reason: .authenticationRejected,
-                recovery: .settings,
-                diagnostic: message
-            )
-        }
-        if message.hasPrefix("HTTP 408") || message.hasPrefix("HTTP 429")
-            || message.hasPrefix("网络错误：") {
-            return network(
-                diagnostic: message,
-                boundary: boundary,
-                reason: message.hasPrefix("HTTP 408") ? .requestTimedOut : .networkUnavailable
-            )
-        }
-        if message == "正文中未找到 JSON 对象（以 { 开头）。"
-            || message == "JSON 语法错误或被截断，修复后仍无法解析。"
-            || message.hasPrefix("缺少必填字段：")
-            || message.hasPrefix("字段值/一致性错误：") {
-            return contract(diagnostic: message, boundary: boundary)
-        }
-        if message.hasPrefix("本次运行 token 预算不足") {
+        case .transport(let diagnostic):
+            return network(diagnostic: diagnostic, boundary: boundary)
+        case .contract(let diagnostic):
+            return contract(diagnostic: diagnostic, boundary: boundary)
+        case .tokenBudget(let diagnostic):
             return AgentAnalysisFailure(
                 category: .unrecoverable,
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
-                diagnostic: message
+                diagnostic: diagnostic
+            )
+        case .badURL(let diagnostic), .unexpected(let diagnostic):
+            return AgentAnalysisFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                diagnostic: diagnostic
             )
         }
-        return AgentAnalysisFailure(
-            category: .unrecoverable,
-            reason: .unexpected,
-            recovery: .none,
-            diagnostic: message
-        )
-    }
-
-    /// Extracts only an explicit HTTP status at the provider boundary. The
-    /// status, rather than provider text, drives recovery classification.
-    private static func httpStatus(in message: String) -> Int? {
-        // Provider errors use both `HTTP 500: ...` and the localized
-        // `HTTP 500：...` form.  Read only the ASCII digits immediately after
-        // the protocol marker; punctuation and provider text are irrelevant.
-        let prefix = Array(message.utf8.prefix(5))
-        guard prefix == Array("HTTP ".utf8) else { return nil }
-        let digits = message.utf8.dropFirst(5).prefix { byte in
-            byte >= 48 && byte <= 57
-        }
-        guard !digits.isEmpty else { return nil }
-        return Int(String(decoding: digits, as: UTF8.self))
     }
 
     private static func classifyRepositoryFetch(_ message: String) -> AgentAnalysisFailure {

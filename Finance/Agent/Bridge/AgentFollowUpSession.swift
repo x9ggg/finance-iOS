@@ -35,24 +35,15 @@ struct AgentFollowUpFailure: Sendable, Equatable {
     let recovery: AgentFollowUpFailureRecovery
 
     static func classify(_ error: Error) -> AgentFollowUpFailure? {
-        if error is CancellationError { return nil }
-        if error is DecodingError {
+        switch AgentBridgeFailureClassifier.classify(error) {
+        case .cancelled:
+            return nil
+        case .contract:
             return AgentFollowUpFailure(
                 category: .contract,
                 reason: .contractExhausted,
                 recovery: .retry
             )
-        }
-        guard let error = error as? LLMError else {
-            return AgentFollowUpFailure(
-                category: .unrecoverable,
-                reason: .unexpected,
-                recovery: .none
-            )
-        }
-        switch error {
-        case .cancelled:
-            return nil
         case .http(let status, _):
             switch status {
             case 401, 403:
@@ -92,7 +83,7 @@ struct AgentFollowUpFailure: Sendable, Equatable {
                     recovery: .none
                 )
             }
-        case .quotaExhausted:
+        case .quota:
             return AgentFollowUpFailure(
                 category: .quota,
                 reason: .quotaExhausted,
@@ -110,10 +101,16 @@ struct AgentFollowUpFailure: Sendable, Equatable {
                 reason: .networkUnavailable,
                 recovery: .retry
             )
-        case .trackingTokenBudgetInsufficient:
+        case .tokenBudget:
             return AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .tokenBudgetExhausted,
+                recovery: .none
+            )
+        case .unexpected:
+            return AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
                 recovery: .none
             )
         }
