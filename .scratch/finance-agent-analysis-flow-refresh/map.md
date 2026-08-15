@@ -49,3 +49,13 @@ with 0 open findings.
 Ticket 07 is resolved. Its Answer records directional documentation/accessibility
 acceptance and the final default offline Finance run: 294 total, 291 passed, 3
 skipped, 0 failed; Live Provider was not included.
+
+## Ticket 09
+
+`issues/09-final-review-remediation-and-clean-release-gate.md` is
+`ready-for-agent` and blocks release. It owns the final two-axis review findings:
+Bridge/View separation, complete localisation, scalable typography, typed tag
+colour semantics, recoverability-aware failures, real FinanceTests membership,
+tracker provenance, and a reproducible clean-worktree acceptance run. Ticket
+07's prior 294-test bundle remains historical evidence for its dirty workspace;
+it is not the final clean-commit release proof.
