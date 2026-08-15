@@ -1,5 +1,7 @@
 import SwiftUI
 
+private final class AgentNoPlanPresentationBundleToken: NSObject {}
+
 enum AgentReferencePlanCopy {
     static let planLabel: LocalizedStringKey = "参考计划 · 不可执行 · 与模拟盘不联动"
     static let disclaimer: LocalizedStringKey =
@@ -9,6 +11,27 @@ enum AgentReferencePlanCopy {
 /// View-owned adapter from semantic outcomes to localized product copy.
 enum AgentNoPlanPresentation {
     static let inconsistencyCode = AgentOutcomeProjection.inconsistencyCode
+    private static let localizationBundle: Bundle = {
+        let tokenBundle = Bundle(for: AgentNoPlanPresentationBundleToken.self)
+        if tokenBundle.path(forResource: "Localizable", ofType: "strings", inDirectory: "en.lproj") != nil {
+            return tokenBundle
+        }
+        return Bundle.allBundles.first {
+            $0.path(forResource: "Localizable", ofType: "strings", inDirectory: "en.lproj") != nil
+        } ?? tokenBundle
+    }()
+
+    private static func localized(_ key: String, locale: Locale) -> String {
+        let identifiers = [locale.identifier, locale.language.languageCode?.identifier]
+            .compactMap { $0 }
+        for identifier in identifiers {
+            guard let path = localizationBundle.path(forResource: identifier, ofType: "lproj"),
+                  let bundle = Bundle(path: path) else { continue }
+            let value = bundle.localizedString(forKey: key, value: nil, table: "Localizable")
+            if value != key { return value }
+        }
+        return key
+    }
 
     static func card(outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
         AgentOutcomeProjection.noPlan(from: outcome)
@@ -34,18 +57,27 @@ enum AgentNoPlanPresentation {
         AgentOutcomeProjection.isInconsistentPlan(outcome)
     }
 
-    static func sourceTitle(_ source: AgentNoPlanProductSource, machineCode: String? = nil) -> String {
+    static func sourceTitle(
+        _ source: AgentNoPlanProductSource,
+        machineCode: String? = nil,
+        locale: Locale = .current
+    ) -> String {
         let sourceLabel: String
         switch source {
-        case .dataQuality: sourceLabel = String(localized: "来源：数据质量")
-        case .stage1Gate: sourceLabel = String(localized: "来源：阶段一闸门")
-        case .stage2Safety: sourceLabel = String(localized: "来源：阶段二安全闸门")
-        case .analysisConflict: sourceLabel = String(localized: "来源：分析冲突")
-        case .modelResult: sourceLabel = String(localized: "来源：模型结论")
-        case .terminalFailure: sourceLabel = String(localized: "来源：分析失败")
+        case .dataQuality: sourceLabel = localized("来源：数据质量", locale: locale)
+        case .stage1Gate: sourceLabel = localized("来源：阶段一闸门", locale: locale)
+        case .stage2Safety: sourceLabel = localized("来源：阶段二安全闸门", locale: locale)
+        case .analysisConflict: sourceLabel = localized("来源：分析冲突", locale: locale)
+        case .modelResult: sourceLabel = localized("来源：模型结论", locale: locale)
+        case .terminalFailure: sourceLabel = localized("来源：分析失败", locale: locale)
         }
         guard let machineCode, !machineCode.isEmpty else { return sourceLabel }
-        return String(format: String(localized: "%@ · 代码：%@"), sourceLabel, machineCode)
+        return String(
+            format: localized("%@ · 代码：%@", locale: locale),
+            locale: locale,
+            sourceLabel,
+            machineCode
+        )
     }
 
     static func explanation(_ detail: AgentNoPlanDetail) -> String {

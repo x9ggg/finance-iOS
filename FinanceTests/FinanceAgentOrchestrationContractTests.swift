@@ -303,7 +303,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
     // MARK: - No-Plan sources
 
     func testNoPlanSourceTitleFormatsEnglishMachineCode() {
-        let title = AgentNoPlanPresentation.sourceTitle(.modelResult, machineCode: "model_result")
+        let title = AgentNoPlanPresentation.sourceTitle(
+            .modelResult,
+            machineCode: "model_result",
+            locale: Locale(identifier: "en")
+        )
         XCTAssertEqual(title, "Source: model conclusion · Code: model_result")
     }
 
