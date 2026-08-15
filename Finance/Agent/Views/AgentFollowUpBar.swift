@@ -59,7 +59,7 @@ enum AgentFollowUpFailurePresentation {
         case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次追问的 token 预算不足", locale: locale)
         case .unexpected:
             switch failure.cause {
-            case .httpRejected(let status):
+            case .modelHTTP(let status):
                 let base = AgentViewsSemanticLocalizer.localized(
                     "追问服务返回了无法恢复的错误",
                     locale: locale
@@ -67,7 +67,8 @@ enum AgentFollowUpFailurePresentation {
                 return "\(base) · HTTP \(status)"
             case .repositoryLoad:
                 return AgentViewsSemanticLocalizer.localized("加载失败", locale: locale)
-            case .providerFailure, .providerTransport, .contractParse, .none:
+            case .repositoryDecode, .repositoryHTTP(_), .repositoryAllSources,
+                 .providerFailure, .providerTransport, .modelContractOutput, .none:
                 return AgentViewsSemanticLocalizer.localized("追问服务返回了无法恢复的错误", locale: locale)
             }
         }
@@ -88,6 +89,27 @@ struct AgentFollowUpTurn: Identifiable, Equatable {
     var assistantText: String
     var isPeerComparison: Bool
     var failure: AgentFollowUpFailure? = nil
+}
+
+enum AgentFollowUpTranscriptRecovery {
+    /// Settings repair retires the actor, not the in-memory transcript. Only
+    /// the failed turn's action changes so retry can reuse its one user bubble.
+    static func makeSettingsFailuresRetryable(
+        _ turns: [AgentFollowUpTurn]
+    ) -> [AgentFollowUpTurn] {
+        turns.map { turn in
+            guard let failure = turn.failure,
+                  failure.recovery == .settings else { return turn }
+            var repaired = turn
+            repaired.failure = AgentFollowUpFailure(
+                category: failure.category,
+                reason: failure.reason,
+                recovery: .retry,
+                cause: failure.cause
+            )
+            return repaired
+        }
+    }
 }
 
 struct AgentFollowUpTranscript: View {

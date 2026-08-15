@@ -244,6 +244,24 @@ enum AgentAnalysisPipelinePresentation {
     }
 
     static func failureReason(_ failure: AgentAnalysisFailure, locale: Locale = .current) -> String {
+        switch failure.cause {
+        case .repositoryDecode:
+            return AgentViewsSemanticLocalizer.localized("刷新失败：响应无法解析", locale: locale)
+        case .repositoryHTTP(let status):
+            return String(
+                format: AgentViewsSemanticLocalizer.localized("刷新失败：HTTP %lld", locale: locale),
+                locale: locale,
+                Int64(status)
+            )
+        case .modelHTTP(let status) where failure.reason == .unexpected:
+            return String(
+                format: AgentViewsSemanticLocalizer.localized("模型服务返回了无法恢复的错误 · HTTP %lld", locale: locale),
+                locale: locale,
+                Int64(status)
+            )
+        default:
+            break
+        }
         switch failure.reason {
         case .missingModel: return AgentViewsSemanticLocalizer.localized("尚未选择分析模型", locale: locale)
         case .missingEndpoint: return AgentViewsSemanticLocalizer.localized("尚未配置模型服务地址", locale: locale)
@@ -259,15 +277,25 @@ enum AgentAnalysisPipelinePresentation {
         case .tokenBudgetExhausted: return AgentViewsSemanticLocalizer.localized("本次分析的 token 预算不足", locale: locale)
         case .unexpected:
             switch failure.cause {
-            case .httpRejected(let status):
+            case .modelHTTP(let status):
+                return String(
+                    format: AgentViewsSemanticLocalizer.localized("模型服务返回了无法恢复的错误 · HTTP %lld", locale: locale),
+                    locale: locale,
+                    Int64(status)
+                )
+            case .repositoryHTTP(let status):
                 return String(
                     format: AgentViewsSemanticLocalizer.localized("刷新失败：HTTP %lld", locale: locale),
                     locale: locale,
                     Int64(status)
                 )
+            case .repositoryDecode:
+                return AgentViewsSemanticLocalizer.localized("刷新失败：响应无法解析", locale: locale)
             case .repositoryLoad:
                 return AgentViewsSemanticLocalizer.localized("加载失败", locale: locale)
-            case .providerFailure, .providerTransport, .contractParse, .none:
+            case .repositoryAllSources:
+                return AgentViewsSemanticLocalizer.localized("加载失败", locale: locale)
+            case .providerFailure, .providerTransport, .modelContractOutput, .none:
                 return AgentViewsSemanticLocalizer.localized("分析服务返回了无法恢复的错误", locale: locale)
             }
         }
@@ -280,8 +308,12 @@ enum AgentAnalysisPipelinePresentation {
         case .settings:
             return AgentViewsSemanticLocalizer.localized("请前往设置检查模型、服务地址、API Key 或额度。", locale: locale)
         case .none:
-            if failure.cause == .repositoryLoad {
+            switch failure.cause {
+            case .repositoryLoad, .repositoryDecode, .repositoryAllSources, .providerTransport,
+                 .repositoryHTTP(_):
                 return AgentViewsSemanticLocalizer.localized("请稍后刷新行情，确认取得有效日 K 后再分析。", locale: locale)
+            default:
+                break
             }
             switch failure.reason {
             case .noUsableBars:

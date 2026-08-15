@@ -193,7 +193,7 @@ enum AgentOutcomeProjection {
         case .programGate, .analysisConflict, .immediateOpportunity:
             let detail: AgentNoPlanDetail
             let hasReferencePlan = outcome.hasReferenceTradingPlan || outcome.referencePlan != nil
-            if outcome.analysisConflict != nil, hasReferencePlan {
+            if source == .analysisConflict || (outcome.analysisConflict != nil && hasReferencePlan) {
                 detail = .analysisConflict
             } else if outcome.immediateOpportunityNotice != nil {
                 detail = .immediateOpportunity
@@ -201,7 +201,7 @@ enum AgentOutcomeProjection {
                 detail = .safetyVeto
             }
             return AgentNoPlanSemanticModel(
-                productSource: .stage2Safety,
+                productSource: source == .analysisConflict ? .analysisConflict : .stage2Safety,
                 machineCode: source == .analysisConflict
                     ? AgentNoPlanMachineCode.analysisConflict.rawValue
                     : AgentNoPlanMachineCode.stage2Safety.rawValue,

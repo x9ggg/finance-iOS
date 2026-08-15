@@ -214,7 +214,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(failure.category, .contract)
         XCTAssertEqual(failure.reason, .contractExhausted)
         XCTAssertEqual(failure.recovery, .retry(.stage2))
-        XCTAssertEqual(failure.cause, .contractParse)
+        XCTAssertEqual(failure.cause, .modelContractOutput)
     }
 
     func testFollowUpHTTPPresentationMatchesSharedDisposition() throws {
@@ -343,6 +343,35 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(repairedProviders[0].model, repairedSettings.provider.model)
     }
 
+    func testSettingsRecoveryPreservesFailedBubbleAndMakesRetryActionAvailable() throws {
+        let failure = try XCTUnwrap(
+            AgentFollowUpFailure.classify(LLMError.http(status: 401, body: "unauthorized"))
+        )
+        let turns = [
+            AgentFollowUpTurn(
+                id: "turn-1",
+                userText: "What changed?",
+                assistantText: "",
+                isPeerComparison: false,
+                failure: failure
+            ),
+            AgentFollowUpTurn(
+                id: "turn-2",
+                userText: "Compare peers",
+                assistantText: "done",
+                isPeerComparison: true
+            ),
+        ]
+
+        let repaired = AgentFollowUpTranscriptRecovery.makeSettingsFailuresRetryable(turns)
+        XCTAssertEqual(repaired.map(\.id), turns.map(\.id))
+        XCTAssertEqual(repaired.map(\.userText), turns.map(\.userText))
+        XCTAssertEqual(repaired.map(\.isPeerComparison), turns.map(\.isPeerComparison))
+        XCTAssertEqual(repaired[0].failure?.recovery, .retry)
+        XCTAssertEqual(repaired[0].failure?.cause, failure.cause)
+        XCTAssertNil(repaired[1].failure)
+    }
+
     func testHTTPServerFailuresRetryAndConfigured404RepairsSettings() {
         for status in [500, 502, 503, 504] {
             let message = try! XCTUnwrap(LLMError.http(status: status, body: "provider detail").errorDescription)
@@ -412,7 +441,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 category: .network,
                 reason: .requestTimedOut,
                 recovery: .retry,
-                cause: .httpRejected(status: 408)
+                cause: .modelHTTP(status: 408)
             )
         )
         XCTAssertEqual(
@@ -421,7 +450,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 category: .contract,
                 reason: .contractExhausted,
                 recovery: .retry,
-                cause: .contractParse
+                cause: .modelContractOutput
             )
         )
         XCTAssertEqual(authentication.recovery, .settings)
@@ -440,7 +469,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         )
         XCTAssertEqual(
             AgentBridgeFailureClassifier.classify(decodingError).cause,
-            .contractParse
+            .modelContractOutput
         )
 
         let contract = AgentAnalysisFailure.model(
@@ -463,8 +492,8 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(contract.cause, .contractParse)
-        XCTAssertEqual(rejected.cause, .httpRejected(status: 400))
+        XCTAssertEqual(contract.cause, .modelContractOutput)
+        XCTAssertEqual(rejected.cause, .modelHTTP(status: 400))
         XCTAssertEqual(provider.cause, .providerFailure)
         XCTAssertEqual(repository.cause, .repositoryLoad)
 
@@ -484,13 +513,13 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 category: .contract,
                 reason: .contractExhausted,
                 recovery: .retry,
-                cause: .contractParse
+                cause: .modelContractOutput
             ),
             AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .unexpected,
                 recovery: .none,
-                cause: .httpRejected(status: 400)
+                cause: .modelHTTP(status: 400)
             ),
             AgentFollowUpFailure(
                 category: .unrecoverable,
@@ -650,6 +679,56 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertTrue(collector.snapshots.contains { $0.status(for: .stage2).state == .inProgress })
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
+    }
+
+    func testStageBoundaryRetryReusesValidatedSnapshotWithoutRepositoryRead() async throws {
+        let snapshot = try eligibleSnapshot()
+        let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(content: validStage1JSON()),
+            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        ])
+        var repositoryReads = 0
+        let retained = AgentAnalysisRetryArtifacts(
+            boundary: .stage1,
+            snapshot: snapshot,
+            closedBarCount: snapshot.closedBars.count,
+            diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
+        )
+        let result = await AgentAnalysisRunner.run(
+            settings: coreSettings(),
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            load: {
+                repositoryReads += 1
+                throw OutcomeError.unexpected
+            },
+            makeClient: { client },
+            traceDirectory: traceDirectory,
+            retainedArtifacts: retained
+        )
+
+        guard case .finished = result else {
+            return XCTFail("retained snapshot retry should finish, got (result)")
+        }
+        XCTAssertEqual(repositoryReads, 0)
+        XCTAssertEqual(client.callCount, 2)
+    }
+
+    func testRepositoryNetworkCancellationFinishesSilently() async {
+        let result = await AgentAnalysisRunner.run(
+            settings: coreSettings(),
+            cancel: CancelToken(),
+            callbacks: StreamCallbacks(),
+            load: {
+                throw DataSourceError.network(URLError(.cancelled))
+            },
+            makeClient: { AgentReplayStreamingClient(replies: []) },
+            traceDirectory: traceDirectory
+        )
+
+        guard case .cancelled = result else {
+            return XCTFail("repository cancellation must not surface as a failed pipeline: \(result)")
+        }
     }
 
     func testStageOneWaitSkipsStageTwoAndStillConstructsClient() async throws {

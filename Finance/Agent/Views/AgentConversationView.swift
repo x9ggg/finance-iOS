@@ -362,16 +362,17 @@ struct AgentConversationView: View {
             )
             switch action {
             case .none:
-                // A failed repair still retires the old follow-up actor. The
-                // pending intent is consumed only after the sheet dismisses.
-                resetFollowUpState()
+                // A failed repair still retires the old actor, but the sent
+                // question, error and consumed suggestions remain visible.
+                retireFollowUpSessionPreservingTranscript()
             case .restartBaseAnalysis:
                 resetFollowUpState()
                 Task { await startAnalysis() }
             case .resumeFollowUp:
                 // Follow-up recovery must not restart the base analysis. The
                 // next question constructs a session from repaired settings.
-                resetFollowUpState()
+                retireFollowUpSessionPreservingTranscript()
+                makeFailedFollowUpsRetryableAfterSettingsRepair()
             }
         }
     }
@@ -560,14 +561,6 @@ struct AgentConversationView: View {
             cancel: token,
             callbacks: callbacks,
             load: {
-                if let snapshot = retry?.snapshot,
-                   retry?.boundary == .stage1 || retry?.boundary == .stage2 {
-                    return .eligible(
-                        snapshot: snapshot,
-                        closedBarCount: retry?.closedBarCount ?? snapshot.closedBars.count,
-                        diagnostics: retry?.diagnostics ?? .none
-                    )
-                }
                 return try await AgentSnapshotLoader.load(
                     security: security,
                     repository: settings.repository,
@@ -589,6 +582,7 @@ struct AgentConversationView: View {
                 providerKind: agentSettings.providerKind,
                 hasCredential: modelServiceCredentialIsReady
             ),
+            retainedArtifacts: retry,
             session: analysisSession,
             generation: generation,
             onProgress: { next in
@@ -602,6 +596,10 @@ struct AgentConversationView: View {
                 Task { @MainActor in
                     guard generation == runGeneration,
                           self.analysisLifecycle.accepts(token) else { return }
+                    // Capture the validated snapshot at the generation-safe
+                    // local-feature seam. Model-boundary retries can now
+                    // reuse it without touching the Repository.
+                    retainedSnapshot = snapshot
                     deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
                 }
             }
@@ -705,6 +703,17 @@ struct AgentConversationView: View {
         followUpSession = nil
         showsPeerNotice = false
         isFollowUpStreaming = false
+    }
+
+    private func retireFollowUpSessionPreservingTranscript() {
+        cancelFollowUp()
+        followUpStreaming = ""
+        followUpSession = nil
+        isFollowUpStreaming = false
+    }
+
+    private func makeFailedFollowUpsRetryableAfterSettingsRepair() {
+        followUpTurns = AgentFollowUpTranscriptRecovery.makeSettingsFailuresRetryable(followUpTurns)
     }
 
     private func cancelFollowUp() {

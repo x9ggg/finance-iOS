@@ -70,7 +70,33 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             "No model request will be sent / insufficient sample"
         )
         XCTAssertFalse(english.contains("本次不会发送模型请求"))
-        XCTAssertNotEqual(reason, .qualityGate)
+        XCTAssertNotEqual(reason, .technical(.unknown))
+    }
+
+    func testOutboundTechnicalKlineReasonsStayTypedAndLocalizeAtViewBoundary() {
+        let cases: [(AgentOutboundPayloadTechnicalFailure, String, String)] = [
+            (.network, "The network request could not be completed", "网络请求未能完成"),
+            (.decode, "Refresh failed: response could not be parsed", "刷新失败：响应无法解析"),
+            (.empty, "No usable daily candles", "没有可用 K 线"),
+            (.unsupported, "The current data source does not support the required daily candles", "当前数据源不支持所需日 K 数据"),
+            (.allSources, "Load failed", "加载失败"),
+            (.cancelled, "Analysis cancelled", "分析已取消"),
+        ]
+
+        for (failure, englishExpected, chineseExpected) in cases {
+            let reason = AgentOutboundPayloadNoSendReason.technical(failure)
+            XCTAssertEqual(
+                AgentOutboundPayloadPresentation.noSendReason(reason, locale: Locale(identifier: "en")),
+                englishExpected,
+                failure.rawValue
+            )
+            XCTAssertEqual(
+                AgentOutboundPayloadPresentation.noSendReason(reason, locale: Locale(identifier: "zh-Hans")),
+                chineseExpected,
+                failure.rawValue
+            )
+            XCTAssertNotEqual(reason, .technical(.unknown))
+        }
     }
 
     // MARK: - Valid two-stage path
@@ -433,12 +459,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertFalse(result.outcome.hasReferenceTradingPlan)
         XCTAssertNotNil(result.outcome.analysisConflict)
         let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
-        XCTAssertEqual(card.productSource, .stage2Safety)
+        XCTAssertEqual(card.productSource, .analysisConflict)
         XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.analysisConflict.rawValue)
-        XCTAssertEqual(card.detail, .safetyVeto)
+        XCTAssertEqual(card.detail, .analysisConflict)
         let explanation = AgentNoPlanPresentation.explanation(card.detail, locale: Locale(identifier: "en"))
-        XCTAssertTrue(explanation.contains("stage-2 safety gate"), explanation)
-        XCTAssertFalse(explanation.contains("existing reference plan"), explanation)
+        XCTAssertFalse(explanation.localizedCaseInsensitiveContains("stage-2 safety gate"), explanation)
         XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
     }
@@ -462,7 +487,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         let safetyCard = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: safety.outcome))
 
         XCTAssertEqual(waitCard.productSource, .stage1Gate)
-        XCTAssertEqual(safetyCard.productSource, .stage2Safety)
+        XCTAssertEqual(safetyCard.productSource, .analysisConflict)
         XCTAssertNotEqual(waitCard.machineCode, safetyCard.machineCode)
         XCTAssertNotEqual(waitCard.productSource, .dataQuality)
         XCTAssertNotEqual(safetyCard.productSource, .dataQuality)

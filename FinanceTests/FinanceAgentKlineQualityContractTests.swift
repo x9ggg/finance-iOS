@@ -647,21 +647,21 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
                 .unrecoverable,
                 .unexpected,
                 .none,
-                .httpRejected(status: 400)
+                .repositoryHTTP(status: 400)
             ),
             (
                 DataSourceError.allSourcesFailed("腾讯: timeout; Yahoo: timeout"),
                 .unrecoverable,
                 .unexpected,
                 .none,
-                .repositoryLoad
+                .repositoryAllSources
             ),
             (
                 DataSourceError.badResponse("malformed payload"),
                 .contract,
                 .contractExhausted,
                 .retry(.dailyKline),
-                .contractParse
+                .repositoryDecode
             ),
             (
                 NSError(domain: "FinanceTests.Repository", code: 77, userInfo: [NSLocalizedDescriptionKey: "unknown"]),
@@ -675,21 +675,21 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
                 .network,
                 .requestTimedOut,
                 .retry(.dailyKline),
-                .repositoryLoad
+                .providerTransport
             ),
             (
                 DataSourceError.network(URLError(.notConnectedToInternet)),
                 .network,
                 .networkUnavailable,
                 .retry(.dailyKline),
-                .repositoryLoad
+                .providerTransport
             ),
             (
                 DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "bad JSON")),
                 .contract,
                 .contractExhausted,
                 .retry(.dailyKline),
-                .contractParse
+                .repositoryDecode
             ),
         ]
 
@@ -716,7 +716,7 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         let error = DataSourceError.allSourcesFailed(aggregateDetail)
         let classification = AgentBridgeFailureClassifier.classify(error)
 
-        XCTAssertEqual(classification, .unexpected(diagnostic: "数据源聚合失败"))
+        XCTAssertEqual(classification, .allSources(diagnostic: "all_sources_failed"))
         XCTAssertEqual(
             AgentBridgeFailureClassifier.disposition(for: classification),
             .unrecoverable
@@ -726,7 +726,7 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         XCTAssertEqual(failure.category, .unrecoverable)
         XCTAssertEqual(failure.reason, .unexpected)
         XCTAssertEqual(failure.recovery, .none)
-        XCTAssertEqual(failure.cause, .repositoryLoad)
+        XCTAssertEqual(failure.cause, .repositoryAllSources)
 
         let userCopy = AgentAnalysisPipelinePresentation.failureAccessibilityLabel(
             failure,
@@ -735,6 +735,22 @@ final class FinanceAgentKlineQualityContractTests: XCTestCase {
         XCTAssertFalse(userCopy.contains(aggregateDetail))
         XCTAssertFalse(userCopy.localizedCaseInsensitiveContains("network"))
         XCTAssertFalse(userCopy.localizedCaseInsensitiveContains("retry"))
+    }
+
+    func testRepositoryCancellationIsSuppressedAsCancellation() {
+        let errors: [Error] = [
+            URLError(.cancelled),
+            DataSourceError.network(URLError(.cancelled)),
+        ]
+        for error in errors {
+            XCTAssertEqual(AgentBridgeFailureClassifier.classify(error), .cancelled)
+            XCTAssertEqual(
+                AgentBridgeFailureClassifier.disposition(for: .cancelled),
+                .cancelled
+            )
+            XCTAssertTrue(AgentAnalysisFailure.thrownLoadError(error).isCancellation)
+            XCTAssertNil(AgentFollowUpFailure.classify(error))
+        }
     }
 
     // MARK: - Helpers

@@ -131,247 +131,6 @@ enum AgentAnalysisFailureRecovery: Sendable, Equatable {
     case none
 }
 
-/// The model boundary has two callers (base analysis and follow-up). Keep raw
-/// provider errors classified in one Bridge seam so neither caller has to
-/// infer HTTP/retry semantics from localized strings independently.
-enum AgentBridgeFailureClassification: Sendable, Equatable {
-    case cancelled
-    case contract(diagnostic: String)
-    case http(status: Int, diagnostic: String)
-    case quota(diagnostic: String)
-    case badURL(diagnostic: String)
-    case transport(diagnostic: String)
-    case timeout(diagnostic: String)
-    case tokenBudget(diagnostic: String)
-    case unexpected(diagnostic: String)
-
-    var diagnostic: String {
-        switch self {
-        case .cancelled:
-            return "请求已取消"
-        case .contract(let diagnostic), .http(_, let diagnostic), .quota(let diagnostic),
-             .badURL(let diagnostic), .transport(let diagnostic), .timeout(let diagnostic),
-             .tokenBudget(let diagnostic),
-             .unexpected(let diagnostic):
-            return diagnostic
-        }
-    }
-}
-
-/// Safe, user-facing provenance for a bridge failure.  This deliberately
-/// carries no provider response body or transport error text.
-enum AgentBridgeFailureCause: Sendable, Equatable {
-    case contractParse
-    case httpRejected(status: Int)
-    case providerTransport
-    case providerFailure
-    case repositoryLoad
-}
-
-extension AgentBridgeFailureClassification {
-    /// The only failure detail presentation adapters may use. The diagnostic
-    /// remains available to internal diagnostics, but is never suitable for
-    /// user-facing copy. Unknown failures intentionally have their own cause;
-    /// they must not be presented as a network failure.
-    var cause: AgentBridgeFailureCause? {
-        switch self {
-        case .contract:
-            return .contractParse
-        case .http(let status, _):
-            return .httpRejected(status: status)
-        case .quota:
-            return nil
-        case .transport, .timeout:
-            return .providerTransport
-        case .unexpected:
-            return .providerFailure
-        case .cancelled, .badURL, .tokenBudget:
-            return nil
-        }
-    }
-}
-
-enum AgentBridgeNetworkFailureReason: Sendable, Equatable {
-    case unavailable
-    case timedOut
-}
-
-/// Canonical recovery disposition shared by base analysis and follow-up.
-/// The callers retain their own typed failure contracts, but HTTP/status
-/// semantics are decided exactly once at this Bridge boundary.
-enum AgentBridgeFailureDisposition: Sendable, Equatable {
-    case cancelled
-    case contract
-    case authentication
-    case configuration
-    case network(AgentBridgeNetworkFailureReason)
-    case quota
-    case tokenBudget
-    case unrecoverable
-}
-
-enum AgentBridgeFailureClassifier {
-    static func classify(_ error: Error) -> AgentBridgeFailureClassification {
-        if error is CancellationError { return .cancelled }
-        if let source = error as? DataSourceError {
-            return classify(dataSourceError: source)
-        }
-        if error is DecodingError {
-            return .contract(diagnostic: error.localizedDescription)
-        }
-        if let urlError = error as? URLError {
-            switch urlError.code {
-            case .timedOut:
-                return .timeout(diagnostic: urlError.localizedDescription)
-            case .cancelled:
-                return .cancelled
-            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost,
-                 .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed,
-                 .resourceUnavailable, .secureConnectionFailed, .cannotLoadFromNetwork:
-                return .transport(diagnostic: urlError.localizedDescription)
-            default:
-                break
-            }
-        }
-        if let error = error as? LLMError {
-            switch error {
-            case .cancelled:
-                return .cancelled
-            case .http(let status, let body):
-                if status == 402 || isQuotaExhaustedText(body) {
-                    return .quota(diagnostic: error.errorDescription ?? body)
-                }
-                return .http(
-                    status: status,
-                    diagnostic: error.errorDescription ?? "HTTP \(status)"
-                )
-            case .quotaExhausted(let message):
-                return .quota(diagnostic: error.errorDescription ?? message)
-            case .badURL(let message):
-                return .badURL(diagnostic: error.errorDescription ?? message)
-            case .transport(let message):
-                return .transport(diagnostic: error.errorDescription ?? message)
-            case .trackingTokenBudgetInsufficient(let message):
-                return .tokenBudget(diagnostic: error.errorDescription ?? message)
-            }
-        }
-        return classify(message: error.localizedDescription)
-    }
-
-    static func classify(dataSourceError error: DataSourceError) -> AgentBridgeFailureClassification {
-        switch error {
-        case .unsupported:
-            return .unexpected(diagnostic: error.localizedDescription)
-        case .network(let underlying):
-            let underlyingClassification = classify(underlying)
-            switch underlyingClassification {
-            case .cancelled:
-                return .cancelled
-            case .timeout:
-                return underlyingClassification
-            default:
-                return .transport(diagnostic: error.localizedDescription)
-            }
-        case .timeout:
-            return .timeout(diagnostic: error.localizedDescription)
-        case .badResponse(let message):
-            // DataSourceError already identifies this as a response parsing
-            // boundary. Only an explicitly carried HTTP status is promoted to
-            // HTTP semantics; all other bad responses remain contract parse
-            // failures and are eligible for the approved contract retry.
-            let payload = message.hasPrefix("数据解析失败:")
-                ? String(message.dropFirst("数据解析失败:".count)).trimmingCharacters(in: .whitespaces)
-                : message
-            if let status = httpStatus(in: payload) {
-                return .http(status: status, diagnostic: error.localizedDescription)
-            }
-            return .contract(diagnostic: error.localizedDescription)
-        case .allSourcesFailed:
-            // The aggregate currently carries only a joined localized string,
-            // not typed child failures. Its providers may have failed for
-            // parsing, HTTP, unsupported, or permanent reasons, so it is not
-            // evidence for a network retry. Keep the detail internal and use
-            // the conservative repository-failure path instead.
-            return .unexpected(diagnostic: "数据源聚合失败")
-        }
-    }
-
-    static func classify(message: String) -> AgentBridgeFailureClassification {
-        if let status = httpStatus(in: message) {
-            if status == 402 || isQuotaExhaustedText(message) {
-                return .quota(diagnostic: message)
-            }
-            return .http(status: status, diagnostic: message)
-        }
-        if message.hasPrefix("无效的 base_url：") || message.hasPrefix("无效的 base_url:") {
-            return .badURL(diagnostic: message)
-        }
-        if message == "API 额度耗尽，请充值或更换 API" || message.hasPrefix("额度耗尽：") {
-            return .quota(diagnostic: message)
-        }
-        if message.hasPrefix("网络错误：") {
-            return .transport(diagnostic: message)
-        }
-        if message == "正文中未找到 JSON 对象（以 { 开头）。"
-            || message == "JSON 语法错误或被截断，修复后仍无法解析。"
-            || message == "归一化后不是 JSON 对象。"
-            || message.hasPrefix("缺少必填字段：")
-            || message.hasPrefix("字段值/一致性错误：") {
-            return .contract(diagnostic: message)
-        }
-        if message.hasPrefix("本次运行 token 预算不足") {
-            return .tokenBudget(diagnostic: message)
-        }
-        return .unexpected(diagnostic: message)
-    }
-
-    static func disposition(
-        for classification: AgentBridgeFailureClassification
-    ) -> AgentBridgeFailureDisposition {
-        switch classification {
-        case .cancelled:
-            return .cancelled
-        case .contract:
-            return .contract
-        case .http(let status, _):
-            switch status {
-            case 401, 403:
-                return .authentication
-            case 404:
-                return .configuration
-            case 408:
-                return .network(.timedOut)
-            case 429, 500...599:
-                return .network(.unavailable)
-            default:
-                return .unrecoverable
-            }
-        case .quota:
-            return .quota
-        case .badURL:
-            return .configuration
-        case .transport:
-            return .network(.unavailable)
-        case .timeout:
-            return .network(.timedOut)
-        case .tokenBudget:
-            return .tokenBudget
-        case .unexpected:
-            return .unrecoverable
-        }
-    }
-
-    private static func httpStatus(in message: String) -> Int? {
-        let prefix = Array(message.utf8.prefix(5))
-        guard prefix == Array("HTTP ".utf8) else { return nil }
-        let digits = message.utf8.dropFirst(5).prefix { byte in
-            byte >= 48 && byte <= 57
-        }
-        guard !digits.isEmpty else { return nil }
-        return Int(String(decoding: digits, as: UTF8.self))
-    }
-}
-
 /// Typed error state handed to Views. Raw provider/Core text is retained only
 /// for diagnostics; UI recovery and copy never depend on substring guessing.
 struct AgentAnalysisFailure: Sendable, Equatable {
@@ -380,19 +139,23 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     let recovery: AgentAnalysisFailureRecovery
     let diagnostic: String?
     let cause: AgentBridgeFailureCause?
+    /// Repository cancellation is normalized before it reaches Views.
+    let isCancellation: Bool
 
     init(
         category: AgentAnalysisFailureCategory,
         reason: AgentAnalysisFailureReason,
         recovery: AgentAnalysisFailureRecovery,
         diagnostic: String? = nil,
-        cause: AgentBridgeFailureCause? = nil
+        cause: AgentBridgeFailureCause? = nil,
+        isCancellation: Bool = false
     ) {
         self.category = category
         self.reason = reason
         self.recovery = recovery
         self.diagnostic = diagnostic
         self.cause = cause
+        self.isCancellation = isCancellation
     }
 
     static func configuration(
@@ -406,6 +169,17 @@ struct AgentAnalysisFailure: Sendable, Equatable {
             recovery: .settings,
             diagnostic: diagnostic,
             cause: cause
+        )
+    }
+
+    static var cancellation: AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .unrecoverable,
+            reason: .unexpected,
+            recovery: .none,
+            diagnostic: nil,
+            cause: nil,
+            isCancellation: true
         )
     }
 
@@ -426,6 +200,9 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 diagnostic: failure.localizedDescription
             )
         case .fetchFailed(let message, let facts):
+            if facts.failureClassification.map({ AgentBridgeFailureClassifier.disposition(for: $0) }) == .cancelled {
+                return .cancellation
+            }
             return classifyRepositoryFetch(
                 message: message,
                 classification: facts.failureClassification
@@ -444,43 +221,38 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 )
             }
         }
-        return classifyRepositoryFetch(
-            message: error.localizedDescription,
-            classification: AgentBridgeFailureClassifier.classify(error)
-        )
+        let classification = AgentBridgeFailureClassifier.classify(error)
+        if AgentBridgeFailureClassifier.disposition(for: classification) == .cancelled {
+            return .cancellation
+        }
+        return classifyRepositoryFetch(message: error.localizedDescription, classification: classification)
     }
 
     static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
         let classification = AgentBridgeFailureClassifier.classify(message: message)
         switch AgentBridgeFailureClassifier.disposition(for: classification) {
         case .cancelled:
-            return AgentAnalysisFailure(
-                category: .unrecoverable,
-                reason: .unexpected,
-                recovery: .none,
-                diagnostic: message,
-                cause: classification.cause
-            )
+            return .cancellation
         case .authentication:
             return AgentAnalysisFailure(
                 category: .authentication,
                 reason: .authenticationRejected,
                 recovery: .settings,
                 diagnostic: classification.diagnostic,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .configuration:
             return configuration(
                 reason: .invalidEndpoint,
                 diagnostic: classification.diagnostic,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .network(let networkReason):
             return network(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
                 reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .quota:
             return AgentAnalysisFailure(
@@ -488,13 +260,13 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .quotaExhausted,
                 recovery: .settings,
                 diagnostic: classification.diagnostic,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .contract:
             return contract(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .tokenBudget:
             return AgentAnalysisFailure(
@@ -502,7 +274,7 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
                 diagnostic: classification.diagnostic,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .unrecoverable:
             return AgentAnalysisFailure(
@@ -510,7 +282,7 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 reason: .unexpected,
                 recovery: .none,
                 diagnostic: classification.diagnostic,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         }
     }
@@ -528,20 +300,20 @@ struct AgentAnalysisFailure: Sendable, Equatable {
             return network(
                 diagnostic: message,
                 boundary: .dailyKline,
-                cause: .repositoryLoad
+                cause: classification.repositoryCause
             )
         case .timeout:
             return network(
                 diagnostic: message,
                 boundary: .dailyKline,
                 reason: .requestTimedOut,
-                cause: .repositoryLoad
+                cause: classification.repositoryCause
             )
         case .contract:
             return contract(
                 diagnostic: message,
                 boundary: .dailyKline,
-                cause: .contractParse
+                cause: classification.repositoryCause
             )
         case .http(let status, _):
             switch AgentBridgeFailureClassifier.disposition(for: classification) {
@@ -550,7 +322,7 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                     diagnostic: message,
                     boundary: .dailyKline,
                     reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
-                    cause: .httpRejected(status: status)
+                    cause: classification.repositoryCause
                 )
             default:
                 // Public repository HTTP responses are not model-service
@@ -558,11 +330,21 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 // notably HTTP 400 never receives a retry action.
                 return unrecoverableRepositoryFailure(
                     diagnostic: message,
-                    cause: .httpRejected(status: status)
+                    cause: classification.repositoryCause ?? .repositoryLoad
                 )
             }
-        case .cancelled, .quota, .badURL, .tokenBudget, .unexpected:
-            return unrecoverableRepositoryFailure(diagnostic: message)
+        case .allSources:
+            return unrecoverableRepositoryFailure(
+                diagnostic: message,
+                cause: classification.repositoryCause ?? .repositoryAllSources
+            )
+        case .cancelled:
+            return .cancellation
+        case .quota, .badURL, .tokenBudget, .unexpected:
+            return unrecoverableRepositoryFailure(
+                diagnostic: message,
+                cause: classification.repositoryCause ?? .repositoryLoad
+            )
         }
     }
 
@@ -778,6 +560,7 @@ enum AgentAnalysisRunner {
         makeClient: () -> any LLMStreamingClient,
         traceDirectory: URL? = AgentCorePaths.recordsPendingDir,
         readiness: AgentModelServiceReadiness? = nil,
+        retainedArtifacts: AgentAnalysisRetryArtifacts? = nil,
         session: AgentAnalysisRunSession? = nil,
         generation: Int = 0,
         onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil,
@@ -834,15 +617,28 @@ enum AgentAnalysisRunner {
         }
 
         let loaded: AgentSnapshotLoadResult
-        do {
-            loaded = try await load()
-        } catch is CancellationError {
-            return await finishCancellation()
-        } catch {
-            return await abort(
-                AgentAnalysisFailure.thrownLoadError(error),
-                failing: .dailyKline
+        if let retainedArtifacts,
+           (retainedArtifacts.boundary == .stage1 || retainedArtifacts.boundary == .stage2),
+           let snapshot = retainedArtifacts.snapshot {
+            // A model-boundary retry starts from the validated local artifact;
+            // the Repository is intentionally not consulted again.
+            loaded = .eligible(
+                snapshot: snapshot,
+                closedBarCount: retainedArtifacts.closedBarCount ?? snapshot.closedBars.count,
+                diagnostics: retainedArtifacts.diagnostics
             )
+        } else {
+            do {
+                loaded = try await load()
+            } catch is CancellationError {
+                return await finishCancellation()
+            } catch {
+                let failure = AgentAnalysisFailure.thrownLoadError(error)
+                if failure.isCancellation {
+                    return await finishCancellation()
+                }
+                return await abort(failure, failing: .dailyKline)
+            }
         }
         if cancel.isCancelled {
             return await finishCancellation()
@@ -850,6 +646,9 @@ enum AgentAnalysisRunner {
 
         switch loaded {
         case .failed(let failure):
+            if failure.isCancellation {
+                return await finishCancellation()
+            }
             return await abort(failure, failing: .dailyKline)
         case .eligible(let snapshot, let closedBarCount, let diagnostics):
             box.mutate {
@@ -905,6 +704,10 @@ enum AgentAnalysisRunner {
     ) -> AgentAnalysisResult {
         switch result {
         case .failed(let failure):
+            if failure.isCancellation {
+                box.mutate { $0.cancelInFlight() }
+                return .cancelled
+            }
             box.mutate { progress in
                 progress.failInFlight(detail: .failure(failure))
                 if progress.status(for: .stage1).state == .waiting {
@@ -922,7 +725,7 @@ enum AgentAnalysisRunner {
                 return .cancelled
             }
             if outcome.terminalStatus?.rawValue == "failed" {
-                let message = outcome.errorMessage ?? "分析失败"
+                let message = outcome.errorMessage ?? "analysis_failed"
                 let boundary: AgentAnalysisRetryBoundary = outcome.stage1 == nil ? .stage1 : .stage2
                 let failure = AgentAnalysisFailure.model(message, boundary: boundary)
                 box.mutate { progress in

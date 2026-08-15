@@ -55,24 +55,30 @@ enum AgentSnapshotLoader {
     }
 }
 
-enum AgentOutboundPayloadNoSendReason: String, Equatable, Sendable {
-    case insufficientSample
-    case qualityGate
+enum AgentOutboundPayloadTechnicalFailure: String, Equatable, Sendable {
+    case network
+    case decode
+    case empty
+    case unsupported
+    case allSources
+    case cancelled
+    case unknown
+}
 
-    var localizationKey: String {
-        switch self {
-        case .insufficientSample:
-            return "本次不会发送模型请求 / 样本不足"
-        case .qualityGate:
-            return "本次不会发送模型请求 / 闸门未过"
-        }
-    }
+enum AgentOutboundPayloadNoSendReason: Equatable, Sendable {
+    case insufficientSample
+    case technical(AgentOutboundPayloadTechnicalFailure)
+}
+
+enum AgentOutboundPayloadEndpointFailure: Equatable, Sendable {
+    case missingHTTPSBase
+    case invalidBaseURL
 }
 
 enum AgentOutboundPayloadPreview: Equatable {
     case willSend(recipient: String, messages: [ChatMessage])
     case willNotSend(recipient: String, reason: AgentOutboundPayloadNoSendReason)
-    case endpointRejected(reason: String)
+    case endpointRejected(reason: AgentOutboundPayloadEndpointFailure)
 }
 
 enum AgentOutboundPayloadBuilder {
@@ -86,16 +92,25 @@ enum AgentOutboundPayloadBuilder {
     ) async throws -> AgentOutboundPayloadPreview {
         switch AgentEndpointURL.validate(baseURL, provider: providerKind) {
         case .emptyPending:
-            return .endpointRejected(reason: "请先填写 HTTPS 基址")
-        case .rejected(let reason):
-            return .endpointRejected(reason: reason)
+            return .endpointRejected(reason: .missingHTTPSBase)
+        case .rejected:
+            return .endpointRejected(reason: .invalidBaseURL)
         case .accepted(let url):
             let recipient = url.absoluteString
-            switch try await AgentSnapshotLoader.load(
-                security: security,
-                repository: repository,
-                dataSourceKind: dataSourceKind
-            ) {
+            let loaded: AgentSnapshotLoadResult
+            do {
+                loaded = try await AgentSnapshotLoader.load(
+                    security: security,
+                    repository: repository,
+                    dataSourceKind: dataSourceKind
+                )
+            } catch {
+                return .willNotSend(
+                    recipient: recipient,
+                    reason: .technical(technicalFailure(for: error))
+                )
+            }
+            switch loaded {
             case .eligible(let snapshot, let closedBarCount, _):
                 if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
                     return .willNotSend(
@@ -108,12 +123,53 @@ enum AgentOutboundPayloadBuilder {
                     settings: settings
                 )
                 return .willSend(recipient: recipient, messages: messages)
-            case .failed:
+            case .failed(let failure):
                 return .willNotSend(
                     recipient: recipient,
-                    reason: .qualityGate
+                    reason: .technical(technicalFailure(for: failure))
                 )
             }
+        }
+    }
+
+    private static func technicalFailure(for failure: AgentAnalysisFailure) -> AgentOutboundPayloadTechnicalFailure {
+        if failure.isCancellation { return .cancelled }
+        switch failure.reason {
+        case .noUsableBars:
+            return .empty
+        case .unsupportedData:
+            return .unsupported
+        default:
+            break
+        }
+        switch failure.cause {
+        case .repositoryDecode:
+            return .decode
+        case .repositoryHTTP, .providerTransport:
+            return .network
+        case .repositoryAllSources:
+            return .allSources
+        default:
+            return .unknown
+        }
+    }
+
+    private static func technicalFailure(for error: Error) -> AgentOutboundPayloadTechnicalFailure {
+        let classification = AgentBridgeFailureClassifier.classify(error)
+        if AgentBridgeFailureClassifier.disposition(for: classification) == .cancelled {
+            return .cancelled
+        }
+        switch classification {
+        case .contract:
+            return .decode
+        case .http, .transport, .timeout:
+            return .network
+        case .allSources:
+            return .allSources
+        case .cancelled:
+            return .cancelled
+        default:
+            return .unknown
         }
     }
 

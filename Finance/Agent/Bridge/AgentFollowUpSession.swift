@@ -103,49 +103,49 @@ struct AgentFollowUpFailure: Sendable, Equatable {
                 category: .contract,
                 reason: .contractExhausted,
                 recovery: .retry,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .authentication:
             return AgentFollowUpFailure(
                 category: .authentication,
                 reason: .authenticationRejected,
                 recovery: .settings,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .configuration:
             return AgentFollowUpFailure(
                 category: .configuration,
                 reason: .invalidConfiguration,
                 recovery: .settings,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .network(let networkReason):
             return AgentFollowUpFailure(
                 category: .network,
                 reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
                 recovery: .retry,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .quota:
             return AgentFollowUpFailure(
                 category: .quota,
                 reason: .quotaExhausted,
                 recovery: .settings,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .tokenBudget:
             return AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         case .unrecoverable:
             return AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .unexpected,
                 recovery: .none,
-                cause: classification.cause
+                cause: classification.modelCause
             )
         }
     }
@@ -271,6 +271,22 @@ actor AgentFollowUpSession {
             )
             if let event { followUpEvents.append(event) }
             throw LLMError.cancelled
+        } catch {
+            if AgentBridgeFailureClassifier.disposition(
+                for: AgentBridgeFailureClassifier.classify(error)
+            ) == .cancelled {
+                let event = try makeEvent(
+                    turnNumber: turnNumber,
+                    user: trimmed,
+                    content: "",
+                    reasoning: nil,
+                    usage: AIUsage(),
+                    cancelled: true
+                )
+                if let event { followUpEvents.append(event) }
+                throw LLMError.cancelled
+            }
+            throw error
         }
 
         historyFull.append((role: "user", content: trimmed, reasoning: nil))
