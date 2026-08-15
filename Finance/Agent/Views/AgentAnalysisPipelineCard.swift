@@ -78,7 +78,8 @@ private struct AgentAnalysisPipelineRow: View {
                         .font(DesignTypography.text(size: 11, weight: .semibold))
                         .accessibilityLabel(Text("前往设置以修复模型服务配置"))
                         .accessibilityIdentifier("agent.pipeline.settings")
-                } else if step != .configuration, onRetry != nil {
+                } else if step != .configuration, onRetry != nil,
+                          AgentAnalysisPipelinePresentation.isRetryableFailure(status.detail) {
                     Button("重试") { onRetry?(step) }
                         .font(DesignTypography.text(size: 11, weight: .semibold))
                         .accessibilityLabel(Text("重试\(AgentAnalysisPipelinePresentation.title(step))"))
@@ -222,7 +223,15 @@ enum AgentAnalysisPipelinePresentation {
             return String(localized: "K 线时间戳重复，没有可用分析序列")
         case "净化后没有可用 K 线": return String(localized: "净化后没有可用 K 线")
         case "分析已取消": return String(localized: "分析已取消")
-        default: return String(localized: "失败")
+        default: return message
         }
+    }
+
+    static func isRetryableFailure(_ detail: AgentAnalysisPipelineStepDetail?) -> Bool {
+        guard case .failure(let message) = detail else { return false }
+        let lower = message.lowercased()
+        return lower.contains("网络") || lower.contains("network") || lower.contains("解码") || lower.contains("decode")
+            || lower.contains("契约") || lower.contains("contract") || lower.contains("超时") || lower.contains("timeout")
+            || lower.contains("http 408") || lower.contains("http 429") || lower.contains("http 5")
     }
 }

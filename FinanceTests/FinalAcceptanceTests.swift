@@ -352,7 +352,7 @@ final class ProductionReleaseGateTests: XCTestCase {
         }
 
         let summary = try String(
-            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Bridge/AgentDeterministicSummary.swift"),
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentDeterministicSummaryView.swift"),
             encoding: .utf8
         )
         XCTAssertTrue(summary.contains("accessibilityValue(Text(display(metric)))"))

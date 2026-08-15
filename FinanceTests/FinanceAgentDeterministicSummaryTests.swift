@@ -12,7 +12,7 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
             .rangeHigh, .rangeLow, .closePosition,
             .rangeWidthAtr, .distanceToHighAtr, .distanceToLowAtr,
         ])
-        XCTAssertEqual(summary.features.lookbackBars, 40)
+        XCTAssertEqual(summary.metrics.count, 9)
         XCTAssertEqual(summary.metrics.first?.value, snapshot.closedBars.first?.close)
     }
 
@@ -26,11 +26,11 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
 
     func testTagsExposeOnlyExistingFeatureSources() {
         let tags = AgentDeterministicSummary.make(snapshot: makeSnapshot(count: 40)).tags
-        XCTAssertTrue(tags.contains { $0.source == "zone" })
-        XCTAssertTrue(tags.contains { $0.source == "swing_structure" })
-        XCTAssertTrue(tags.contains { $0.source == "hl_count" })
-        XCTAssertTrue(tags.contains { $0.source == "barbwire" })
-        XCTAssertTrue(tags.contains { $0.source == "breakout_events" })
+        XCTAssertTrue(tags.contains { $0.kind == .zone })
+        XCTAssertTrue(tags.contains { $0.kind == .swingStructure })
+        XCTAssertTrue(tags.contains { $0.kind == .hlCount })
+        XCTAssertTrue(tags.contains { $0.kind == .barbwire })
+        XCTAssertTrue(tags.contains { $0.kind == .breakoutEvent })
     }
 
     private func makeSnapshot(count: Int) -> AnalysisSnapshot {

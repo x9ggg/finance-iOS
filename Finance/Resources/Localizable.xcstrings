@@ -7576,6 +7576,21 @@
           }
         }
       }
+    },
+    "本地指标摘要": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Local metrics summary" } }
+      }
+    },
+    "区间宽度 / ATR": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Range width / ATR" } }
+      }
+    },
+    "不可用": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Unavailable" } }
+      }
     }
   },
   "version": "1.0"
