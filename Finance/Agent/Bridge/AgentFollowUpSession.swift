@@ -33,6 +33,21 @@ struct AgentFollowUpFailure: Sendable, Equatable {
     let category: AgentFollowUpFailureCategory
     let reason: AgentFollowUpFailureReason
     let recovery: AgentFollowUpFailureRecovery
+    let cause: AgentBridgeFailureCause?
+
+    var safeCause: AgentBridgeFailureCause? { cause }
+
+    init(
+        category: AgentFollowUpFailureCategory,
+        reason: AgentFollowUpFailureReason,
+        recovery: AgentFollowUpFailureRecovery,
+        cause: AgentBridgeFailureCause? = nil
+    ) {
+        self.category = category
+        self.reason = reason
+        self.recovery = recovery
+        self.cause = cause
+    }
 
     static func classify(_ error: Error) -> AgentFollowUpFailure? {
         let classification = AgentBridgeFailureClassifier.classify(error)
@@ -43,43 +58,50 @@ struct AgentFollowUpFailure: Sendable, Equatable {
             return AgentFollowUpFailure(
                 category: .contract,
                 reason: .contractExhausted,
-                recovery: .retry
+                recovery: .retry,
+                cause: classification.safeCause
             )
         case .authentication:
             return AgentFollowUpFailure(
                 category: .authentication,
                 reason: .authenticationRejected,
-                recovery: .settings
+                recovery: .settings,
+                cause: classification.safeCause
             )
         case .configuration:
             return AgentFollowUpFailure(
                 category: .configuration,
                 reason: .invalidConfiguration,
-                recovery: .settings
+                recovery: .settings,
+                cause: classification.safeCause
             )
         case .network(let networkReason):
             return AgentFollowUpFailure(
                 category: .network,
                 reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
-                recovery: .retry
+                recovery: .retry,
+                cause: classification.safeCause
             )
         case .quota:
             return AgentFollowUpFailure(
                 category: .quota,
                 reason: .quotaExhausted,
-                recovery: .settings
+                recovery: .settings,
+                cause: classification.safeCause
             )
         case .tokenBudget:
             return AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .tokenBudgetExhausted,
-                recovery: .none
+                recovery: .none,
+                cause: classification.safeCause
             )
         case .unrecoverable:
             return AgentFollowUpFailure(
                 category: .unrecoverable,
                 reason: .unexpected,
-                recovery: .none
+                recovery: .none,
+                cause: classification.safeCause
             )
         }
     }

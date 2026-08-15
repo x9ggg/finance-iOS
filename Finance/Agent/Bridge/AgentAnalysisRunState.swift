@@ -156,6 +156,37 @@ enum AgentBridgeFailureClassification: Sendable, Equatable {
     }
 }
 
+/// Safe, user-facing provenance for a bridge failure.  This deliberately
+/// carries no provider response body or transport error text.
+enum AgentBridgeFailureCause: Sendable, Equatable {
+    case contractParse
+    case httpRejected(status: Int)
+    case providerTransport
+    case repositoryLoad
+}
+
+extension AgentBridgeFailureClassification {
+    /// The only failure detail presentation adapters may use.  The existing
+    /// diagnostic remains available to internal diagnostics, but is never
+    /// suitable for user-facing copy.
+    var safeCause: AgentBridgeFailureCause? {
+        switch self {
+        case .contract:
+            return .contractParse
+        case .http(let status, _):
+            return .httpRejected(status: status)
+        case .quota:
+            return nil
+        case .transport, .unexpected:
+            return .providerTransport
+        case .cancelled, .badURL, .tokenBudget:
+            return nil
+        }
+    }
+
+    var cause: AgentBridgeFailureCause? { safeCause }
+}
+
 enum AgentBridgeNetworkFailureReason: Sendable, Equatable {
     case unavailable
     case timedOut
@@ -286,16 +317,35 @@ struct AgentAnalysisFailure: Sendable, Equatable {
     let reason: AgentAnalysisFailureReason
     let recovery: AgentAnalysisFailureRecovery
     let diagnostic: String?
+    let cause: AgentBridgeFailureCause?
+
+    var safeCause: AgentBridgeFailureCause? { cause }
+
+    init(
+        category: AgentAnalysisFailureCategory,
+        reason: AgentAnalysisFailureReason,
+        recovery: AgentAnalysisFailureRecovery,
+        diagnostic: String? = nil,
+        cause: AgentBridgeFailureCause? = nil
+    ) {
+        self.category = category
+        self.reason = reason
+        self.recovery = recovery
+        self.diagnostic = diagnostic
+        self.cause = cause
+    }
 
     static func configuration(
         reason: AgentAnalysisFailureReason,
-        diagnostic: String? = nil
+        diagnostic: String? = nil,
+        cause: AgentBridgeFailureCause? = nil
     ) -> AgentAnalysisFailure {
         AgentAnalysisFailure(
             category: .configuration,
             reason: reason,
             recovery: .settings,
-            diagnostic: diagnostic
+            diagnostic: diagnostic,
+            cause: cause
         )
     }
 
@@ -324,15 +374,24 @@ struct AgentAnalysisFailure: Sendable, Equatable {
         if let source = error as? DataSourceError {
             switch source {
             case .network, .allSourcesFailed:
-                return network(diagnostic: source.localizedDescription, boundary: .dailyKline)
+                return network(
+                    diagnostic: source.localizedDescription,
+                    boundary: .dailyKline,
+                    cause: .repositoryLoad
+                )
             case .timeout:
                 return network(
                     diagnostic: source.localizedDescription,
                     boundary: .dailyKline,
-                    reason: .requestTimedOut
+                    reason: .requestTimedOut,
+                    cause: .repositoryLoad
                 )
             case .badResponse:
-                return contract(diagnostic: source.localizedDescription, boundary: .dailyKline)
+                return contract(
+                    diagnostic: source.localizedDescription,
+                    boundary: .dailyKline,
+                    cause: .repositoryLoad
+                )
             case .unsupported:
                 return AgentAnalysisFailure(
                     category: .unavailableData,
@@ -346,7 +405,8 @@ struct AgentAnalysisFailure: Sendable, Equatable {
             category: .unrecoverable,
             reason: .unexpected,
             recovery: .none,
-            diagnostic: error.localizedDescription
+            diagnostic: error.localizedDescription,
+            cause: .repositoryLoad
         )
     }
 
@@ -358,78 +418,104 @@ struct AgentAnalysisFailure: Sendable, Equatable {
                 category: .unrecoverable,
                 reason: .unexpected,
                 recovery: .none,
-                diagnostic: message
+                diagnostic: message,
+                cause: classification.safeCause
             )
         case .authentication:
             return AgentAnalysisFailure(
                 category: .authentication,
                 reason: .authenticationRejected,
                 recovery: .settings,
-                diagnostic: classification.diagnostic
+                diagnostic: classification.diagnostic,
+                cause: classification.safeCause
             )
         case .configuration:
-            return configuration(reason: .invalidEndpoint, diagnostic: classification.diagnostic)
+            return configuration(
+                reason: .invalidEndpoint,
+                diagnostic: classification.diagnostic,
+                cause: classification.safeCause
+            )
         case .network(let networkReason):
             return network(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
-                reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable
+                reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
+                cause: classification.safeCause
             )
         case .quota:
             return AgentAnalysisFailure(
                 category: .quota,
                 reason: .quotaExhausted,
                 recovery: .settings,
-                diagnostic: classification.diagnostic
+                diagnostic: classification.diagnostic,
+                cause: classification.safeCause
             )
         case .contract:
-            return contract(diagnostic: classification.diagnostic, boundary: boundary)
+            return contract(
+                diagnostic: classification.diagnostic,
+                boundary: boundary,
+                cause: classification.safeCause
+            )
         case .tokenBudget:
             return AgentAnalysisFailure(
                 category: .unrecoverable,
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
-                diagnostic: classification.diagnostic
+                diagnostic: classification.diagnostic,
+                cause: classification.safeCause
             )
         case .unrecoverable:
             return AgentAnalysisFailure(
                 category: .unrecoverable,
                 reason: .unexpected,
                 recovery: .none,
-                diagnostic: classification.diagnostic
+                diagnostic: classification.diagnostic,
+                cause: classification.safeCause
             )
         }
     }
 
     private static func classifyRepositoryFetch(_ message: String) -> AgentAnalysisFailure {
         if message.hasPrefix("数据解析失败:") {
-            return contract(diagnostic: message, boundary: .dailyKline)
+            return contract(
+                diagnostic: message,
+                boundary: .dailyKline,
+                cause: .repositoryLoad
+            )
         }
-        return network(diagnostic: message, boundary: .dailyKline)
+        return network(
+            diagnostic: message,
+            boundary: .dailyKline,
+            cause: .repositoryLoad
+        )
     }
 
     private static func network(
         diagnostic: String,
         boundary: AgentAnalysisRetryBoundary,
-        reason: AgentAnalysisFailureReason = .networkUnavailable
+        reason: AgentAnalysisFailureReason = .networkUnavailable,
+        cause: AgentBridgeFailureCause? = nil
     ) -> AgentAnalysisFailure {
         AgentAnalysisFailure(
             category: .network,
             reason: reason,
             recovery: .retry(boundary),
-            diagnostic: diagnostic
+            diagnostic: diagnostic,
+            cause: cause
         )
     }
 
     private static func contract(
         diagnostic: String,
-        boundary: AgentAnalysisRetryBoundary
+        boundary: AgentAnalysisRetryBoundary,
+        cause: AgentBridgeFailureCause? = nil
     ) -> AgentAnalysisFailure {
         AgentAnalysisFailure(
             category: .contract,
             reason: .contractExhausted,
             recovery: .retry(boundary),
-            diagnostic: diagnostic
+            diagnostic: diagnostic,
+            cause: cause
         )
     }
 }

@@ -244,6 +244,32 @@ enum AgentAnalysisPipelinePresentation {
     }
 
     static func failureReason(_ failure: AgentAnalysisFailure, locale: Locale = .current) -> String {
+        if let cause = failure.cause {
+            switch cause {
+            case .contractParse:
+                return AgentViewsSemanticLocalizer.localized("模型输出在重试后仍不符合契约", locale: locale)
+            case .httpRejected(let status):
+                switch status {
+                case 401, 403:
+                    return AgentViewsSemanticLocalizer.localized("模型服务拒绝了认证", locale: locale)
+                case 404:
+                    return AgentViewsSemanticLocalizer.localized("模型服务地址无效", locale: locale)
+                case 408:
+                    return AgentViewsSemanticLocalizer.localized("网络请求已超时", locale: locale)
+                default:
+                    break
+                }
+                return String(
+                    format: AgentViewsSemanticLocalizer.localized("刷新失败：HTTP %lld", locale: locale),
+                    locale: locale,
+                    Int64(status)
+                )
+            case .providerTransport:
+                return AgentViewsSemanticLocalizer.localized("刷新失败：网络错误", locale: locale)
+            case .repositoryLoad:
+                return AgentViewsSemanticLocalizer.localized("加载失败", locale: locale)
+            }
+        }
         switch failure.reason {
         case .missingModel: return AgentViewsSemanticLocalizer.localized("尚未选择分析模型", locale: locale)
         case .missingEndpoint: return AgentViewsSemanticLocalizer.localized("尚未配置模型服务地址", locale: locale)
@@ -268,6 +294,9 @@ enum AgentAnalysisPipelinePresentation {
         case .settings:
             return AgentViewsSemanticLocalizer.localized("请前往设置检查模型、服务地址、API Key 或额度。", locale: locale)
         case .none:
+            if failure.cause == .repositoryLoad {
+                return AgentViewsSemanticLocalizer.localized("请稍后刷新行情，确认取得有效日 K 后再分析。", locale: locale)
+            }
             switch failure.reason {
             case .noUsableBars:
                 return AgentViewsSemanticLocalizer.localized("请稍后刷新行情，确认取得有效日 K 后再分析。", locale: locale)

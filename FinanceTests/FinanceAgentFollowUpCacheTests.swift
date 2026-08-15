@@ -146,7 +146,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         XCTAssertEqual(failure.category, .unrecoverable)
         XCTAssertEqual(failure.recovery, .none)
-        XCTAssertTrue(reason.contains("response"), reason)
+        XCTAssertTrue(reason.contains("network"), reason)
         XCTAssertTrue(nextStep.contains("new analysis"), nextStep)
         XCTAssertFalse(reason.contains(diagnostic), reason)
         XCTAssertFalse(label.contains(diagnostic), label)
@@ -259,9 +259,33 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             LLMError.trackingTokenBudgetInsufficient("budget")
         ))
 
-        XCTAssertEqual(network, .init(category: .network, reason: .networkUnavailable, recovery: .retry))
-        XCTAssertEqual(timeout, .init(category: .network, reason: .requestTimedOut, recovery: .retry))
-        XCTAssertEqual(contract, .init(category: .contract, reason: .contractExhausted, recovery: .retry))
+        XCTAssertEqual(
+            network,
+            .init(
+                category: .network,
+                reason: .networkUnavailable,
+                recovery: .retry,
+                cause: .providerTransport
+            )
+        )
+        XCTAssertEqual(
+            timeout,
+            .init(
+                category: .network,
+                reason: .requestTimedOut,
+                recovery: .retry,
+                cause: .httpRejected(status: 408)
+            )
+        )
+        XCTAssertEqual(
+            contract,
+            .init(
+                category: .contract,
+                reason: .contractExhausted,
+                recovery: .retry,
+                cause: .contractParse
+            )
+        )
         XCTAssertEqual(authentication.recovery, .settings)
         XCTAssertEqual(authentication.category, .authentication)
         XCTAssertEqual(configuration.recovery, .settings)
@@ -270,6 +294,84 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(unrecoverable.recovery, .none)
         XCTAssertNil(AgentFollowUpFailure.classify(LLMError.cancelled))
         XCTAssertNil(AgentFollowUpFailure.classify(CancellationError()))
+    }
+
+    func testSafeFailureCausesKeepAnalysisAndFollowUpReasonsDistinct() throws {
+        let decodingError = DecodingError.dataCorrupted(
+            .init(codingPath: [], debugDescription: "provider-secret-body")
+        )
+        XCTAssertEqual(
+            AgentBridgeFailureClassifier.classify(decodingError).safeCause,
+            .contractParse
+        )
+
+        let contract = AgentAnalysisFailure.model(
+            "JSON 语法错误或被截断，修复后仍无法解析。",
+            boundary: .stage1
+        )
+        let rejected = AgentAnalysisFailure.model(
+            "HTTP 400：provider-secret-body",
+            boundary: .stage1
+        )
+        let provider = AgentAnalysisFailure.model(
+            "provider-secret-body",
+            boundary: .stage1
+        )
+        let repository = AgentAnalysisFailure.thrownLoadError(
+            NSError(
+                domain: "FinanceTests.Repository",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "repository-secret-body"]
+            )
+        )
+
+        XCTAssertEqual(contract.cause, .contractParse)
+        XCTAssertEqual(rejected.cause, .httpRejected(status: 400))
+        XCTAssertEqual(provider.cause, .providerTransport)
+        XCTAssertEqual(repository.cause, .repositoryLoad)
+
+        let locale = Locale(identifier: "en")
+        let analysisReasons = [contract, rejected, provider, repository].map {
+            AgentAnalysisPipelinePresentation.failureReason($0, locale: locale)
+        }
+        XCTAssertEqual(Set(analysisReasons).count, 4)
+        XCTAssertFalse(analysisReasons.joined(separator: " ").contains("provider-secret-body"))
+        XCTAssertFalse(
+            AgentAnalysisPipelinePresentation.failureNextStep(repository, locale: locale)
+                .contains("repository-secret-body")
+        )
+
+        let followUpFailures = [
+            AgentFollowUpFailure(
+                category: .contract,
+                reason: .contractExhausted,
+                recovery: .retry,
+                cause: .contractParse
+            ),
+            AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                cause: .httpRejected(status: 400)
+            ),
+            AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                cause: .providerTransport
+            ),
+            AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                cause: .repositoryLoad
+            ),
+        ]
+        let followUpReasons = followUpFailures.map {
+            AgentFollowUpFailurePresentation.reason($0, locale: locale)
+        }
+        XCTAssertEqual(Set(followUpReasons).count, 4)
+        XCTAssertTrue(followUpReasons[1].contains("400"))
     }
 
     func testStageOneDiagnosisUsesClosedIdentitiesAndLocalizedHumanSemantics() throws {
