@@ -192,7 +192,8 @@ enum AgentOutcomeProjection {
         switch source {
         case .programGate, .analysisConflict, .immediateOpportunity:
             let detail: AgentNoPlanDetail
-            if outcome.analysisConflict != nil {
+            let hasReferencePlan = outcome.hasReferenceTradingPlan || outcome.referencePlan != nil
+            if outcome.analysisConflict != nil, hasReferencePlan {
                 detail = .analysisConflict
             } else if outcome.immediateOpportunityNotice != nil {
                 detail = .immediateOpportunity

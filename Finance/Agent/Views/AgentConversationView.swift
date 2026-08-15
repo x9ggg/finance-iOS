@@ -213,7 +213,7 @@ struct AgentConversationView: View {
     @State private var analysisSession = AgentAnalysisRunSession()
     @State private var retryArtifacts: AgentAnalysisRetryArtifacts?
     @State private var showsAgentSettings = false
-    @State private var awaitingConfigurationRecovery = false
+    @State private var settingsRecovery = AgentSettingsRecoveryCoordinator()
 
     var body: some View {
         GeometryReader { proxy in
@@ -224,7 +224,7 @@ struct AgentConversationView: View {
                         modelName: agentSettings.model,
                         onRetry: { retryAnalysis(at: $0) },
                         onSettings: {
-                            awaitingConfigurationRecovery = true
+                            settingsRecovery.begin(.baseAnalysis)
                             showsAgentSettings = true
                         }
                     )
@@ -319,7 +319,7 @@ struct AgentConversationView: View {
                             },
                             onRetry: retryFollowUp,
                             onSettings: {
-                                awaitingConfigurationRecovery = false
+                                settingsRecovery.begin(.followUp)
                                 showsAgentSettings = true
                             }
                         )
@@ -354,19 +354,25 @@ struct AgentConversationView: View {
                 .environmentObject(agentSettings)
         }
         .onChange(of: showsAgentSettings) { _, isPresented in
-            guard !isPresented, awaitingConfigurationRecovery else { return }
-            awaitingConfigurationRecovery = false
-            // A settings repair changes the provider identity and the
-            // endpoint/model captured by the follow-up actor. Retire that
-            // actor before checking eligibility so a later question can only
-            // construct a session from the repaired settings.
-            resetFollowUpState()
-            guard AgentConfigurationRecovery.shouldStartNewAttempt(
+            guard !isPresented else { return }
+            let action = settingsRecovery.dismiss(
                 settings: agentSettings.coreSettings(),
                 providerKind: agentSettings.providerKind,
                 hasCredential: modelServiceCredentialIsReady
-            ) else { return }
-            Task { await startAnalysis() }
+            )
+            switch action {
+            case .none:
+                // A failed repair still retires the old follow-up actor. The
+                // pending intent is consumed only after the sheet dismisses.
+                resetFollowUpState()
+            case .restartBaseAnalysis:
+                resetFollowUpState()
+                Task { await startAnalysis() }
+            case .resumeFollowUp:
+                // Follow-up recovery must not restart the base analysis. The
+                // next question constructs a session from repaired settings.
+                resetFollowUpState()
+            }
         }
     }
 
@@ -818,7 +824,7 @@ struct AgentConversationView: View {
 
     private func existingOrNewFollowUpSession() -> AgentFollowUpSession {
         if let followUpSession { return followUpSession }
-        let session = AgentFollowUpSession(
+        let session = AgentFollowUpSessionFactory.live.make(
             record: AgentFollowUpRecord.make(
                 security: security,
                 settings: agentSettings.coreSettings(),
@@ -827,10 +833,8 @@ struct AgentConversationView: View {
             sourceSnapshot: retainedSnapshot,
             settings: agentSettings.coreSettings(),
             sourceRunID: retainedOutcome?.runID,
-                client: AgentStreamingClientFactory.makeFollowUp(
-                providerKind: agentSettings.providerKind,
-                security: security
-            )
+            providerKind: agentSettings.providerKind,
+            security: security
         )
         followUpSession = session
         return session

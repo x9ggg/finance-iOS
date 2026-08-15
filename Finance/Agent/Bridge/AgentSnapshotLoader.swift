@@ -55,9 +55,23 @@ enum AgentSnapshotLoader {
     }
 }
 
+enum AgentOutboundPayloadNoSendReason: String, Equatable, Sendable {
+    case insufficientSample
+    case qualityGate
+
+    var localizationKey: String {
+        switch self {
+        case .insufficientSample:
+            return "本次不会发送模型请求 / 样本不足"
+        case .qualityGate:
+            return "本次不会发送模型请求 / 闸门未过"
+        }
+    }
+}
+
 enum AgentOutboundPayloadPreview: Equatable {
     case willSend(recipient: String, messages: [ChatMessage])
-    case willNotSend(recipient: String, reason: String)
+    case willNotSend(recipient: String, reason: AgentOutboundPayloadNoSendReason)
     case endpointRejected(reason: String)
 }
 
@@ -86,7 +100,7 @@ enum AgentOutboundPayloadBuilder {
                 if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
                     return .willNotSend(
                         recipient: recipient,
-                        reason: "本次不会发送模型请求 / 样本不足"
+                        reason: .insufficientSample
                     )
                 }
                 let messages = PromptAssembler().buildStage1(
@@ -97,7 +111,7 @@ enum AgentOutboundPayloadBuilder {
             case .failed:
                 return .willNotSend(
                     recipient: recipient,
-                    reason: "本次不会发送模型请求 / 闸门未过"
+                    reason: .qualityGate
                 )
             }
         }

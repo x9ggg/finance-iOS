@@ -6591,6 +6591,16 @@
         }
       }
     },
+    "本次不会发送模型请求 / 样本不足": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model request will be sent / insufficient sample"
+          }
+        }
+      }
+    },
     "确认并继续": {
       "localizations": {
         "en": {

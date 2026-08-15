@@ -263,19 +263,84 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         )
     }
 
-    func testSettingsRecoveryRetiresFollowUpSessionBeforeAReattempt() throws {
-        let sourceURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift")
-        let source = try String(contentsOf: sourceURL, encoding: .utf8)
-        let recovery = try XCTUnwrap(source.range(of: "onChange(of: showsAgentSettings)"))
-        let recoverySource = String(source[recovery.lowerBound...])
+    func testSettingsRecoveryRetiresFollowUpSessionAndUsesRepairedProvider() async throws {
+        let snapshot = try eligibleSnapshot()
+        let oldClient = ProviderCaptureClient(reply: "old reply")
+        let repairedClient = ProviderCaptureClient(reply: "repaired reply")
+        let factory = AgentFollowUpSessionFactory { providerKind, _ in
+            providerKind == .deepseek ? oldClient : repairedClient
+        }
 
-        XCTAssertTrue(recoverySource.contains("resetFollowUpState()"))
-        XCTAssertTrue(source.contains("followUpSession = nil"))
-        XCTAssertTrue(source.contains("client: AgentStreamingClientFactory.makeFollowUp"))
-        XCTAssertTrue(source.contains("settings: agentSettings.coreSettings()"))
+        var oldSettings = coreSettings()
+        oldSettings.provider.baseURL = "https://old.example/v1"
+        oldSettings.provider.model = "old-model"
+        var repairedSettings = oldSettings
+        repairedSettings.provider.baseURL = "https://repaired.example/v1"
+        repairedSettings.provider.model = "repaired-model"
+
+        let record = AgentFollowUpRecord.make(
+            security: shenzhen,
+            settings: oldSettings,
+            outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot)
+        )
+        var session: AgentFollowUpSession? = factory.make(
+            record: record,
+            sourceSnapshot: snapshot,
+            settings: oldSettings,
+            sourceRunID: AnalysisRunID(),
+            providerKind: .deepseek,
+            security: shenzhen
+        )
+        _ = try await session?.send(
+            userText: AgentFollowUpPresentation.text(.direction),
+            cancel: CancelToken(),
+            onReasoning: { _ in },
+            onContent: { _ in }
+        )
+
+        var recovery = AgentSettingsRecoveryCoordinator()
+        recovery.begin(.followUp)
+        XCTAssertEqual(recovery.pendingIntent, .followUp)
+        XCTAssertEqual(
+            recovery.dismiss(
+                settings: repairedSettings,
+                providerKind: .openai,
+                hasCredential: true
+            ),
+            .resumeFollowUp
+        )
+
+        // The view's resetFollowUpState() is represented by retiring this
+        // reference. A new factory call must bind all provider identity fields
+        // to the repaired settings rather than reusing the old actor/client.
+        session = nil
+        session = factory.make(
+            record: AgentFollowUpRecord.make(
+                security: shenzhen,
+                settings: repairedSettings,
+                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot)
+            ),
+            sourceSnapshot: snapshot,
+            settings: repairedSettings,
+            sourceRunID: AnalysisRunID(),
+            providerKind: .openai,
+            security: shenzhen
+        )
+        _ = try await session?.send(
+            userText: AgentFollowUpPresentation.text(.direction),
+            cancel: CancelToken(),
+            onReasoning: { _ in },
+            onContent: { _ in }
+        )
+
+        let oldProviders = await oldClient.providers()
+        let repairedProviders = await repairedClient.providers()
+        XCTAssertEqual(oldProviders.count, 1)
+        XCTAssertEqual(repairedProviders.count, 1)
+        XCTAssertEqual(oldProviders[0].baseURL, oldSettings.provider.baseURL)
+        XCTAssertEqual(oldProviders[0].model, oldSettings.provider.model)
+        XCTAssertEqual(repairedProviders[0].baseURL, repairedSettings.provider.baseURL)
+        XCTAssertEqual(repairedProviders[0].model, repairedSettings.provider.model)
     }
 
     func testHTTPServerFailuresRetryAndConfigured404RepairsSettings() {
@@ -1182,6 +1247,40 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         func store(_ result: AgentAnalysisResult) {
             value = result
+        }
+    }
+
+    private final class ProviderCaptureClient: LLMStreamingClient, @unchecked Sendable {
+        private let state = ProviderCaptureState()
+        private let reply: String
+
+        init(reply: String) {
+            self.reply = reply
+        }
+
+        func providers() async -> [ProviderSettings] {
+            await state.providers
+        }
+
+        func streamChat(
+            messages: [ChatMessage],
+            provider: ProviderSettings,
+            cancel: CancelToken,
+            onReasoning: @escaping @Sendable (String) -> Void,
+            onContent: @escaping @Sendable (String) -> Void
+        ) async throws -> AIReply {
+            guard !cancel.isCancelled else { throw LLMError.cancelled }
+            await state.record(provider)
+            onContent(reply)
+            return AIReply(content: reply, reasoningContent: "", usage: AIUsage())
+        }
+    }
+
+    private actor ProviderCaptureState {
+        private(set) var providers: [ProviderSettings] = []
+
+        func record(_ provider: ProviderSettings) {
+            providers.append(provider)
         }
     }
 

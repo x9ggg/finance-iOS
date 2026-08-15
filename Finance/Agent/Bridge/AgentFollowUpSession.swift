@@ -26,6 +26,52 @@ enum AgentFollowUpFailureRecovery: Sendable, Equatable {
     case none
 }
 
+/// Settings can be opened for two different recovery paths. Keeping the
+/// intent until dismissal prevents a follow-up repair from accidentally
+/// restarting the base analysis, while still allowing the view to retire its
+/// frozen follow-up session before the next question is sent.
+enum AgentSettingsRecoveryIntent: Sendable, Equatable {
+    case baseAnalysis
+    case followUp
+}
+
+enum AgentSettingsRecoveryAction: Sendable, Equatable {
+    case none
+    case restartBaseAnalysis
+    case resumeFollowUp
+}
+
+struct AgentSettingsRecoveryCoordinator: Sendable, Equatable {
+    private(set) var pendingIntent: AgentSettingsRecoveryIntent?
+
+    mutating func begin(_ intent: AgentSettingsRecoveryIntent) {
+        pendingIntent = intent
+    }
+
+    mutating func dismiss(
+        settings: AgentCoreSettings,
+        providerKind: ProviderKind,
+        hasCredential: Bool
+    ) -> AgentSettingsRecoveryAction {
+        guard let intent = pendingIntent else { return .none }
+        pendingIntent = nil
+
+        guard AgentConfigurationRecovery.shouldStartNewAttempt(
+            settings: settings,
+            providerKind: providerKind,
+            hasCredential: hasCredential
+        ) else {
+            return .none
+        }
+        switch intent {
+        case .baseAnalysis:
+            return .restartBaseAnalysis
+        case .followUp:
+            return .resumeFollowUp
+        }
+    }
+}
+
 /// Follow-up failures are classified once at the model boundary. Views receive
 /// only a closed category/recovery contract and never inspect or display raw
 /// provider text. Cancellation deliberately produces no user-visible failure.
@@ -102,6 +148,41 @@ struct AgentFollowUpFailure: Sendable, Equatable {
                 cause: classification.cause
             )
         }
+    }
+}
+
+/// Constructs a follow-up actor and its provider-bound client at the same
+/// settings snapshot. Tests can inject a recording client to verify that a
+/// repaired provider identity is used instead of the retired actor's client.
+struct AgentFollowUpSessionFactory: Sendable {
+    typealias ClientBuilder = @Sendable (ProviderKind, SecurityID) -> any LLMStreamingClient
+
+    let makeClient: ClientBuilder
+
+    static let live = AgentFollowUpSessionFactory(
+        makeClient: { providerKind, security in
+            AgentStreamingClientFactory.makeFollowUp(
+                providerKind: providerKind,
+                security: security
+            )
+        }
+    )
+
+    func make(
+        record: JSONValue,
+        sourceSnapshot: AnalysisSnapshot?,
+        settings: AgentCoreSettings,
+        sourceRunID: AnalysisRunID?,
+        providerKind: ProviderKind,
+        security: SecurityID
+    ) -> AgentFollowUpSession {
+        AgentFollowUpSession(
+            record: record,
+            sourceSnapshot: sourceSnapshot,
+            settings: settings,
+            sourceRunID: sourceRunID,
+            client: makeClient(providerKind, security)
+        )
     }
 }
 

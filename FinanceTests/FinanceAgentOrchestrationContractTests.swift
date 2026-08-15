@@ -58,6 +58,21 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertFalse(AgentOutboundConfirmationStore.hasConfirmed(defaults: suite))
     }
 
+    func testOutboundPartialReasonUsesTypedEnglishCatalogPresentation() {
+        let reason = AgentOutboundPayloadNoSendReason.insufficientSample
+        let english = AgentOutboundPayloadPresentation.noSendReason(
+            reason,
+            locale: Locale(identifier: "en")
+        )
+
+        XCTAssertEqual(
+            english,
+            "No model request will be sent / insufficient sample"
+        )
+        XCTAssertFalse(english.contains("本次不会发送模型请求"))
+        XCTAssertNotEqual(reason, .qualityGate)
+    }
+
     // MARK: - Valid two-stage path
 
     func testValidStageResponsesCompleteInOrder() async throws {
@@ -420,6 +435,10 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
         XCTAssertEqual(card.productSource, .stage2Safety)
         XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.analysisConflict.rawValue)
+        XCTAssertEqual(card.detail, .safetyVeto)
+        let explanation = AgentNoPlanPresentation.explanation(card.detail, locale: Locale(identifier: "en"))
+        XCTAssertTrue(explanation.contains("stage-2 safety gate"), explanation)
+        XCTAssertFalse(explanation.contains("existing reference plan"), explanation)
         XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
     }

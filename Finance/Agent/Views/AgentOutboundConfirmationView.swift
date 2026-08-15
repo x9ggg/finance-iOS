@@ -1,6 +1,16 @@
 import SwiftUI
 
+enum AgentOutboundPayloadPresentation {
+    static func noSendReason(
+        _ reason: AgentOutboundPayloadNoSendReason,
+        locale: Locale = .current
+    ) -> String {
+        AgentViewsSemanticLocalizer.localized(reason.localizationKey, locale: locale)
+    }
+}
+
 struct AgentOutboundConfirmationView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var agentSettings: AgentSettingsStore
 
@@ -90,7 +100,12 @@ struct AgentOutboundConfirmationView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("agent.confirm.payload")
-            case .willNotSend(_, let reason), .endpointRejected(let reason):
+            case .willNotSend(_, let reason):
+                Text(verbatim: AgentOutboundPayloadPresentation.noSendReason(reason, locale: locale))
+                    .font(DesignTypography.text(size: 12, weight: .medium))
+                    .foregroundStyle(DesignTokens.amber)
+                    .accessibilityIdentifier("agent.confirm.payload")
+            case .endpointRejected(let reason):
                 Text(LocalizedStringKey(reason))
                     .font(DesignTypography.text(size: 12, weight: .medium))
                     .foregroundStyle(DesignTokens.amber)
