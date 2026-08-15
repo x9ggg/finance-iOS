@@ -355,7 +355,7 @@ final class ProductionReleaseGateTests: XCTestCase {
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentDeterministicSummaryView.swift"),
             encoding: .utf8
         )
-        XCTAssertTrue(summary.contains("accessibilityValue(Text(display(metric)))"))
+        XCTAssertTrue(summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric)))"))
         XCTAssertTrue(summary.contains("agent.summary.feature-tags"))
     }
 
