@@ -52,10 +52,23 @@ skipped, 0 failed; Live Provider was not included.
 
 ## Ticket 09
 
-`issues/09-final-review-remediation-and-clean-release-gate.md` is
-`ready-for-agent` and blocks release. It owns the final two-axis review findings:
-Bridge/View separation, complete localisation, scalable typography, typed tag
-colour semantics, recoverability-aware failures, real FinanceTests membership,
-tracker provenance, and a reproducible clean-worktree acceptance run. Ticket
-07's prior 294-test bundle remains historical evidence for its dirty workspace;
-it is not the final clean-commit release proof.
+`issues/09-final-review-remediation-and-clean-release-gate.md` is resolved. Its
+Answer records the final two-axis review and the clean-commit release evidence:
+Bridge/View separation, complete English catalog coverage, agent numerics routed
+through `Format`, removal of the No-Plan product surface production never emits,
+typed tag colour semantics, recoverability-aware failures, real FinanceTests
+membership for the deterministic-summary suite, and the reproducible
+clean-worktree acceptance run from commit `e7018fc`: 342 total, 339 passed, 3
+skipped, 0 failed, 0 expected failures on iPhone 17 Pro / iOS 26.5. The three
+skips are the documented conditional ones; the iPad specialty passed 1/1 and the
+Release cold-launch specialty is adjudicated against the same-machine baseline
+per `docs/ACCEPTANCE.md:30` rather than by relaxing its threshold. Live Provider
+was not run. Ticket 07's prior 294-test bundle remains historical evidence for
+its dirty workspace; it is not the final clean-commit release proof.
+
+Two P3 judgement findings were assessed and deliberately not actioned, with
+rationale in the ticket Answer: the analysis/follow-up failure families stay
+separate (their shared classification already lives in
+`AgentBridgeFailureClassifier`, and merging would widen the follow-up contract),
+and the oversized `FinanceAgentFollowUpCacheTests` split is deferred because it
+would require the very `project.pbxproj` churn this ticket exists to avoid.
