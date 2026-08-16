@@ -72,3 +72,16 @@ separate (their shared classification already lives in
 `AgentBridgeFailureClassifier`, and merging would widen the follow-up contract),
 and the oversized `FinanceAgentFollowUpCacheTests` split is deferred because it
 would require the very `project.pbxproj` churn this ticket exists to avoid.
+
+## Ticket 10
+
+`issues/10-post-release-analysis-page-defects.md` is resolved. It fixes four
+defects reported against the shipped analysis destination: the system tab bar
+left drawn alone once `AppTabBar` is removed, the raw stage-2 JSON dumped into
+the transcript, the unemphasised and uncoloured stage-1 diagnosis, and the
+contentless program-rewrite rows. Its Answer records the two-step tab-bar
+diagnosis — the first fix hid the system bar globally and broke two unrelated
+root-page journeys, because that bar is what supplies each tab's bottom safe
+area and blocks touches under the custom bar — and the clean-worktree
+acceptance from commit `b858fdd`: 348 total, 345 passed, 3 skipped, 0 failed,
+0 expected failures on iPhone 17 Pro / iOS 26.5, plus the iPad specialty 1/1.
