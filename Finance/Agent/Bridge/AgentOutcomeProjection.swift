@@ -106,31 +106,11 @@ enum AgentProgramRewriteField: String, Equatable, Sendable {
     case orderType = "order_type"
     case orderDirection = "order_direction"
     case entryBasisExtreme = "entry_basis_extreme"
-    case traceOverride
-}
-
-enum AgentProgramRewriteSemantic: String, Equatable, Sendable {
-    case outputNormalization
-    case stage1GateShortCircuit
-    case removeNextBarPrediction
-    case safetyRule
-    case unknown
-
-    init(kind: String) {
-        switch kind {
-        case "output_normalization": self = .outputNormalization
-        case "stage1_gate_short_circuit": self = .stage1GateShortCircuit
-        case "remove_next_bar_prediction": self = .removeNextBarPrediction
-        case "program_rule", "safety_rule": self = .safetyRule
-        default: self = .unknown
-        }
-    }
 }
 
 enum AgentProgramRewriteReason: Equatable, Sendable {
     case entryBasisExtreme
     case programRule
-    case traceRule(AgentProgramRewriteSemantic)
 }
 
 struct AgentProgramRewrite: Equatable, Sendable, Identifiable {
@@ -143,9 +123,115 @@ struct AgentProgramRewrite: Equatable, Sendable, Identifiable {
     var id: String { auditFieldCode + "\u{1e}" + before + "\u{1e}" + after }
 }
 
+// MARK: - Stage 2 analysis result
+
+enum AgentResultPriceKind: String, Equatable, Sendable {
+    case entry = "entry_price"
+    case stopLoss = "stop_loss_price"
+    case takeProfit1 = "take_profit_price"
+    case takeProfit2 = "take_profit_price_2"
+}
+
+struct AgentResultPrice: Equatable, Sendable, Identifiable {
+    var kind: AgentResultPriceKind
+    var value: Double
+
+    var id: String { kind.rawValue }
+}
+
+enum AgentResultConfidenceKind: String, Equatable, Sendable {
+    case diagnosis
+    case trade
+}
+
+struct AgentResultConfidence: Equatable, Sendable, Identifiable {
+    var kind: AgentResultConfidenceKind
+    /// Model-reported confidence in `0...1`.
+    var value: Double
+    /// Model-produced Chinese rationale; empty is folded to nil upstream.
+    var reasoning: String?
+
+    var id: String { kind.rawValue }
+}
+
+/// Typed stage-2 result handed to Views. The plan half comes from the
+/// program-sealed `ReferenceTradingPlan` rather than raw model JSON, so a
+/// rejected or rewritten decision can never reach the card. The narrative half
+/// stays verbatim model output under the existing Chinese-only contract.
+struct AgentAnalysisResultModel: Equatable, Sendable {
+    var direction: ReferenceDirection?
+    var orderType: ReferenceOrderType?
+    var prices: [AgentResultPrice]
+    var confidences: [AgentResultConfidence]
+    var reasoning: String?
+    var riskAssessment: String?
+    var keyFactors: [String]
+    var watchPoints: [String]
+
+    var isEmpty: Bool {
+        direction == nil && orderType == nil && prices.isEmpty && confidences.isEmpty
+            && reasoning == nil && riskAssessment == nil
+            && keyFactors.isEmpty && watchPoints.isEmpty
+    }
+}
+
 /// Pure semantic projection of orchestration output. Presentation copy,
 /// formatting, color and accessibility are all owned by Views.
 enum AgentOutcomeProjection {
+    /// Structured replacement for the raw stage-2 JSON stream. Returns nil when
+    /// the run did not seal a readable result.
+    static func analysisResult(from outcome: AnalysisOutcome) -> AgentAnalysisResultModel? {
+        guard outcome.terminalStatus == .succeeded, outcome.errorMessage == nil else { return nil }
+
+        let decision = outcome.stage2?["decision"] ?? .null
+        let plan = outcome.referencePlan
+
+        var prices: [AgentResultPrice] = []
+        if let plan {
+            prices.append(.init(kind: .entry, value: plan.entry))
+            prices.append(.init(kind: .stopLoss, value: plan.stop))
+            prices.append(.init(kind: .takeProfit1, value: plan.takeProfit1))
+            if let second = plan.takeProfit2 {
+                prices.append(.init(kind: .takeProfit2, value: second))
+            }
+        }
+
+        var confidences: [AgentResultConfidence] = []
+        for (kind, valueKey, reasonKey) in [
+            (AgentResultConfidenceKind.diagnosis, "diagnosis_confidence", "diagnosis_confidence_reasoning"),
+            (AgentResultConfidenceKind.trade, "trade_confidence", "trade_confidence_reasoning"),
+        ] {
+            guard let value = decision[valueKey].doubleValue, value.isFinite else { continue }
+            confidences.append(.init(
+                kind: kind,
+                value: min(max(value, 0), 1),
+                reasoning: text(decision[reasonKey])
+            ))
+        }
+
+        let model = AgentAnalysisResultModel(
+            direction: plan?.direction,
+            orderType: plan?.orderType,
+            prices: prices,
+            confidences: confidences,
+            reasoning: text(decision["reasoning"]),
+            riskAssessment: text(decision["risk_assessment"]),
+            keyFactors: textList(decision["key_factors"]),
+            watchPoints: textList(decision["watch_points"])
+        )
+        return model.isEmpty ? nil : model
+    }
+
+    private static func text(_ value: JSONValue) -> String? {
+        guard let raw = value.stringValue else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func textList(_ value: JSONValue) -> [String] {
+        (value.arrayValue ?? []).compactMap { text($0) }
+    }
+
     static func noPlan(from outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
         // Only a successfully sealed program decision may produce a normal
         // No-Plan card. Core keeps `.terminalFailure` in a failed outcome for
@@ -255,16 +341,10 @@ enum AgentOutcomeProjection {
             }
         }
 
-        for kind in traceOverrides(url: outcome.recordURL) {
-            let item = AgentProgramRewrite(
-                field: .traceOverride,
-                auditFieldCode: kind,
-                before: "",
-                after: "",
-                reason: .traceRule(AgentProgramRewriteSemantic(kind: kind))
-            )
-            if seen.insert(item.id).inserted { items.append(item) }
-        }
+        // Trace-file `program_overrides` rows carry only an internal rule kind
+        // with no before/after, so they can only render as a contentless
+        // "program rule rewrite" line. They stay in the audit trace and never
+        // reach the card.
         return items
     }
 
@@ -284,17 +364,5 @@ enum AgentOutcomeProjection {
         }
         if let flag = value.boolValue { return flag ? "true" : "false" }
         return value.serialized()
-    }
-
-    private static func traceOverrides(url: URL?) -> [String] {
-        guard let url,
-              let text = try? String(contentsOf: url, encoding: .utf8),
-              let json = try? JSONValue.parse(text),
-              let rows = json["program_overrides"].arrayValue
-        else { return [] }
-        return rows.compactMap { row in
-            guard let kind = row["kind"].stringValue, !kind.isEmpty else { return nil }
-            return kind
-        }
     }
 }

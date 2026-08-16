@@ -390,7 +390,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(missingEndpoint.recovery, .settings)
     }
 
-    func testTraceOverrideDetailProjectsToClosedSemanticAndNeverProductCopy() throws {
+    func testTraceProgramOverridesNeverReachTheRewriteList() throws {
         let url = traceDirectory.appendingPathComponent("trace.json")
         let trace = """
         {"program_overrides":[
@@ -401,14 +401,27 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         var outcome = AnalysisOutcome()
         outcome.recordURL = url
 
-        let rewrites = AgentOutcomeProjection.rewrites(stage2Raw: nil, outcome: outcome)
+        // A trace override carries only an internal rule kind, so the card could
+        // only ever show a contentless "program rule rewrite" row. It stays in
+        // the audit trace file and is not projected into product copy at all.
+        XCTAssertTrue(AgentOutcomeProjection.rewrites(stage2Raw: nil, outcome: outcome).isEmpty)
+    }
+
+    func testFieldLevelRewritesStillProjectWithBeforeAndAfter() throws {
+        let raw = """
+        {"decision":{"entry_price":11.20,"stop_loss_price":10.80,"order_type":"限价单"}}
+        """
+        var outcome = AnalysisOutcome()
+        outcome.stage2 = try JSONValue.parse("""
+        {"decision":{"entry_price":11.15,"stop_loss_price":10.80,"order_type":"限价单"}}
+        """)
+
+        let rewrites = AgentOutcomeProjection.rewrites(stage2Raw: raw, outcome: outcome)
+        XCTAssertEqual(rewrites.map(\.field), [.entryPrice])
         let rewrite = try XCTUnwrap(rewrites.first)
-        XCTAssertEqual(rewrite.reason, .traceRule(.unknown))
-        XCTAssertEqual(
-            AgentNoPlanPresentation.rewriteReason(rewrite.reason),
-            String(localized: "程序规则改写")
-        )
-        XCTAssertFalse(AgentNoPlanPresentation.rewriteReason(rewrite.reason).contains("Stage1Normalizer"))
+        XCTAssertEqual(rewrite.before, "11.2")
+        XCTAssertEqual(rewrite.after, "11.15")
+        XCTAssertEqual(rewrite.reason, .entryBasisExtreme)
     }
 
     func testFollowUpFailuresExposeOnlyTypedAllowedRecoveryActions() throws {

@@ -65,6 +65,33 @@ enum AgentStage1DiagnosisPresentation {
         case .unknown: return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
     }
+
+    /// Bullish and bearish route through the user's configured gain/loss
+    /// convention, so a bullish diagnosis carries the same colour as a rising
+    /// quote. Neutral and unknown stay on the flat token and never fake a side.
+    static func directionValue(_ identity: AgentStage1Direction) -> Double? {
+        switch identity {
+        case .bullish: return 1
+        case .bearish: return -1
+        case .neutral, .unknown: return nil
+        }
+    }
+
+    static func directionColor(_ identity: AgentStage1Direction) -> Color {
+        UpDownColor.for_(directionValue(identity))
+    }
+
+    static func accessibilityLabel(_ model: AgentStage1DiagnosisModel, locale: Locale = .current) -> String {
+        var parts = [
+            AgentViewsSemanticLocalizer.localized("阶段一诊断结果", locale: locale),
+            AgentViewsSemanticLocalizer.localized("周期", locale: locale) + " " + cycle(model.cyclePosition, locale: locale),
+            AgentViewsSemanticLocalizer.localized("方向", locale: locale) + " " + direction(model.direction, locale: locale),
+        ]
+        if let phase = model.marketPhase {
+            parts.append(AgentViewsSemanticLocalizer.localized("阶段", locale: locale) + " " + self.phase(phase, locale: locale))
+        }
+        return parts.joined(separator: AgentViewsSemanticLocalizer.localized("，", locale: locale))
+    }
 }
 
 /// Owns cancellable work for a single visit to the analysis page.
@@ -190,9 +217,10 @@ struct AgentConversationView: View {
     @State private var runGeneration = 0
     @State private var pipelineProgress = AgentAnalysisPipelineProgress.fresh()
     @State private var deterministicSummary: AgentDeterministicSummary?
-    @State private var streamText = ""
     @State private var showsConclusion = false
     @State private var noPlan: AgentNoPlanSemanticModel?
+    @State private var analysisResult: AgentAnalysisResultModel?
+    @State private var isAnalysisStreaming = false
     @State private var diagnosis: AgentStage1DiagnosisModel?
     @State private var rewrites: [AgentProgramRewrite] = []
     @State private var stage2RawResponse: String?
@@ -256,17 +284,22 @@ struct AgentConversationView: View {
                             isExpanded: $basisExpanded
                         )
                     }
-                    if !streamText.isEmpty {
-                        Text(verbatim: streamText)
-                            .font(DesignTypography.text(.body, weight: .regular))
-                            .foregroundStyle(DesignTokens.fg)
+                    // Stage 2 streams a JSON contract, not prose. Showing the raw
+                    // tokens put an unreadable payload in the transcript, so the
+                    // live signal stays a progress line and the sealed result is
+                    // rendered as a structured card below.
+                    if isAnalysisStreaming {
+                        Text("正在生成分析结论")
+                            .font(DesignTypography.text(.callout, weight: .regular))
+                            .foregroundStyle(DesignTokens.fg2)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
-                            .accessibilityLabel(Text(verbatim: AgentMessageAccessibility.assistant(streamText, locale: locale)))
                             .accessibilityIdentifier("agent.conversation.stream")
                     }
                     if let diagnosis {
                         diagnosisBlock(diagnosis)
+                    }
+                    if let analysisResult {
+                        AgentAnalysisResultCard(model: analysisResult, market: security.market)
                     }
                     if let noPlan {
                         AgentNoPlanCard(model: noPlan)
@@ -398,35 +431,61 @@ struct AgentConversationView: View {
         AgentFollowUpSuggestion.allCases.filter { !askedSuggestionIDs.contains($0.id) }
     }
 
+    /// The diagnosis is the headline product answer, so it leads with a large
+    /// direction-coloured verdict rather than three equal-weight text lines.
     private func diagnosisBlock(_ model: AgentStage1DiagnosisModel) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let directionColor = AgentStage1DiagnosisPresentation.directionColor(model.direction)
+        return VStack(alignment: .leading, spacing: 10) {
             Text("阶段一诊断结果")
-                .font(DesignTypography.text(.callout, weight: .semibold))
-                .foregroundStyle(DesignTokens.fg2)
-            Text(verbatim: String(
-                format: AgentViewsSemanticLocalizer.localized("周期 %@", locale: locale), locale: locale,
-                AgentStage1DiagnosisPresentation.cycle(model.cyclePosition, locale: locale)
-            ))
-                .font(DesignTypography.number(.callout, weight: .medium))
+                .font(DesignTypography.text(.subheadline, weight: .semibold))
                 .foregroundStyle(DesignTokens.fg)
-            Text(verbatim: String(
-                format: AgentViewsSemanticLocalizer.localized("方向 %@", locale: locale), locale: locale,
-                AgentStage1DiagnosisPresentation.direction(model.direction, locale: locale)
-            ))
-                .font(DesignTypography.number(.callout, weight: .medium))
-                .foregroundStyle(DesignTokens.fg)
+
+            Text(verbatim: AgentStage1DiagnosisPresentation.direction(model.direction, locale: locale))
+                .font(DesignTypography.text(.title3, weight: .bold))
+                .foregroundStyle(directionColor)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("agent.conversation.diagnosis.direction")
+
+            AppHairlineDivider()
+
+            diagnosisRow(
+                "周期",
+                value: AgentStage1DiagnosisPresentation.cycle(model.cyclePosition, locale: locale),
+                identifier: "agent.conversation.diagnosis.cycle"
+            )
             if let phase = model.marketPhase {
-                Text(verbatim: String(
-                    format: AgentViewsSemanticLocalizer.localized("阶段 %@", locale: locale), locale: locale,
-                    AgentStage1DiagnosisPresentation.phase(phase, locale: locale)
-                ))
-                    .font(DesignTypography.number(.callout, weight: .medium))
-                    .foregroundStyle(DesignTokens.fg)
+                diagnosisRow(
+                    "阶段",
+                    value: AgentStage1DiagnosisPresentation.phase(phase, locale: locale),
+                    identifier: "agent.conversation.diagnosis.phase"
+                )
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("阶段一诊断结果"))
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DesignTokens.panel)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(directionColor.opacity(0.45), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: AgentStage1DiagnosisPresentation.accessibilityLabel(model, locale: locale)))
         .accessibilityIdentifier("agent.conversation.diagnosis")
+    }
+
+    private func diagnosisRow(_ label: LocalizedStringKey, value: String, identifier: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label)
+                .font(DesignTypography.text(.caption, weight: .regular))
+                .foregroundStyle(DesignTokens.fg2)
+            Spacer(minLength: 8)
+            Text(verbatim: value)
+                .font(DesignTypography.text(.callout, weight: .medium))
+                .foregroundStyle(DesignTokens.fg)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier(identifier)
     }
 
     private var rewriteBlock: some View {
@@ -482,9 +541,10 @@ struct AgentConversationView: View {
         runGeneration = generation
         pipelineProgress = .fresh()
         deterministicSummary = nil
-        streamText = ""
         showsConclusion = false
         noPlan = nil
+        analysisResult = nil
+        isAnalysisStreaming = false
         diagnosis = nil
         rewrites = []
         stage2RawResponse = nil
@@ -545,7 +605,10 @@ struct AgentConversationView: View {
                 Task { @MainActor in
                     guard generation == runGeneration,
                           lifecycle.accepts(token) else { return }
-                    streamText += chunk
+                    // Stage-2 tokens are JSON, not readable prose. They are used
+                    // only as a liveness signal for the progress line.
+                    _ = chunk
+                    isAnalysisStreaming = true
                 }
             },
             onRoundRecorded: { round in
@@ -631,11 +694,11 @@ struct AgentConversationView: View {
         guard generation == runGeneration else { return }
         switch event {
         case .stage2Started, .stage2Retry:
-            streamText = ""
+            isAnalysisStreaming = true
         case .cancelled:
             applyCancellation(generation: generation)
         case .stage1Failed, .stage2Failed, .insufficientData:
-            break
+            isAnalysisStreaming = false
         default:
             break
         }
@@ -658,6 +721,8 @@ struct AgentConversationView: View {
         } else {
             basisModel = nil
         }
+        isAnalysisStreaming = false
+        analysisResult = AgentAnalysisResultPresentation.result(from: outcome)
         diagnosis = AgentNoPlanPresentation.diagnosis(from: outcome)
         rewrites = AgentNoPlanPresentation.rewrites(
             stage2Raw: stage2RawResponse,
@@ -679,6 +744,8 @@ struct AgentConversationView: View {
         guard generation == runGeneration else { return }
         showsConclusion = false
         noPlan = nil
+        analysisResult = nil
+        isAnalysisStreaming = false
         retainedSnapshot = nil
         deterministicSummary = nil
         retainedOutcome = nil

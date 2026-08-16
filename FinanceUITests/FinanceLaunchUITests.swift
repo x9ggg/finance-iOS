@@ -1858,6 +1858,10 @@ final class FinanceLaunchUITests: XCTestCase {
         openPaperAgent(in: app)
         XCTAssertTrue(app.buttons["tab.paper"].waitForExistence(timeout: 3), "Code input must keep the custom tab bar")
         XCTAssertTrue(app.buttons["tab.home"].exists)
+        XCTAssertEqual(
+            app.tabBars.count, 0,
+            "The shell draws its own tab bar; the system bar must never be rendered underneath it"
+        )
 
         let shortcut = app.buttons["agent.code.shortcut.000001"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
@@ -1873,6 +1877,17 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.page"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["tab.home"].exists, "Conversation must hide tab.home")
         XCTAssertFalse(app.buttons["tab.paper"].exists, "Conversation must hide tab.paper")
+        XCTAssertEqual(
+            app.tabBars.count, 0,
+            "Removing the custom bar must not reveal a system tab bar behind it"
+        )
+        let composer = app.descendants(matching: .any)["agent.followup.composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 3))
+        let window = app.windows.firstMatch
+        XCTAssertEqual(
+            composer.frame.maxY, window.frame.maxY, accuracy: 1,
+            "The composer must own the bottom safe area with no leftover tab-bar band"
+        )
 
         app.buttons["navigation.back"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5))
@@ -2325,6 +2340,7 @@ final class FinanceLaunchUITests: XCTestCase {
             key.tap()
         }
     }
+
 
 }
 

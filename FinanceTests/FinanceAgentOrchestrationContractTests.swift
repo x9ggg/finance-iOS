@@ -394,6 +394,114 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         }
     }
 
+    // MARK: - Stage 2 structured result
+
+    private func sealedPlanOutcome() throws -> AnalysisOutcome {
+        var outcome = AnalysisOutcome()
+        outcome.terminalStatus = .succeeded
+        outcome.referencePlan = ReferenceTradingPlan(
+            orderType: .limit,
+            direction: .long,
+            entry: 11.234,
+            stop: 10.789,
+            takeProfit1: 12.345,
+            takeProfit2: 13.456
+        )
+        outcome.stage2 = try JSONValue.parse("""
+        {"decision":{
+          "reasoning":"突破最近高点。",
+          "risk_assessment":"按依据棒重算",
+          "diagnosis_confidence":0.55,
+          "diagnosis_confidence_reasoning":"通道完好。",
+          "trade_confidence":0.4,
+          "trade_confidence_reasoning":"等待突破。",
+          "key_factors":["高点","  "],
+          "watch_points":["失效"]
+        }}
+        """)
+        return outcome
+    }
+
+    func testStage2ResultProjectsSealedPlanAndNarrativeInsteadOfRawJSON() throws {
+        let outcome = try sealedPlanOutcome()
+        let result = try XCTUnwrap(AgentAnalysisResultPresentation.result(from: outcome))
+
+        XCTAssertEqual(result.direction, .long)
+        XCTAssertEqual(result.orderType, .limit)
+        XCTAssertEqual(result.prices.map(\.kind), [.entry, .stopLoss, .takeProfit1, .takeProfit2])
+        XCTAssertEqual(result.prices.map(\.value), [11.234, 10.789, 12.345, 13.456])
+        XCTAssertEqual(result.confidences.map(\.kind), [.diagnosis, .trade])
+        XCTAssertEqual(result.confidences.map(\.value), [0.55, 0.4])
+        XCTAssertEqual(result.confidences.first?.reasoning, "通道完好。")
+        XCTAssertEqual(result.reasoning, "突破最近高点。")
+        XCTAssertEqual(result.riskAssessment, "按依据棒重算")
+        // Blank list entries are dropped rather than rendered as empty chips.
+        XCTAssertEqual(result.keyFactors, ["高点"])
+        XCTAssertEqual(result.watchPoints, ["失效"])
+    }
+
+    func testStage2ResultCardCopyNeverContainsRawJSONPunctuation() throws {
+        let outcome = try sealedPlanOutcome()
+        let result = try XCTUnwrap(AgentAnalysisResultPresentation.result(from: outcome))
+        let spoken = AgentAnalysisResultPresentation.accessibilityLabel(
+            for: result, market: .sz, locale: Locale(identifier: "en")
+        )
+
+        for token in ["{", "}", "\"", "entry_price", "diagnosis_confidence", "next_bar_prediction"] {
+            XCTAssertFalse(spoken.contains(token), "Result copy must not leak raw JSON: \(token)")
+        }
+        XCTAssertTrue(spoken.contains("Long"))
+        XCTAssertTrue(spoken.contains("Limit order"))
+        // Prices are rendered through the shared Format path at market decimals.
+        XCTAssertTrue(spoken.contains("11.23"), spoken)
+    }
+
+    func testStage2ResultIsAbsentWithoutASealedRun() throws {
+        var failed = try sealedPlanOutcome()
+        failed.terminalStatus = .failed
+        XCTAssertNil(AgentAnalysisResultPresentation.result(from: failed))
+
+        var errored = try sealedPlanOutcome()
+        errored.errorMessage = "HTTP 500"
+        XCTAssertNil(AgentAnalysisResultPresentation.result(from: errored))
+
+        XCTAssertNil(AgentAnalysisResultPresentation.result(from: AnalysisOutcome()))
+    }
+
+    func testStage2ResultKeepsNarrativeWhenNoPlanSurvivedTheSafetyGate() throws {
+        var outcome = try sealedPlanOutcome()
+        outcome.referencePlan = nil
+        let result = try XCTUnwrap(AgentAnalysisResultPresentation.result(from: outcome))
+
+        XCTAssertNil(result.direction)
+        XCTAssertNil(result.orderType)
+        XCTAssertTrue(result.prices.isEmpty, "A vetoed plan must not surface prices")
+        XCTAssertEqual(result.reasoning, "突破最近高点。")
+    }
+
+    func testPlanAndDiagnosisDirectionsUseTheConfiguredGainLossRouting() {
+        // Long/bullish share the gain role, short/bearish the loss role, so the
+        // agent never contradicts the colour meaning used by quotes.
+        XCTAssertEqual(AgentAnalysisResultPresentation.directionValue(.long), 1)
+        XCTAssertEqual(AgentAnalysisResultPresentation.directionValue(.short), -1)
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.directionValue(.bullish), 1)
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.directionValue(.bearish), -1)
+        // Neutral and unknown stay flat instead of inventing a side.
+        XCTAssertNil(AgentStage1DiagnosisPresentation.directionValue(.neutral))
+        XCTAssertNil(AgentStage1DiagnosisPresentation.directionValue(.unknown))
+
+        for convention in GainLossConvention.allCases {
+            XCTAssertEqual(
+                convention.role(for: AgentAnalysisResultPresentation.directionValue(.long)),
+                convention.role(for: AgentStage1DiagnosisPresentation.directionValue(.bullish))
+            )
+            XCTAssertNotEqual(
+                convention.role(for: AgentAnalysisResultPresentation.directionValue(.long)),
+                convention.role(for: AgentAnalysisResultPresentation.directionValue(.short))
+            )
+        }
+    }
+
     func testTechnicalModelFailureUsesFailurePipelineInsteadOfNoPlanCard() throws {
         let rawMessages = [
             "HTTP 500: provider-secret-body",

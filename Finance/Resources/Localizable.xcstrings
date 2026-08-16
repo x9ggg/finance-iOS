@@ -7884,7 +7884,21 @@
     "请检查网络后重试追问；已发送的问题会保留。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Check the network and retry the follow-up; the sent question will be kept." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请检查网络后重试追问；已发送的问题会保留。" } } } },
     "请前往设置检查服务地址、API Key 或额度。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Settings to check the service address, API key, or quota." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请前往设置检查服务地址、API Key 或额度。" } } } },
     "请稍后重新提问。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Ask again later." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请稍后重新提问。" } } } },
-    "模型服务返回了无法恢复的错误 · HTTP %lld": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The model service returned an unrecoverable error · HTTP %lld" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型服务返回了无法恢复的错误 · HTTP %lld" } } } }
+    "模型服务返回了无法恢复的错误 · HTTP %lld": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The model service returned an unrecoverable error · HTTP %lld" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型服务返回了无法恢复的错误 · HTTP %lld" } } } },
+    "分析结论": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Analysis conclusion" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "分析结论" } } } },
+    "限价单": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Limit order" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "限价单" } } } },
+    "突破单": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Breakout order" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "突破单" } } } },
+    "不下单": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No order" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "不下单" } } } },
+    "诊断信心": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Diagnosis confidence" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断信心" } } } },
+    "交易信心": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Trade confidence" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "交易信心" } } } },
+    "理由": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Reasoning" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "理由" } } } },
+    "风险评估": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Risk assessment" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "风险评估" } } } },
+    "关键因素": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Key factors" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "关键因素" } } } },
+    "关注点": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Watch points" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "关注点" } } } },
+    "周期": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Cycle" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "周期" } } } },
+    "方向": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Direction" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "方向" } } } },
+    "阶段": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Phase" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "阶段" } } } },
+    "正在生成分析结论": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generating the analysis conclusion" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在生成分析结论" } } } }
   },
   "version": "1.0"
 }

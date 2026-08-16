@@ -410,15 +410,26 @@ final class ProductionReleaseGateTests: XCTestCase {
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
             encoding: .utf8
         )
+        // Streamed assistant prose lives in the follow-up transcript. The base
+        // analysis streams a JSON contract, which is presented as a structured
+        // result card instead of raw text.
+        let followUpBar = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
+            encoding: .utf8
+        )
         XCTAssertTrue(
-            conversation.contains("AgentMessageAccessibility.assistant(streamText, locale: locale)")
-                || conversation.contains("AgentMessageAccessibility.assistant(streamText)"),
-            "Agent conversation must use the locale-aware assistant accessibility call"
+            followUpBar.contains("AgentMessageAccessibility.assistant(streamingText, locale: locale)"),
+            "Streamed assistant text must use the locale-aware assistant accessibility call"
+        )
+        XCTAssertFalse(
+            conversation.contains("Text(verbatim: streamText)"),
+            "The stage-2 JSON contract must never be rendered as raw transcript text"
         )
         for marker in [
             ".dynamicTypeSize(.xSmall ... .accessibility5)",
             "agent.summary.quality-diagnostic",
             "agent.conversation.diagnosis",
+            "AgentAnalysisResultCard(model:",
             "agent.rewrite.list"
         ] {
             XCTAssertTrue(conversation.contains(marker), "Agent conversation missing accessible surface (marker)")
