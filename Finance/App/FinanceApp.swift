@@ -116,16 +116,11 @@ struct RootTabView: View {
                 TabView(selection: $selectedSection) {
                     ForEach(AppSection.allCases) { section in
                         sectionView(section)
-                            // The system bar must be hidden from *inside* each tab.
-                            // Applying it to the `TabView` targets an enclosing tab
-                            // bar instead, which leaves the floating system bar
-                            // drawn behind `AppTabBar` — visible as a stray pill on
-                            // any destination that hides the custom bar.
-                            .toolbar(.hidden, for: .tabBar)
                             .tag(section)
                     }
                 }
                 .environment(\.appSectionSelection, $selectedSection)
+                .toolbar(.hidden, for: .tabBar)
                 .frame(maxWidth: AppLayout.maximumColumnWidth)
                 .accessibilityIdentifier("app.column")
             } else {

@@ -1858,10 +1858,6 @@ final class FinanceLaunchUITests: XCTestCase {
         openPaperAgent(in: app)
         XCTAssertTrue(app.buttons["tab.paper"].waitForExistence(timeout: 3), "Code input must keep the custom tab bar")
         XCTAssertTrue(app.buttons["tab.home"].exists)
-        XCTAssertEqual(
-            app.tabBars.count, 0,
-            "The shell draws its own tab bar; the system bar must never be rendered underneath it"
-        )
 
         let shortcut = app.buttons["agent.code.shortcut.000001"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 4))
@@ -1879,7 +1875,8 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertFalse(app.buttons["tab.paper"].exists, "Conversation must hide tab.paper")
         XCTAssertEqual(
             app.tabBars.count, 0,
-            "Removing the custom bar must not reveal a system tab bar behind it"
+            "Removing the custom bar must also hide the system bar it normally covers, "
+                + "or its floating pill is left drawn alone"
         )
         let composer = app.descendants(matching: .any)["agent.followup.composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 3))
@@ -2332,6 +2329,7 @@ final class FinanceLaunchUITests: XCTestCase {
         capsule.tap()
         XCTAssertTrue(app.descendants(matching: .any)["agent.code.page"].waitForExistence(timeout: 5))
     }
+
 
     private func enterCode000001WithKeypad(in app: XCUIApplication) {
         for digit in ["0", "0", "0", "0", "0", "1"] {

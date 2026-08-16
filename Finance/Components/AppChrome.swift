@@ -317,6 +317,15 @@ private struct HidesAppTabBarModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The shell's `TabView` keeps the system tab bar: hidden behind the
+            // opaque `AppTabBar`, it is what supplies each tab's bottom safe
+            // area and blocks touches under the bar. A destination that removes
+            // `AppTabBar` must therefore hide the system bar as well, or the
+            // system's floating bar is left drawn on its own — a stray pill
+            // below the destination's own bottom chrome. `.toolbar(_:for:)`
+            // only reaches the bar when it is applied from inside the tab, as
+            // it is here, not on the `TabView` itself.
+            .toolbar(hidden ? .hidden : .automatic, for: .tabBar)
             .background {
                 Color.clear.preference(key: HidesAppTabBarPreference.self, value: hidden)
             }
