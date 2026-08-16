@@ -39,12 +39,9 @@ enum AgentNoPlanPresentation {
     ) -> String {
         let sourceLabel: String
         switch source {
-        case .dataQuality: sourceLabel = AgentViewsSemanticLocalizer.localized("来源：数据质量", locale: locale)
         case .stage1Gate: sourceLabel = AgentViewsSemanticLocalizer.localized("来源：阶段一闸门", locale: locale)
         case .stage2Safety: sourceLabel = AgentViewsSemanticLocalizer.localized("来源：阶段二安全闸门", locale: locale)
         case .analysisConflict: sourceLabel = AgentViewsSemanticLocalizer.localized("来源：分析冲突", locale: locale)
-        case .modelResult: sourceLabel = AgentViewsSemanticLocalizer.localized("来源：模型结论", locale: locale)
-        case .terminalFailure: sourceLabel = AgentViewsSemanticLocalizer.localized("来源：分析失败", locale: locale)
         }
         guard let machineCode, !machineCode.isEmpty else { return sourceLabel }
         return String(
@@ -59,18 +56,12 @@ enum AgentNoPlanPresentation {
         switch detail {
         case .stage1Gate:
             return AgentViewsSemanticLocalizer.localized("阶段一闸门结论为等待或未知，未调用第二阶段。", locale: locale)
-        case .dataUnavailable:
-            return safeFailureExplanation(
-                .init(reason: .noUsableBars, recovery: .none), locale: locale
-            )
         case .analysisConflict:
             return AgentViewsSemanticLocalizer.localized("已有参考计划，但终局标记不是成交。", locale: locale)
         case .immediateOpportunity:
             return AgentViewsSemanticLocalizer.localized("阶段二安全闸门否决了参考计划。", locale: locale)
         case .safetyVeto:
             return AgentViewsSemanticLocalizer.localized("阶段二安全闸门否决了参考计划。", locale: locale)
-        case .modelFailure(let failure), .terminalFailure(let failure):
-            return safeFailureExplanation(failure, locale: locale)
         }
     }
 
@@ -109,11 +100,20 @@ enum AgentNoPlanPresentation {
         }
     }
 
-    static func rewriteValue(_ value: String, field: AgentProgramRewriteField, locale: Locale = .current) -> String {
+    static func rewriteValue(
+        _ value: String,
+        field: AgentProgramRewriteField,
+        market: Market,
+        locale: Locale = .current
+    ) -> String {
         if value == "null" { return AgentViewsSemanticLocalizer.localized("不可用", locale: locale) }
         if value == "true" { return AgentViewsSemanticLocalizer.localized("是", locale: locale) }
         if value == "false" { return AgentViewsSemanticLocalizer.localized("否", locale: locale) }
         switch field {
+        case .entryPrice, .stopLossPrice, .takeProfitPrice, .takeProfitPrice2:
+            // Rewrite payloads carry raw provider numerics; prices reach the card
+            // through the shared `Format` path so market decimals stay consistent.
+            if let numeric = Double(value) { return Format.price(numeric, market: market) }
         case .orderDirection:
             if value == "long" { return AgentViewsSemanticLocalizer.localized("做多", locale: locale) }
             if value == "short" { return AgentViewsSemanticLocalizer.localized("做空", locale: locale) }
@@ -143,39 +143,6 @@ enum AgentNoPlanPresentation {
             return AgentViewsSemanticLocalizer.localized("未知", locale: locale)
         }
         return humanized
-    }
-
-    private static func safeFailureExplanation(_ semantic: AgentNoPlanFailureSemantic, locale: Locale) -> String {
-        let failure = AgentAnalysisFailure(
-            category: category(for: semantic.reason),
-            reason: semantic.reason,
-            recovery: semantic.recovery,
-            diagnostic: nil
-        )
-        return AgentAnalysisPipelinePresentation.failureReason(failure, locale: locale)
-            + "\n"
-            + AgentAnalysisPipelinePresentation.failureNextStep(failure, locale: locale)
-    }
-
-    private static func category(
-        for reason: AgentAnalysisFailureReason
-    ) -> AgentAnalysisFailureCategory {
-        switch reason {
-        case .missingModel, .missingEndpoint, .invalidEndpoint:
-            return .configuration
-        case .missingCredential, .authenticationRejected:
-            return .authentication
-        case .networkUnavailable, .requestTimedOut:
-            return .network
-        case .contractExhausted:
-            return .contract
-        case .noUsableBars, .unsupportedData:
-            return .unavailableData
-        case .quotaExhausted:
-            return .quota
-        case .tokenBudgetExhausted, .unexpected:
-            return .unrecoverable
-        }
     }
 }
 

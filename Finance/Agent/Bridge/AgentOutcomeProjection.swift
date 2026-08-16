@@ -1,41 +1,29 @@
 import Foundation
 
+/// The three product sources a No-Plan card can actually carry. Technical
+/// routing states (data quality, model conclusion, terminal failure) never
+/// reach this presentation — they belong to the failure pipeline — so they are
+/// deliberately absent instead of modelled and rejected downstream.
 enum AgentNoPlanProductSource: String, Sendable, Equatable {
-    case dataQuality
     case stage1Gate
     case stage2Safety
     case analysisConflict
-    case modelResult
-    case terminalFailure
 }
 
 /// Stable product/audit identifiers. These are intentionally separate from
 /// `NoPlanSource.rawValue`, whose Core spelling is an implementation detail.
 enum AgentNoPlanMachineCode: String, Sendable, Equatable {
-    case dataQuality = "agent.source.data-quality"
     case stage1Gate = "agent.source.stage1-gate"
     case stage2Safety = "agent.source.stage2-safety"
     case analysisConflict = "agent.source.analysis-conflict"
-    case modelResult = "agent.source.model-result"
-    case terminalFailure = "agent.source.terminal-failure"
     case inconsistency = "agent.source.plan-inconsistent"
 }
 
 enum AgentNoPlanDetail: Equatable, Sendable {
     case stage1Gate
-    case dataUnavailable
     case analysisConflict
     case immediateOpportunity
     case safetyVeto
-    case modelFailure(AgentNoPlanFailureSemantic)
-    case terminalFailure(AgentNoPlanFailureSemantic)
-}
-
-/// UI-safe failure facts. Provider bodies and validator messages remain in the
-/// orchestration audit path; only typed recovery semantics cross into Views.
-struct AgentNoPlanFailureSemantic: Equatable, Sendable {
-    var reason: AgentAnalysisFailureReason
-    var recovery: AgentAnalysisFailureRecovery
 }
 
 struct AgentNoPlanSemanticModel: Equatable, Sendable {

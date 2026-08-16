@@ -153,15 +153,13 @@ enum AgentBasisPresentation {
         switch cell.value {
         case .integer(let value): return String(value)
         case .number(let value):
-            return column == .volume
-                ? String(format: "%.0f", locale: locale, value)
-                : String(format: "%.4f", locale: locale, value)
+            return Format.ratio(value, decimals: column == .volume ? 0 : 4)
         case .optionalNumber(let value):
             guard let value else { return l("不可用") }
             let decimals = [.bodyRatio, .upperWickRatio, .lowerWickRatio, .closePosition,
                             .rangeAtrRatio, .overlapPrevious].contains(column) ? 3 : 4
-            return String(format: "%.*f", locale: locale, decimals, value)
-        case .percent(let value): return signed(value * 100, decimals: 2, locale: locale) + "%"
+            return Format.ratio(value, decimals: decimals)
+        case .percent(let value): return Format.percent(value * 100)
         case .timestamp(let value): return TimeFormat.epochForDisplay(value, short: true)
         case .boolean(let value): return l(value ? "是" : "否")
         case .semantic(let identity): return semanticText(identity, locale: locale)
@@ -173,36 +171,36 @@ enum AgentBasisPresentation {
         let l = { AgentViewsSemanticLocalizer.localized($0, locale: locale) }
         switch row.value {
         case .integer(let value): return String(value)
-        case .number(let value): return String(format: "%.2f", locale: locale, value)
+        case .number(let value): return Format.ratio(value)
         case .optionalNumber(let value):
             guard let value else { return l("不可用") }
             switch row.kind {
             case .rangeHigh, .rangeLow, .invalidationLong, .invalidationShort:
-                return price(value, locale: locale)
+                return price(value)
             case .rangeWidthAtr, .distanceHighAtr, .distanceLowAtr:
-                return String(format: l("%.3f×ATR"), locale: locale, value)
+                return String(format: l("%@×ATR"), locale: locale, Format.ratio(value, decimals: 3))
             case .pricePosition, .overlapMean10:
-                return String(format: "%.2f", locale: locale, value)
+                return Format.ratio(value)
             default:
-                return String(format: "%.3f", locale: locale, value)
+                return Format.ratio(value, decimals: 3)
             }
-        case .percent(let value): return String(format: "%.0f%%", locale: locale, value * 100)
+        case .percent(let value): return Format.ratio(value * 100, decimals: 0) + "%"
         case .boolean(let value): return l(value ? "是" : "否")
         case .semantic(let identity): return semanticText(identity, locale: locale)
         case .swings(let values):
             return values.isEmpty ? l("无") : values.map {
-                String(format: l("K%lld %@ %@"), locale: locale, Int64($0.sequence), semanticText($0.kind, locale: locale), price($0.price, locale: locale))
+                String(format: l("K%lld %@ %@"), locale: locale, Int64($0.sequence), semanticText($0.kind, locale: locale), price($0.price))
             }.joined(separator: l("，"))
         case .pullback(let depth, let bars):
             guard let depth else { return l("不可用") }
-            let base = String(format: l("%.3f×ATR"), locale: locale, depth)
+            let base = String(format: l("%@×ATR"), locale: locale, Format.ratio(depth, decimals: 3))
             guard let bars, bars != 0 else { return base }
             return base + String(format: l("，持续 %lld 棒"), locale: locale, Int64(bars))
         case .breakouts(let values):
             return values.isEmpty ? l("无") : values.map {
                 String(
                     format: l("%@ %@ %@，第 %lld 棒，区间 %@"), locale: locale,
-                    semanticText($0.event, locale: locale), semanticText($0.level, locale: locale), price($0.price, locale: locale),
+                    semanticText($0.event, locale: locale), semanticText($0.level, locale: locale), price($0.price),
                     Int64($0.triggerSequence), humanized($0.barRange, locale: locale)
                 )
             }.joined(separator: l("；"))
@@ -214,12 +212,12 @@ enum AgentBasisPresentation {
             guard let trigger = value.triggerSequence else { return base }
             return base + String(format: l("，最近触发第 %lld 棒"), locale: locale, Int64(trigger))
         case .prices(let values):
-            return values.isEmpty ? l("无") : values.map { price($0, locale: locale) }.joined(separator: l("，"))
+            return values.isEmpty ? l("无") : values.map { price($0) }.joined(separator: l("，"))
         case .measuredMoves(let values):
             return values.isEmpty ? l("无") : values.map {
                 String(
                     format: l("%@，高度 %@，目标 %@，区间 %@"), locale: locale,
-                    semanticText($0.kind, locale: locale), price($0.height, locale: locale), price($0.targetPrice, locale: locale), humanized($0.barRange, locale: locale)
+                    semanticText($0.kind, locale: locale), price($0.height), price($0.targetPrice), humanized($0.barRange, locale: locale)
                 )
             }.joined(separator: l("；"))
         case .timestamp:
@@ -318,13 +316,8 @@ enum AgentBasisPresentation {
         )
     }
 
-    private static func price(_ value: Double, locale: Locale = .current) -> String {
-        String(format: "%.4f", locale: locale, value)
-    }
-
-    private static func signed(_ value: Double, decimals: Int, locale: Locale = .current) -> String {
-        let body = String(format: "%.*f", locale: locale, decimals, value)
-        return value > 0 ? "+" + body : body
+    private static func price(_ value: Double) -> String {
+        Format.ratio(value, decimals: 4)
     }
 }
 

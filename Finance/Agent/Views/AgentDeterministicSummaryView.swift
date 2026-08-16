@@ -189,11 +189,11 @@ struct AgentDeterministicSummaryView: View {
         guard let value = metric.value else { return AgentViewsSemanticLocalizer.localized("不可用", locale: locale) }
         switch metric.kind {
         case .currentPrice, .ema20, .atr14, .rangeHigh, .rangeLow:
-            return String(format: "%" + "." + String(market.priceDecimals) + "f", locale: locale, value)
+            return Format.price(value, market: market)
         case .closePosition:
-            return String(format: "%+.2f%%", locale: locale, value * 100)
+            return Format.percent(value * 100)
         case .rangeWidthAtr, .distanceToHighAtr, .distanceToLowAtr:
-            return String(format: "%.2f", locale: locale, value)
+            return Format.ratio(value)
         }
     }
 }

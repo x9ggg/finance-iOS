@@ -345,11 +345,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     func testNoPlanSourceTitleFormatsEnglishMachineCode() {
         let title = AgentNoPlanPresentation.sourceTitle(
-            .modelResult,
-            machineCode: "model_result",
+            .stage2Safety,
+            machineCode: AgentNoPlanMachineCode.stage2Safety.rawValue,
             locale: Locale(identifier: "en")
         )
-        XCTAssertEqual(title, "Source: model conclusion · Code: model_result")
+        XCTAssertEqual(title, "Source: Stage-2 safety gate · Code: agent.source.stage2-safety")
     }
 
     func testStage1WaitNeverCallsStage2Client() async throws {
@@ -376,12 +376,11 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     func testNoPlanUserCopyNeverRendersNoPlanSourceRawTokens() {
         let cases: [(NoPlanSource, AgentNoPlanSemanticModel)] = [
-            (.modelResult, .init(productSource: .modelResult, machineCode: AgentNoPlanMachineCode.modelResult.rawValue, detail: .modelFailure(.init(reason: .unexpected, recovery: .none)))),
             (.programGate, .init(productSource: .stage1Gate, machineCode: AgentNoPlanMachineCode.stage1Gate.rawValue, detail: .stage1Gate)),
-            (.dataQuality, .init(productSource: .dataQuality, machineCode: AgentNoPlanMachineCode.dataQuality.rawValue, detail: .dataUnavailable)),
             (.analysisConflict, .init(productSource: .analysisConflict, machineCode: AgentNoPlanMachineCode.analysisConflict.rawValue, detail: .analysisConflict)),
-            (.terminalFailure, .init(productSource: .terminalFailure, machineCode: AgentNoPlanMachineCode.terminalFailure.rawValue, detail: .terminalFailure(.init(reason: .unexpected, recovery: .none)))),
             (.immediateOpportunity, .init(productSource: .stage2Safety, machineCode: AgentNoPlanMachineCode.stage2Safety.rawValue, detail: .safetyVeto)),
+            (.programGate, .init(productSource: .stage2Safety, machineCode: AgentNoPlanMachineCode.stage2Safety.rawValue, detail: .immediateOpportunity)),
+            (.analysisConflict, .init(productSource: .analysisConflict, machineCode: AgentNoPlanMachineCode.inconsistency.rawValue, detail: .analysisConflict)),
         ]
 
         for (source, model) in cases {
@@ -427,6 +426,25 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         successfulTerminalFailure.errorMessage = "HTTP 503: provider-secret-body"
         XCTAssertNil(AgentNoPlanPresentation.card(outcome: successfulTerminalFailure))
         XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: successfulTerminalFailure))
+
+        // Technical routing sources have no No-Plan product surface at all: the
+        // projection returns nil even on a clean successful outcome, which is
+        // why `AgentNoPlanProductSource` never models them.
+        for technical: NoPlanSource in [.dataQuality, .terminalFailure] {
+            var cleanTechnicalOutcome = AnalysisOutcome()
+            cleanTechnicalOutcome.terminalStatus = .succeeded
+            cleanTechnicalOutcome.noPlanSource = technical
+            XCTAssertNil(AgentNoPlanPresentation.card(outcome: cleanTechnicalOutcome))
+            XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: cleanTechnicalOutcome))
+        }
+
+        // `.modelResult` is an explicit model conclusion, not a No-Plan card;
+        // it keeps the conclusion badge instead.
+        var modelConclusion = AnalysisOutcome()
+        modelConclusion.terminalStatus = .succeeded
+        modelConclusion.noPlanSource = .modelResult
+        XCTAssertNil(AgentNoPlanPresentation.card(outcome: modelConclusion))
+        XCTAssertTrue(AgentNoPlanPresentation.showsConclusionBadge(outcome: modelConclusion))
     }
 
     func testStage1UnknownNeverCallsStage2Client() async throws {
@@ -489,8 +507,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertEqual(waitCard.productSource, .stage1Gate)
         XCTAssertEqual(safetyCard.productSource, .analysisConflict)
         XCTAssertNotEqual(waitCard.machineCode, safetyCard.machineCode)
-        XCTAssertNotEqual(waitCard.productSource, .dataQuality)
-        XCTAssertNotEqual(safetyCard.productSource, .dataQuality)
+        XCTAssertNotEqual(waitCard.productSource, safetyCard.productSource)
     }
 
     func testModelNoOrderRemainsConclusionNotNoPlanCard() async throws {

@@ -48,10 +48,9 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         XCTAssertEqual(failure.category, .unavailableData)
         XCTAssertEqual(failure.reason, .noUsableBars)
         XCTAssertEqual(failure.recovery, .none)
-        XCTAssertNotEqual(
-            AgentNoPlanPresentation.card(outcome: AnalysisOutcome())?.productSource,
-            .dataQuality
-        )
+        // Data-quality blocks stay in the failure pipeline; they have no No-Plan
+        // product surface at all, so the projection must yield no card.
+        XCTAssertNil(AgentNoPlanPresentation.card(outcome: AnalysisOutcome()))
         let last = try XCTUnwrap(collector.snapshots.last)
         XCTAssertEqual(last.status(for: .dailyKline).state, .failed)
         XCTAssertEqual(last.status(for: .stage1).state, .skipped)
@@ -88,10 +87,9 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         guard case .finished(_, let outcome) = result else {
             return XCTFail("expected finished analysis, got \(result)")
         }
-        XCTAssertNotEqual(
-            AgentNoPlanPresentation.card(outcome: outcome)?.productSource,
-            .dataQuality
-        )
+        // A non-blocking continuity gap must not be re-surfaced as a No-Plan
+        // card: the run reaches a model conclusion instead.
+        XCTAssertNil(AgentNoPlanPresentation.card(outcome: outcome))
         let last = try XCTUnwrap(collector.snapshots.last)
         XCTAssertTrue(last.diagnostics.contains(.continuityGap))
         XCTAssertEqual(last.status(for: .stage1).state, .completed)

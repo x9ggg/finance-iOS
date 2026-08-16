@@ -444,8 +444,8 @@ struct AgentConversationView: View {
                         Text(verbatim: String(
                             format: AgentViewsSemanticLocalizer.localized("字段 %@：%@ 改为 %@", locale: locale), locale: locale,
                             AgentNoPlanPresentation.rewriteField(item.field, locale: locale),
-                            AgentNoPlanPresentation.rewriteValue(item.before, field: item.field, locale: locale),
-                            AgentNoPlanPresentation.rewriteValue(item.after, field: item.field, locale: locale)
+                            AgentNoPlanPresentation.rewriteValue(item.before, field: item.field, market: security.market, locale: locale),
+                            AgentNoPlanPresentation.rewriteValue(item.after, field: item.field, market: security.market, locale: locale)
                         ))
                             .font(DesignTypography.number(.caption, weight: .medium))
                             .foregroundStyle(DesignTokens.fg)

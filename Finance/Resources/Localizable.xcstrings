@@ -7761,7 +7761,7 @@
     "请新建一次分析并减少本次模型上下文。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Start a new analysis with a smaller model context." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请新建一次分析并减少本次模型上下文。" } } } },
     "请稍后新建一次分析；若问题持续，请检查模型设置。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Start a new analysis later. If the issue continues, check the model settings." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请稍后新建一次分析；若问题持续，请检查模型设置。" } } } },
     "分析失败说明": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Analysis failure details" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "分析失败说明" } } } },
-    "%.3f×ATR": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%.3f×ATR" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "%.3f×ATR" } } } },
+    "%@×ATR": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%@×ATR" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@×ATR" } } } },
     "%@ %@ %@，第 %lld 棒，区间 %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%@ %@ %@, bar %lld, range %@" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ %@ %@，第 %lld 棒，区间 %@" } } } },
     "%@，高度 %@，目标 %@，区间 %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%@, height %@, target %@, range %@" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@，高度 %@，目标 %@，区间 %@" } } } },
     "%lld，候选 %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%lld, candidate %@" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "%lld，候选 %@" } } } },
@@ -7883,7 +7883,8 @@
     "追问服务返回了无法恢复的错误": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The follow-up service returned an unrecoverable error" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "追问服务返回了无法恢复的错误" } } } },
     "请检查网络后重试追问；已发送的问题会保留。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Check the network and retry the follow-up; the sent question will be kept." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请检查网络后重试追问；已发送的问题会保留。" } } } },
     "请前往设置检查服务地址、API Key 或额度。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Settings to check the service address, API key, or quota." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请前往设置检查服务地址、API Key 或额度。" } } } },
-    "请稍后重新提问。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Ask again later." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请稍后重新提问。" } } } }
+    "请稍后重新提问。": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Ask again later." } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "请稍后重新提问。" } } } },
+    "模型服务返回了无法恢复的错误 · HTTP %lld": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The model service returned an unrecoverable error · HTTP %lld" } }, "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型服务返回了无法恢复的错误 · HTTP %lld" } } } }
   },
   "version": "1.0"
 }
