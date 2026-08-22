@@ -1836,6 +1836,15 @@ final class FinanceLaunchUITests: XCTestCase {
         XCTAssertFalse(stage1Spoken.localizedCaseInsensitiveContains("Failed"))
         XCTAssertFalse(stage2Spoken.localizedCaseInsensitiveContains("Failed"))
 
+        // Below the model minimum, the run continues on available bars and
+        // the amber quality-diagnostic block must surface the continuation.
+        let quality = app.descendants(matching: .any)["agent.summary.quality-diagnostic"]
+        XCTAssertTrue(quality.waitForExistence(timeout: 5), "A continued run must disclose its data-quality diagnostics")
+        XCTAssertTrue(
+            quality.label.localizedCaseInsensitiveContains("12"),
+            "The quality disclosure must carry the closed-bar count: \(quality.label)"
+        )
+
         XCTAssertFalse(
             app.descendants(matching: .any)["agent.conversation.blocked"].exists,
             "Partial local analysis must not render a red technical-failure message"

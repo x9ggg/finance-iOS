@@ -38,3 +38,10 @@
 - 验收测试不再读取对话页 View 源码文本：`FinalAcceptanceTests` 的 chrome 标记登记条目删除（page/conclusion/blocked/diagnosis/stream 标识已由 UI 测试运行时真实查询覆盖，行为已由会话测试覆盖）。
 - 工作树 Localizable.xcstrings 的坏源码抽取产物（278 键 stale 标记 + 空 `'0'` 键）确认无真实翻译内容后恢复到 HEAD。
 - 测试证据（修复后全量）：`./Scripts/validate_release_gates.sh` PASS；`xcodebuild build` SUCCEEDED；`xcodebuild test`（iPhone 17 Pro，UDID 0B36D03F）全绿——FinanceTests 302/302（含改写后的会话进度门控采样测试与黄金对拍），FinanceUITests 54 例执行、0 失败、3 例条件跳过（Release/iPad/opt-in 公网专项，与 ACCEPTANCE.md 记载一致）。
+
+**2026-08-22 复审收口（agent，第二轮 /code-review 后）**
+
+复审确认 6 项发现中 5 项关闭，对两项残留的处置：
+
+- 覆盖缺口（删除源码门后 4 个 chrome 标记无人认领）→ 补运行时断言并记录映射：`agent.summary.quality-diagnostic` 在 sz.000019 部分本地旅程新增存在性 + 闭合根数断言（该旅程 12 根 < 模型下限 20 根，必然渲染继续分析披露块）；`.dynamicTypeSize(.xSmall ... .accessibility5)` 的可用性行为由既有 `testAgentAccessibilityTextSizeKeepsNoPlanAndBasisInsideWindow`（AccessibilityXXXL 启动、断言卡片不出窗）运行时覆盖；`agent.rewrite.list` 与结果卡由会话行为等价断言覆盖（`testStageTwoStreamIsALivenessFlagAndRawJSONStaysInsideTheSession` 断言改写内容、多个测试断言 `analysisResult` 内容）——即票面「改写为等价会话行为断言」的原文路径。
+- `outcome` 保留可读（有意决策，非遗漏）：三个合同测试文件共 23 处读点（KlineRouting 合同经 `XCTUnwrap(session.outcome)` 断言封存结果、本地完成路径以 `outcome == nil` 判别、追问 grounding 断言 `noPlanSource`/`runID`）；改为私有会迫使这些断言改走投影间接推断，与「覆盖不降」冲突。生产侧 View 不读它（已验证），内部 grounding 用途不受可见性影响。
