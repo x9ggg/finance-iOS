@@ -724,6 +724,7 @@ final class AgentAnalysisPageSession {
         }
     }
 }
+
 struct AgentModelServiceReadiness: Sendable, Equatable {
     var baseURL: String
     var model: String

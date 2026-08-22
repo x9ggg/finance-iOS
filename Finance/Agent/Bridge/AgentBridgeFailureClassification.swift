@@ -162,6 +162,8 @@ enum AgentBridgeSealedFailureClassification: Sendable, Equatable {
 
 /// Recovery disposition of a boundary already typed as failed — the sealed
 /// counterpart of `AgentBridgeFailureDisposition` without a cancelled case.
+/// `disposition(for:)` delegates here for every non-cancelled
+/// classification, so the HTTP status table has a single source.
 enum AgentBridgeSealedFailureDisposition: Sendable, Equatable {
     case contract
     case authentication
@@ -170,6 +172,26 @@ enum AgentBridgeSealedFailureDisposition: Sendable, Equatable {
     case quota
     case tokenBudget
     case unrecoverable
+
+    /// Widens to the full disposition.
+    var generalized: AgentBridgeFailureDisposition {
+        switch self {
+        case .contract:
+            return .contract
+        case .authentication:
+            return .authentication
+        case .configuration:
+            return .configuration
+        case .network(let reason):
+            return .network(reason)
+        case .quota:
+            return .quota
+        case .tokenBudget:
+            return .tokenBudget
+        case .unrecoverable:
+            return .unrecoverable
+        }
+    }
 }
 
 enum AgentBridgeFailureClassifier {
@@ -283,9 +305,9 @@ enum AgentBridgeFailureClassifier {
         return .unexpected(diagnostic: message)
     }
 
-    /// Disposition of a sealed classification. The HTTP status table mirrors
-    /// the http arm of `disposition(for:)`; both are locked by contract
-    /// tests, one through typed errors and one through sealed messages.
+    /// Disposition of a sealed classification. The single source of the HTTP
+    /// status table: `disposition(for:)` delegates here for every
+    /// non-cancelled classification.
     static func sealedDisposition(
         for classification: AgentBridgeSealedFailureClassification
     ) -> AgentBridgeSealedFailureDisposition {
@@ -326,33 +348,24 @@ enum AgentBridgeFailureClassifier {
         switch classification {
         case .cancelled:
             return .cancelled
-        case .contract:
-            return .contract
-        case .http(let status, _):
-            switch status {
-            case 401, 403:
-                return .authentication
-            case 404:
-                return .configuration
-            case 408:
-                return .network(.timedOut)
-            case 429, 500...599:
-                return .network(.unavailable)
-            default:
-                return .unrecoverable
-            }
-        case .quota:
-            return .quota
-        case .badURL:
-            return .configuration
-        case .transport:
-            return .network(.unavailable)
-        case .timeout:
-            return .network(.timedOut)
-        case .tokenBudget:
-            return .tokenBudget
-        case .allSources, .unexpected:
-            return .unrecoverable
+        case .contract(let diagnostic):
+            return sealedDisposition(for: .contract(diagnostic: diagnostic)).generalized
+        case .http(let status, let diagnostic):
+            return sealedDisposition(for: .http(status: status, diagnostic: diagnostic)).generalized
+        case .quota(let diagnostic):
+            return sealedDisposition(for: .quota(diagnostic: diagnostic)).generalized
+        case .badURL(let diagnostic):
+            return sealedDisposition(for: .badURL(diagnostic: diagnostic)).generalized
+        case .transport(let diagnostic):
+            return sealedDisposition(for: .transport(diagnostic: diagnostic)).generalized
+        case .timeout(let diagnostic):
+            return sealedDisposition(for: .timeout(diagnostic: diagnostic)).generalized
+        case .tokenBudget(let diagnostic):
+            return sealedDisposition(for: .tokenBudget(diagnostic: diagnostic)).generalized
+        case .allSources(let diagnostic):
+            return sealedDisposition(for: .allSources(diagnostic: diagnostic)).generalized
+        case .unexpected(let diagnostic):
+            return sealedDisposition(for: .unexpected(diagnostic: diagnostic)).generalized
         }
     }
 
@@ -387,8 +400,6 @@ enum AgentBridgeFailureClassifier {
             return .network
         case .allSources:
             return .allSources
-        case .cancelled:
-            return .cancelled
         default:
             return .unknown
         }
