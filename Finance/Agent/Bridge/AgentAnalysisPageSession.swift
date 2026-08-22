@@ -10,10 +10,11 @@ import Observation
 @MainActor @Observable
 final class AgentAnalysisPageSession {
     struct Dependencies: Sendable {
-        let load: @Sendable () async throws -> AgentSnapshotLoadResult
+        // In the live wiring every closure reads the main-actor settings
+        // store (load consults appSettings for the repository and
+        // data-source kind), and every caller lives on the main-actor session.
+        let load: @MainActor @Sendable () async throws -> AgentSnapshotLoadResult
         let makeClient: @MainActor @Sendable () -> any LLMStreamingClient
-        // The settings readers consult the main-actor settings store, and
-        // every caller lives on the main-actor session.
         let coreSettings: @MainActor @Sendable () -> AgentCoreSettings
         let providerKind: @MainActor @Sendable () -> ProviderKind
         let hasCredential: @MainActor @Sendable () -> Bool

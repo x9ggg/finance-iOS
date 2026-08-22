@@ -52,7 +52,7 @@
 
 - `Dependencies.live` 工厂落进 Bridge（承 `AgentFollowUpSessionFactory.live` 先例）：View 不再点名 `AgentSnapshotLoader.load` / `AgentStreamingClientFactory.make`，只把两个环境对象（`AppSettings` / `AgentSettingsStore`）交给 `.live`——ARCHITECTURE.md「界面层不得构造引擎传输客户端」的最后一步。随迁的类型级修正：`makeClient` / `coreSettings` / `providerKind` / `hasCredential` 闭包标为 `@MainActor @Sendable`（它们读取 `@MainActor AgentSettingsStore`，调用点全部在主线程会话内；此前 View 版本靠 View 协议的 `@MainActor(unsafe)` 容忍，现在由闭包类型承载）。
 - 死代码删除：`AgentAnalysisRetryBoundary.step`（全库零调用点；step→boundary 只保留会话 `retry(at:)` 的单一映射方向）。
-- 隔离不对称（有意决策，复审指出后记录）：`load` 闭包保持非隔离 `@Sendable`——其读取的 `appSettings.repository` / `dataSourceKind` 均为非隔离可访问成员（编译通过即证），再标 `@MainActor` 只会无谓收窄测试注入面；其余四个闭包读取 `@MainActor AgentSettingsStore` 的隔离成员，故标 `@MainActor @Sendable`。
+- 隔离不对称（有意决策，复审指出后记录；**该项理由经第四轮复核有误，见下条返工——`load` 已改标 `@MainActor @Sendable`**）：`load` 闭包保持非隔离 `@Sendable`——其读取的 `appSettings.repository` / `dataSourceKind` 均为非隔离可访问成员（编译通过即证），再标 `@MainActor` 只会无谓收窄测试注入面；其余四个闭包读取 `@MainActor AgentSettingsStore` 的隔离成员，故标 `@MainActor @Sendable`。
 
 票面偏差补记（此前未记录，评审指出后记录在案）：
 
@@ -61,3 +61,12 @@
 3. **故事 2 枚举之外的只读状态**：deterministicSummary / diagnosis / rewrites 与已记录的 outcome 一并暴露（deterministicSummary 有独立呈现卡；diagnosis / rewrites 是封口运行伴随内容，理由已记录于 02 票偏差）。
 
 测试证据：`xcodebuild build` SUCCEEDED（无新增警告）；FinanceTests 317/317 绿；`./Scripts/validate_release_gates.sh` PASS；UI 子集（搜索进入分析页全链路、basis 披露宽表、追问入口）3/3 绿——首跑遇 03 票已记录的模拟器 xctrunner「preflight Busy」启动故障（非断言失败），完整重启模拟器后通过。
+
+**2026-08-23 返工（agent，第四轮 /code-review 后）**
+
+第四轮两轴复审命中同一发现（两轴独立命中且经核实属实）：第三轮记录的 load 闭包隔离理由前提为假。返工收口：
+
+- 理由纠错：`AppSettings` 是 `@MainActor final class`（`Finance/Services/AppSettings.swift`），`repository` / `dataSourceKind` 均为 MainActor 隔离的计算成员——`repository` → `provider` 还会改写 `providerCache`（并可能走 UITEST fixture 分支），并非纯读取；「非隔离可访问成员（编译通过即证）」不成立——全工程 `SWIFT_VERSION = 5.0` 且未开严格并发，宽容编译恰恰掩盖了从非隔离 `@Sendable` 闭包读 MainActor 隔离状态的违规（Swift 6 下必炸）。
+- 代码修复（等价变换）：`load` 改标 `@MainActor @Sendable`，与四个兄弟闭包一致，隔离由类型承载；`Dependencies` 注释改为覆盖全部五个闭包。调用点唯一（会话 run 方法内，`@MainActor`），生产 `.live` 闭包体逐字不变；测试侧仅 `makeSession` helper 的参数显式类型随改，其余注入点均为闭包字面量自动协变——无行为变化、无测试改写。
+- 「无谓收窄测试注入面」一并撤销：五个闭包注入面现在一致地 MainActor，与既有四个闭包的测试实践相同。
+- 测试证据：`xcodebuild build` SUCCEEDED 无警告；FinanceTests 317/317 绿；`./Scripts/validate_release_gates.sh` PASS；UI 子集（搜索进入分析页、basis 披露宽表、追问入口）3/3 绿——首跑再次遇 03 票已记录的 xctrunner preflight Busy 启动故障（非断言失败），重启模拟器后通过。

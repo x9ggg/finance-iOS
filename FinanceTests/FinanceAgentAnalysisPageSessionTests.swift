@@ -576,7 +576,7 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
         snapshot: AnalysisSnapshot,
         client: any LLMStreamingClient,
         followUpFactory: AgentFollowUpSessionFactory? = nil,
-        load: (@Sendable () async throws -> AgentSnapshotLoadResult)? = nil
+        load: (@MainActor @Sendable () async throws -> AgentSnapshotLoadResult)? = nil
     ) -> AgentAnalysisPageSession {
         let core = coreSettings()
         let followUp = followUpFactory ?? unusedFollowUpFactory()
