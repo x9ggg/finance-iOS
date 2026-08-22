@@ -11,12 +11,46 @@ import Observation
 final class AgentAnalysisPageSession {
     struct Dependencies: Sendable {
         let load: @Sendable () async throws -> AgentSnapshotLoadResult
-        let makeClient: @Sendable () -> any LLMStreamingClient
-        let coreSettings: @Sendable () -> AgentCoreSettings
-        let providerKind: @Sendable () -> ProviderKind
-        let hasCredential: @Sendable () -> Bool
+        let makeClient: @MainActor @Sendable () -> any LLMStreamingClient
+        // The settings readers consult the main-actor settings store, and
+        // every caller lives on the main-actor session.
+        let coreSettings: @MainActor @Sendable () -> AgentCoreSettings
+        let providerKind: @MainActor @Sendable () -> ProviderKind
+        let hasCredential: @MainActor @Sendable () -> Bool
         var followUpSessionFactory: AgentFollowUpSessionFactory = .live
         var traceDirectory: URL? = AgentCorePaths.recordsPendingDir
+
+        /// Production wiring. Views hand over their environment objects so
+        /// no View names the snapshot loader or the streaming-client factory.
+        static func live(
+            security: SecurityID,
+            appSettings: AppSettings,
+            agentSettings: AgentSettingsStore
+        ) -> Dependencies {
+            Dependencies(
+                load: {
+                    try await AgentSnapshotLoader.load(
+                        security: security,
+                        repository: appSettings.repository,
+                        dataSourceKind: appSettings.dataSourceKind
+                    )
+                },
+                makeClient: {
+                    AgentStreamingClientFactory.make(
+                        providerKind: agentSettings.providerKind,
+                        security: security
+                    )
+                },
+                coreSettings: { agentSettings.coreSettings() },
+                providerKind: { agentSettings.providerKind },
+                hasCredential: {
+#if DEBUG
+                    if AgentUITestFixtures.isEnabled { return true }
+#endif
+                    return agentSettings.credentialStatus.exists
+                }
+            )
+        }
     }
 
     // MARK: Read-only state
@@ -725,6 +759,12 @@ final class AgentAnalysisPageSession {
     }
 }
 
+// MARK: - Settings readiness (folded in from the retired run-state file)
+
+/// Whether the saved model-service settings can start a run at all: a
+/// non-empty model, a valid endpoint and a stored credential. Lives in this
+/// file because its only callers are the session's run start and the
+/// settings-recovery gate below.
 struct AgentModelServiceReadiness: Sendable, Equatable {
     var baseURL: String
     var model: String

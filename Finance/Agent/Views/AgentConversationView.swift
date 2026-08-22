@@ -186,7 +186,11 @@ struct AgentConversationView: View {
             if session?.security != security {
                 session = AgentAnalysisPageSession(
                     security: security,
-                    dependencies: liveDependencies()
+                    dependencies: .live(
+                        security: security,
+                        appSettings: settings,
+                        agentSettings: agentSettings
+                    )
                 )
             }
             await session?.start()
@@ -476,35 +480,6 @@ struct AgentConversationView: View {
         session.sendFollowUp(
             text,
             suggestion: AgentFollowUpPresentation.matchingSuggestion(text, locale: locale)
-        )
-    }
-
-    private func liveDependencies() -> AgentAnalysisPageSession.Dependencies {
-        let security = security
-        let appSettings = settings
-        let agentSettings = agentSettings
-        return AgentAnalysisPageSession.Dependencies(
-            load: {
-                try await AgentSnapshotLoader.load(
-                    security: security,
-                    repository: appSettings.repository,
-                    dataSourceKind: appSettings.dataSourceKind
-                )
-            },
-            makeClient: {
-                AgentStreamingClientFactory.make(
-                    providerKind: agentSettings.providerKind,
-                    security: security
-                )
-            },
-            coreSettings: { agentSettings.coreSettings() },
-            providerKind: { agentSettings.providerKind },
-            hasCredential: {
-#if DEBUG
-                if AgentUITestFixtures.isEnabled { return true }
-#endif
-                return agentSettings.credentialStatus.exists
-            }
         )
     }
 }

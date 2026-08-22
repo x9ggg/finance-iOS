@@ -41,7 +41,22 @@
 
 **2026-08-22 复审收口（agent，第二轮 /code-review 后）**
 
+
 复审确认 6 项发现中 5 项关闭，对两项残留的处置：
 
 - 覆盖缺口（删除源码门后 4 个 chrome 标记无人认领）→ 补运行时断言并记录映射：`agent.summary.quality-diagnostic` 在 sz.000019 部分本地旅程新增存在性 + 闭合根数断言（该旅程 12 根 < 模型下限 20 根，必然渲染继续分析披露块）；`.dynamicTypeSize(.xSmall ... .accessibility5)` 的可用性行为由既有 `testAgentAccessibilityTextSizeKeepsNoPlanAndBasisInsideWindow`（AccessibilityXXXL 启动、断言卡片不出窗）运行时覆盖；`agent.rewrite.list` 与结果卡由会话行为等价断言覆盖（`testStageTwoStreamIsALivenessFlagAndRawJSONStaysInsideTheSession` 断言改写内容、多个测试断言 `analysisResult` 内容）——即票面「改写为等价会话行为断言」的原文路径。
 - `outcome` 保留可读（有意决策，非遗漏）：三个合同测试文件共 23 处读点（KlineRouting 合同经 `XCTUnwrap(session.outcome)` 断言封存结果、本地完成路径以 `outcome == nil` 判别、追问 grounding 断言 `noPlanSource`/`runID`）；改为私有会迫使这些断言改走投影间接推断，与「覆盖不降」冲突。生产侧 View 不读它（已验证），内部 grounding 用途不受可见性影响。
+**2026-08-23 复审修复与偏差补记（agent，第三轮 /code-review 后）**
+
+标准轴修复（等价变换）：
+
+- `Dependencies.live` 工厂落进 Bridge（承 `AgentFollowUpSessionFactory.live` 先例）：View 不再点名 `AgentSnapshotLoader.load` / `AgentStreamingClientFactory.make`，只把两个环境对象（`AppSettings` / `AgentSettingsStore`）交给 `.live`——ARCHITECTURE.md「界面层不得构造引擎传输客户端」的最后一步。随迁的类型级修正：`makeClient` / `coreSettings` / `providerKind` / `hasCredential` 闭包标为 `@MainActor @Sendable`（它们读取 `@MainActor AgentSettingsStore`，调用点全部在主线程会话内；此前 View 版本靠 View 协议的 `@MainActor(unsafe)` 容忍，现在由闭包类型承载）。
+- 死代码删除：`AgentAnalysisRetryBoundary.step`（全库零调用点；step→boundary 只保留会话 `retry(at:)` 的单一映射方向）。
+
+票面偏差补记（此前未记录，评审指出后记录在案）：
+
+1. **用户故事 5 的窄口径**：对话页 View 的源码断言已全部迁移为行为断言；`FinalAcceptanceTests` 对 `AgentFollowUpBar` / `AgentCodeInputView` / `AgentDeterministicSummaryView` 三个视图的既有源码门保留——三者不在本票改造范围（先于本 feature 存在），迁移归各自属主。
+2. **「唯一新接缝」超出点名对**：`Dependencies` 实注入七个闭包（spec 点名 load / makeClient，「等闭包」留有地）；coreSettings / providerKind / hasCredential / followUpSessionFactory / traceDirectory 均为构造注入，未新增其他接缝形态。
+3. **故事 2 枚举之外的只读状态**：deterministicSummary / diagnosis / rewrites 与已记录的 outcome 一并暴露（deterministicSummary 有独立呈现卡；diagnosis / rewrites 是封口运行伴随内容，理由已记录于 02 票偏差）。
+
+测试证据：`xcodebuild build` SUCCEEDED（无新增警告）；FinanceTests 317/317 绿；`./Scripts/validate_release_gates.sh` PASS；UI 子集（搜索进入分析页全链路、basis 披露宽表、追问入口）3/3 绿——首跑遇 03 票已记录的模拟器 xctrunner「preflight Busy」启动故障（非断言失败），完整重启模拟器后通过。

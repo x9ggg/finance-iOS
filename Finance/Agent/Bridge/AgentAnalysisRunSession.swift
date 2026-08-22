@@ -1,5 +1,11 @@
 import Foundation
 
+// Run-orchestration internals split from the retired run-state god file.
+// The file name carries the largest resident; the rest travel with it
+// because they exist only to serve the visit discipline — the retry
+// boundary and its retained artifacts, the stage-two retry client, and
+// the sealed analysis result.
+
 /// The boundary that owns a recoverable failure.  Keeping this typed in the
 /// Bridge prevents Views from guessing whether a retry needs Repository data
 /// or an already accepted model artifact.
@@ -8,15 +14,6 @@ enum AgentAnalysisRetryBoundary: String, Sendable, Equatable {
     case dailyKline
     case stage1
     case stage2
-
-    var step: AgentAnalysisPipelineStep {
-        switch self {
-        case .configuration: return .configuration
-        case .dailyKline: return .dailyKline
-        case .stage1: return .stage1
-        case .stage2: return .stage2
-        }
-    }
 
     var isRetryable: Bool { self != .configuration }
 }

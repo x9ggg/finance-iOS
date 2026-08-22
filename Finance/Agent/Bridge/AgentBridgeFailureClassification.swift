@@ -53,6 +53,33 @@ enum AgentBridgeFailureCause: Sendable, Equatable {
 }
 
 extension AgentBridgeFailureClassification {
+    /// Narrows to the sealed twin — the mirror of `generalized`. Cancellation
+    /// has no sealed representation; callers answer it before delegating.
+    var sealed: AgentBridgeSealedFailureClassification? {
+        switch self {
+        case .cancelled:
+            return nil
+        case .contract(let diagnostic):
+            return .contract(diagnostic: diagnostic)
+        case .http(let status, let diagnostic):
+            return .http(status: status, diagnostic: diagnostic)
+        case .quota(let diagnostic):
+            return .quota(diagnostic: diagnostic)
+        case .badURL(let diagnostic):
+            return .badURL(diagnostic: diagnostic)
+        case .transport(let diagnostic):
+            return .transport(diagnostic: diagnostic)
+        case .timeout(let diagnostic):
+            return .timeout(diagnostic: diagnostic)
+        case .tokenBudget(let diagnostic):
+            return .tokenBudget(diagnostic: diagnostic)
+        case .allSources(let diagnostic):
+            return .allSources(diagnostic: diagnostic)
+        case .unexpected(let diagnostic):
+            return .unexpected(diagnostic: diagnostic)
+        }
+    }
+
     var modelCause: AgentBridgeFailureCause? {
         switch self {
         case .contract:
@@ -345,28 +372,8 @@ enum AgentBridgeFailureClassifier {
     static func disposition(
         for classification: AgentBridgeFailureClassification
     ) -> AgentBridgeFailureDisposition {
-        switch classification {
-        case .cancelled:
-            return .cancelled
-        case .contract(let diagnostic):
-            return sealedDisposition(for: .contract(diagnostic: diagnostic)).generalized
-        case .http(let status, let diagnostic):
-            return sealedDisposition(for: .http(status: status, diagnostic: diagnostic)).generalized
-        case .quota(let diagnostic):
-            return sealedDisposition(for: .quota(diagnostic: diagnostic)).generalized
-        case .badURL(let diagnostic):
-            return sealedDisposition(for: .badURL(diagnostic: diagnostic)).generalized
-        case .transport(let diagnostic):
-            return sealedDisposition(for: .transport(diagnostic: diagnostic)).generalized
-        case .timeout(let diagnostic):
-            return sealedDisposition(for: .timeout(diagnostic: diagnostic)).generalized
-        case .tokenBudget(let diagnostic):
-            return sealedDisposition(for: .tokenBudget(diagnostic: diagnostic)).generalized
-        case .allSources(let diagnostic):
-            return sealedDisposition(for: .allSources(diagnostic: diagnostic)).generalized
-        case .unexpected(let diagnostic):
-            return sealedDisposition(for: .unexpected(diagnostic: diagnostic)).generalized
-        }
+        guard let sealed = classification.sealed else { return .cancelled }
+        return sealedDisposition(for: sealed).generalized
     }
 
     private static func httpStatus(in message: String) -> Int? {

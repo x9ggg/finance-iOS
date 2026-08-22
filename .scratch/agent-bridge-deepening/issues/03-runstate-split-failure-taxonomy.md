@@ -25,3 +25,11 @@
   - 「降为 Bridge internal」为约定级而非访问级：单 app target 下 Swift 无法表达模块内子可见性；以文件属主 + 头注释 + 消费侧 grep 审计落实。
   - 密封分类/处置两枚举与全量枚举的 case 列表（减 cancelled）需同步演进，`generalized` 拓宽与 `disposition` 委托已把唯一有逻辑的 HTTP 状态表收敛为单一源。
 - 测试证据：开工基线 FinanceTests 全绿；四步拆分与收敛、密封各提交点 FinanceTests 全绿。`./Scripts/validate_release_gates.sh` PASS；`xcodebuild build` SUCCEEDED；评审修复前全量 `xcodebuild test`（iPhone 17 Pro）：FinanceTests 310 例（309 + 新增 1）0 失败、FinanceUITests 54 例执行 0 失败 3 例条件跳过（与 ACCEPTANCE.md 记载一致）。评审修复（等价变换：状态表委托、不可达臂删除、空行）后复跑 FinanceTests 310 全绿 + 6 例分析与失败路径 UI 子集（管线五步、追问网络/认证/不可恢复三路径、外发载荷、空 K 线禁用追问）全绿；子集首跑遇模拟器 xctrunner「preflight Busy」启动故障（非断言失败），重启模拟器后复跑通过。收口：最终提交树（74dc6ee）再跑全量 `xcodebuild test`——FinanceUITests 54 例执行 0 失败 3 例条件跳过、单测全绿、无新增编译警告，验收标准 5 在最终树上闭环。
+
+**2026-08-23 复审修复（agent，第三轮 /code-review 后，等价变换）**
+
+- `disposition(for:)` 的九臂重复委托收敛：新增 `AgentBridgeFailureClassification.sealed` 收窄属性（`generalized` 拓宽的镜像，cancelled → nil），`disposition` 对非取消分类只做一次 `sealedDisposition(for:).generalized` 委托；逐 case 映射不变，行为等价。
+- 死代码删除：`AgentAnalysisRetryBoundary.step`（随拆分迁入但全库零调用点）。
+- 多类型文件的导航注释：`AgentAnalysisRunSession.swift` 文件头注明随拆分聚居的五个类型及理由；`AgentAnalysisPageSession.swift` 的 readiness 段加 MARK 与属主说明。
+- 测试证据：FinanceTests 317/317 绿（含 `testSealedFailureMessagesNeverReinterpretCancellation` 与处置合同）；发布门 PASS。
+
