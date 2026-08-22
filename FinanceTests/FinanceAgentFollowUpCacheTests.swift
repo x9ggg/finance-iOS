@@ -672,10 +672,6 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
         for step in AgentAnalysisPipelineStep.allCases {
             XCTAssertEqual(session.progress.status(for: step).state, .completed)
-            XCTAssertTrue(
-                session.progressTimeline.contains { $0.status(for: step).state == .inProgress },
-                "published timeline must pass \(step.rawValue) through inProgress"
-            )
         }
         XCTAssertEqual(counters.constructed, 1)
         XCTAssertEqual(client.callCount, 2)

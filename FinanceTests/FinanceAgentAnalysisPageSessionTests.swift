@@ -57,13 +57,73 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
 
     func testProgressPassesEachStepThroughInProgressToCompleted() async throws {
         let snapshot = try eligibleSnapshot()
-        let client = AgentReplayStreamingClient(replies: [
-            AgentScriptedLLMReply(content: validStage1JSON()),
-            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+        let loadEntry = AsyncSignal()
+        let loadGate = ReleaseGate()
+        let stageOneEntry = AsyncSignal()
+        let stageOneGate = ReleaseGate()
+        let stageTwoEntry = AsyncSignal()
+        let stageTwoGate = ReleaseGate()
+        let client = GatedStreamingClient([
+            GatedStreamingClient.Call(
+                reply: AgentScriptedLLMReply(content: validStage1JSON()),
+                entered: stageOneEntry,
+                gate: stageOneGate
+            ),
+            GatedStreamingClient.Call(
+                reply: AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
+                entered: stageTwoEntry,
+                gate: stageTwoGate
+            ),
         ])
-        let session = makeSession(snapshot: snapshot, client: client)
+        let session = makeSession(
+            snapshot: snapshot,
+            client: client,
+            load: {
+                await loadEntry.ping()
+                await loadGate.wait()
+                return .eligible(
+                    snapshot: snapshot,
+                    closedBarCount: snapshot.closedBars.count,
+                    diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
+                )
+            }
+        )
 
-        await session.start()
+        let run = Task { await session.start() }
+
+        // Parked inside the data load: configuration has completed and the
+        // daily-K-line step is published in flight.
+        await loadEntry.wait()
+        let dailyInFlight = await waitUntil {
+            session.progress.status(for: .dailyKline).state == .inProgress
+        }
+        XCTAssertTrue(dailyInFlight)
+        XCTAssertEqual(session.progress.status(for: .configuration).state, .completed)
+        XCTAssertEqual(session.progress.status(for: .localFeatures).state, .waiting)
+        await loadGate.open()
+
+        // Parked inside the Stage-One model call: local features have
+        // completed and Stage One is published in flight.
+        await stageOneEntry.wait()
+        let stageOneInFlight = await waitUntil {
+            session.progress.status(for: .stage1).state == .inProgress
+        }
+        XCTAssertTrue(stageOneInFlight)
+        XCTAssertEqual(session.progress.status(for: .localFeatures).state, .completed)
+        XCTAssertEqual(session.progress.status(for: .stage2).state, .waiting)
+        await stageOneGate.open()
+
+        // Parked inside the Stage-Two model call: Stage One has completed and
+        // Stage Two is published in flight.
+        await stageTwoEntry.wait()
+        let stageTwoInFlight = await waitUntil {
+            session.progress.status(for: .stage2).state == .inProgress
+        }
+        XCTAssertTrue(stageTwoInFlight)
+        XCTAssertEqual(session.progress.status(for: .stage1).state, .completed)
+        await stageTwoGate.open()
+
+        await run.value
         await settle()
 
         for step in AgentAnalysisPipelineStep.allCases {
@@ -71,10 +131,6 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
                 session.progress.status(for: step).state,
                 .completed,
                 "final progress must complete \(step.rawValue)"
-            )
-            XCTAssertTrue(
-                session.progressTimeline.contains { $0.status(for: step).state == .inProgress },
-                "published timeline must pass \(step.rawValue) through inProgress"
             )
         }
     }
@@ -316,7 +372,10 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
             .inProgress,
             "a replaced visit must not overwrite the current visit's progress"
         )
-        XCTAssertFalse(session.progressTimeline.contains { $0.status(for: .stage1).state == .failed })
+        XCTAssertNil(
+            session.activeFailure,
+            "a replaced visit's late failure must not surface anywhere in progress"
+        )
 
         await secondGate.open()
         await second.value
@@ -511,13 +570,14 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
     private func makeSession(
         snapshot: AnalysisSnapshot,
         client: any LLMStreamingClient,
-        followUpFactory: AgentFollowUpSessionFactory? = nil
+        followUpFactory: AgentFollowUpSessionFactory? = nil,
+        load: (@Sendable () async throws -> AgentSnapshotLoadResult)? = nil
     ) -> AgentAnalysisPageSession {
         let core = coreSettings()
         let followUp = followUpFactory ?? unusedFollowUpFactory()
         let traceDirectory = self.traceDirectory
         return AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
-            load: {
+            load: load ?? {
                 .eligible(
                     snapshot: snapshot,
                     closedBarCount: snapshot.closedBars.count,

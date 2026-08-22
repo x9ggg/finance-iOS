@@ -177,18 +177,12 @@ struct AgentConversationView: View {
         .accessibilitySortPriority(0)
         .accessibilityIdentifier("agent.conversation.page")
         .task(id: security.id) {
-<<<<<<< Updated upstream
-            // Every visit to the page starts a fresh analysis; the session
-            // and its injected dependencies are rebuilt for a new security.
-            basisExpanded = false
-=======
             // Every appearance of the page starts a fresh analysis; the
             // session and its injected dependencies are rebuilt for a new
             // security. A run-level restart also resets the disclosure and
             // the composer draft, matching the pre-session behavior.
             basisExpanded = false
             followUpDraft = ""
->>>>>>> Stashed changes
             if session?.security != security {
                 session = AgentAnalysisPageSession(
                     security: security,
@@ -198,7 +192,11 @@ struct AgentConversationView: View {
             await session?.start()
         }
         .onDisappear {
-            session?.pageDismissed()
+            // Leaving the page discards the session outright: the ticket's
+            // create-on-entry / drop-on-exit lifecycle. Cancelling first
+            // rejects late callbacks; a reappearing page builds a new session.
+            session?.cancel()
+            session = nil
         }
         .sheet(isPresented: $showsAgentSettings) {
             SmartAnalysisSettingsView()
@@ -206,142 +204,14 @@ struct AgentConversationView: View {
         }
         .onChange(of: showsAgentSettings) { _, isPresented in
             guard !isPresented else { return }
-<<<<<<< Updated upstream
-            Task { await session?.finishSettingsRecovery() }
-        }
-    }
-
-    private func transcript(
-        _ session: AgentAnalysisPageSession,
-        contentWidth: CGFloat
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            AgentAnalysisPipelineCard(
-                progress: session.progress,
-                modelName: agentSettings.model,
-                onRetry: { step in
-                    Task { await session.retry(at: step) }
-                },
-                onSettings: {
-                    session.beginSettingsRecovery(.baseAnalysis)
-                    showsAgentSettings = true
-                }
-            )
-            if let deterministicSummary = session.deterministicSummary {
-                AgentDeterministicSummaryView(summary: deterministicSummary, market: security.market)
-            }
-            if !session.progress.diagnostics.issues.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: AgentDataQualityPresentation.continuation(
-                        closedBarCount: session.progress.diagnostics.closedBarCount, locale: locale
-                    ))
-                    ForEach(session.progress.diagnostics.issueCodes, id: \.rawValue) { code in
-                        Text(verbatim: AgentDataQualityPresentation.issue(code, locale: locale))
-                    }
-                }
-                .font(DesignTypography.text(.caption, weight: .medium))
-                .foregroundStyle(DesignTokens.amber)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: AgentDataQualityPresentation.accessibilityLabel(
-                    session.progress.diagnostics, locale: locale
-                )))
-                .accessibilityIdentifier("agent.summary.quality-diagnostic")
-            }
-            if let basis = session.basis {
-                AgentBasisDisclosureView(
-                    model: basis,
-                    contentWidth: max(contentWidth - 32, 0),
-                    isExpanded: $basisExpanded
-                )
-            }
-            // Stage 2 streams a JSON contract, not prose. Showing the raw
-            // tokens put an unreadable payload in the transcript, so the
-            // live signal stays a progress line and the sealed result is
-            // rendered as a structured card below.
-            if session.isAnalysisStreaming {
-                Text("正在生成分析结论")
-                    .font(DesignTypography.text(.callout, weight: .regular))
-                    .foregroundStyle(DesignTokens.fg2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("agent.conversation.stream")
-            }
-            if let diagnosis = session.diagnosis {
-                diagnosisBlock(diagnosis)
-            }
-            if let analysisResult = session.analysisResult {
-                AgentAnalysisResultCard(model: analysisResult, market: security.market)
-            }
-            if let noPlan = session.noPlan {
-                AgentNoPlanCard(model: noPlan)
-            }
-            if !session.rewrites.isEmpty {
-                rewriteBlock(session.rewrites)
-            }
-            if let activeFailure = session.activeFailure {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: AgentAnalysisPipelinePresentation.failureReason(activeFailure, locale: locale))
-                        .font(DesignTypography.text(.body, weight: .semibold))
-                        .foregroundStyle(DesignTokens.amber)
-                    Text(verbatim: AgentAnalysisPipelinePresentation.failureNextStep(activeFailure, locale: locale))
-                        .font(DesignTypography.text(.callout, weight: .regular))
-                        .foregroundStyle(DesignTokens.fg2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(Text(verbatim: AgentAnalysisPipelinePresentation.failureAccessibilityLabel(activeFailure, locale: locale)))
-                    .accessibilityIdentifier("agent.conversation.blocked")
-            }
-            if session.showsConclusion {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(AgentReferencePlanCopy.planLabel)
-                        .font(DesignTypography.text(.callout, weight: .semibold))
-                        .foregroundStyle(DesignTokens.amber)
-                        .accessibilityIdentifier("agent.conversation.plan-label")
-                    Text(AgentReferencePlanCopy.disclaimer)
-                        .font(DesignTypography.text(.caption, weight: .medium))
-                        .foregroundStyle(DesignTokens.fg3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("agent.conversation.disclaimer")
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text("参考计划说明"))
-                .accessibilityIdentifier("agent.conversation.conclusion")
-            }
-            if session.showsFollowUp {
-                AgentFollowUpTranscript(
-                    turns: session.followUpTurns,
-                    streamingText: session.followUpStreaming,
-                    showsPeerNotice: session.showsPeerNotice,
-                    remainingSuggestions: session.remainingSuggestions,
-                    isStreaming: session.isFollowUpStreaming,
-                    onAsk: { suggestion in
-                        session.sendFollowUp(
-                            AgentFollowUpPresentation.text(suggestion, locale: locale),
-                            suggestion: suggestion
-                        )
-                    },
-                    onRetry: { turnID in
-                        session.retry(followUpTurn: turnID)
-                    },
-                    onSettings: {
-                        session.beginSettingsRecovery(.followUp)
-                        showsAgentSettings = true
-                    }
-                )
-=======
             Task {
                 let action = await session?.finishSettingsRecovery()
                 if action == .restartBaseAnalysis {
                     basisExpanded = false
                     followUpDraft = ""
                 }
->>>>>>> Stashed changes
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 16)
-        .frame(width: contentWidth, alignment: .leading)
     }
 
     private func transcript(
@@ -365,12 +235,12 @@ struct AgentConversationView: View {
             if let deterministicSummary = session.deterministicSummary {
                 AgentDeterministicSummaryView(summary: deterministicSummary, market: security.market)
             }
-            if !session.progress.diagnostics.issues.isEmpty {
+            if !session.diagnostics.issues.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: AgentDataQualityPresentation.continuation(
-                        closedBarCount: session.progress.diagnostics.closedBarCount, locale: locale
+                        closedBarCount: session.diagnostics.closedBarCount, locale: locale
                     ))
-                    ForEach(session.progress.diagnostics.issueCodes, id: \.rawValue) { code in
+                    ForEach(session.diagnostics.issueCodes, id: \.rawValue) { code in
                         Text(verbatim: AgentDataQualityPresentation.issue(code, locale: locale))
                     }
                 }
@@ -379,7 +249,7 @@ struct AgentConversationView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: AgentDataQualityPresentation.accessibilityLabel(
-                    session.progress.diagnostics, locale: locale
+                    session.diagnostics, locale: locale
                 )))
                 .accessibilityIdentifier("agent.summary.quality-diagnostic")
             }

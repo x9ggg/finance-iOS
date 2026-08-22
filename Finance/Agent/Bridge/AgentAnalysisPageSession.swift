@@ -1,23 +1,12 @@
 import Foundation
 import Observation
 
-<<<<<<< Updated upstream
 /// One visit to the analysis page. The session owns the run orchestration for
 /// the base analysis and its follow-ups: Views construct it with the data and
 /// model-client closures, drive it through start / retry / sendFollowUp /
 /// cancel, and render only its read-only state. Generation and cancellation
 /// discipline lives solely in the run-session actor; stage-two raw JSON and
 /// retained artifacts never cross the Bridge boundary.
-=======
-/// The analysis page's session. It owns the run orchestration for the base
-/// analysis and its follow-ups: Views construct it with the data and
-/// model-client closures, drive it through start / retry / sendFollowUp /
-/// cancel, and render only its read-only state. One session serves every
-/// appearance of the page for a security; each appearance begins a fresh
-/// visit. Generation and cancellation discipline lives solely in the
-/// run-session actor; stage-two raw JSON and retained artifacts never cross
-/// the Bridge boundary.
->>>>>>> Stashed changes
 @MainActor @Observable
 final class AgentAnalysisPageSession {
     struct Dependencies: Sendable {
@@ -28,34 +17,11 @@ final class AgentAnalysisPageSession {
         let hasCredential: @Sendable () -> Bool
         var followUpSessionFactory: AgentFollowUpSessionFactory = .live
         var traceDirectory: URL? = AgentCorePaths.recordsPendingDir
-<<<<<<< Updated upstream
-
-        init(
-            load: @escaping @Sendable () async throws -> AgentSnapshotLoadResult,
-            makeClient: @escaping @Sendable () -> any LLMStreamingClient,
-            coreSettings: @escaping @Sendable () -> AgentCoreSettings,
-            providerKind: @escaping @Sendable () -> ProviderKind,
-            hasCredential: @escaping @Sendable () -> Bool,
-            followUpSessionFactory: AgentFollowUpSessionFactory = .live,
-            traceDirectory: URL? = AgentCorePaths.recordsPendingDir
-        ) {
-            self.load = load
-            self.makeClient = makeClient
-            self.coreSettings = coreSettings
-            self.providerKind = providerKind
-            self.hasCredential = hasCredential
-            self.followUpSessionFactory = followUpSessionFactory
-            self.traceDirectory = traceDirectory
-        }
-=======
->>>>>>> Stashed changes
     }
 
     // MARK: Read-only state
 
     private(set) var progress: AgentAnalysisPipelineProgress = .fresh()
-    /// Every progress value the current base visit accepted, in order.
-    private(set) var progressTimeline: [AgentAnalysisPipelineProgress] = []
     private(set) var deterministicSummary: AgentDeterministicSummary?
     private(set) var analysisResult: AgentAnalysisResultModel?
     private(set) var noPlan: AgentNoPlanSemanticModel?
@@ -89,6 +55,12 @@ final class AgentAnalysisPageSession {
         AgentFollowUpSuggestion.allCases.filter { !askedSuggestions.contains($0) }
     }
 
+    /// The quality diagnostics of the current run, projected so Views never
+    /// walk into the pipeline progress structure.
+    var diagnostics: AgentKlineQualityDiagnostics {
+        progress.diagnostics
+    }
+
     /// The security this session was constructed for; a page that changes
     /// security must construct a fresh session.
     let security: SecurityID
@@ -117,15 +89,9 @@ final class AgentAnalysisPageSession {
         // after the reset below; the actor then retires the old task.
         currentBaseVisit?.token.cancel()
         resetForNewVisit(retainingArtifacts: retry != nil)
-<<<<<<< Updated upstream
-        guard let begun = await runSession.beginBaseVisit(operation: { [weak self] visit in
-            await self?.performAnalysis(visit: visit, retryArtifacts: retry)
-        }) else { return }
-=======
         let begun = await runSession.beginBaseVisit(operation: { [weak self] visit in
             await self?.performAnalysis(visit: visit, retryArtifacts: retry)
         })
->>>>>>> Stashed changes
         currentBaseVisit = begun.visit
         await begun.task.value
     }
@@ -180,22 +146,14 @@ final class AgentAnalysisPageSession {
         Task { await runSession.endPage() }
     }
 
-    func pageDismissed() {
-        cancel()
-    }
-
     func beginSettingsRecovery(_ intent: AgentSettingsRecoveryIntent) {
         settingsRecovery.begin(intent)
     }
 
-<<<<<<< Updated upstream
-    func finishSettingsRecovery() async {
-=======
     /// Runs the pending recovery decision and returns the action taken so
     /// the View can reset its own presentation state to match.
     @discardableResult
     func finishSettingsRecovery() async -> AgentSettingsRecoveryAction {
->>>>>>> Stashed changes
         let action = settingsRecovery.dismiss(
             settings: dependencies.coreSettings(),
             providerKind: dependencies.providerKind(),
@@ -209,27 +167,18 @@ final class AgentAnalysisPageSession {
         case .restartBaseAnalysis:
             await start()
         case .resumeFollowUp:
-<<<<<<< Updated upstream
-            // Follow-up recovery must not restart the base analysis. The
-            // next question constructs a chat from repaired settings.
-            retireFollowUpChatPreservingTranscript()
-            makeFailedFollowUpsRetryableAfterSettingsRepair()
-        }
-=======
             // Follow-up recovery must not restart the base analysis. The next
             // question constructs a chat from repaired settings.
             retireFollowUpChatPreservingTranscript()
             makeFailedFollowUpsRetryableAfterSettingsRepair()
         }
         return action
->>>>>>> Stashed changes
     }
 
     // MARK: Base analysis
 
     private func resetForNewVisit(retainingArtifacts: Bool) {
         progress = .fresh()
-        progressTimeline = []
         deterministicSummary = nil
         showsConclusion = false
         noPlan = nil
@@ -457,9 +406,6 @@ final class AgentAnalysisPageSession {
         visit: AgentAnalysisRunSession.Visit
     ) async {
         guard await runSession.isCurrentBase(visit) else { return }
-        if progressTimeline.last != next {
-            progressTimeline.append(next)
-        }
         progress = next
     }
 
@@ -478,7 +424,7 @@ final class AgentAnalysisPageSession {
     }
 
     private func apply(_ outcome: AnalysisOutcome) {
-        if outcome.terminalStatus?.rawValue == "cancelled" {
+        if outcome.terminalStatus == .cancelled {
             applyCancellation()
             return
         }
@@ -518,20 +464,13 @@ final class AgentAnalysisPageSession {
 
     // MARK: Follow-ups
 
-<<<<<<< Updated upstream
-=======
     /// Callers (`sendFollowUp` / `retry(followUpTurn:)`) have already applied
     /// the composer guards; this only owns turn bookkeeping and dispatch.
->>>>>>> Stashed changes
     private func dispatchFollowUp(
         _ trimmed: String,
         isPeer: Bool,
         existingTurnIndex: Int?
     ) {
-<<<<<<< Updated upstream
-        guard !trimmed.isEmpty, showsFollowUp, !isFollowUpStreaming else { return }
-=======
->>>>>>> Stashed changes
         currentFollowUpVisit?.token.cancel()
         followUpStreaming = ""
         isFollowUpStreaming = true
@@ -554,24 +493,15 @@ final class AgentAnalysisPageSession {
         let chat = existingOrNewFollowUpChat()
         Task { @MainActor [weak self] in
             guard let self else { return }
-<<<<<<< Updated upstream
-            guard let visit = await self.runSession.beginFollowUpVisit(operation: { [weak self] visit in
-=======
             let begun = await self.runSession.beginFollowUpVisit(operation: { [weak self] visit in
->>>>>>> Stashed changes
                 await self?.performFollowUp(
                     chat: chat,
                     text: trimmed,
                     turnIndex: turnIndex,
                     visit: visit
                 )
-<<<<<<< Updated upstream
-            }) else { return }
-            self.currentFollowUpVisit = visit
-=======
             })
             self.currentFollowUpVisit = begun.visit
->>>>>>> Stashed changes
         }
     }
 
@@ -688,11 +618,11 @@ final class AgentAnalysisPageSession {
             }
             return .failed(failure)
         case .finished(let closedBarCount, let outcome):
-            if outcome.terminalStatus?.rawValue == "cancelled" {
+            if outcome.terminalStatus == .cancelled {
                 box.mutate { $0.cancelInFlight() }
                 return .cancelled
             }
-            if outcome.terminalStatus?.rawValue == "failed" {
+            if outcome.terminalStatus == .failed {
                 let message = outcome.errorMessage ?? "analysis_failed"
                 let boundary: AgentAnalysisRetryBoundary = outcome.stage1 == nil ? .stage1 : .stage2
                 let failure = AgentAnalysisFailure.model(message, boundary: boundary)

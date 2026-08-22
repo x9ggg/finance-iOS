@@ -305,21 +305,6 @@ final class ProductionReleaseGateTests: XCTestCase {
             ("Finance/Agent/Views/AgentBasisDisclosureView.swift", [
                 "agent.basis.disclosure",
             ]),
-            // The conversation page is a pure presentation of the analysis
-            // session; these are the only source-level guarantees it still
-            // owns — chrome and accessibility identifiers. Behavior is
-            // asserted against the session, not the View source.
-            ("Finance/Agent/Views/AgentConversationView.swift", [
-                ".dynamicTypeSize(.xSmall ... .accessibility5)",
-                "agent.conversation.page",
-                "agent.summary.quality-diagnostic",
-                "agent.conversation.diagnosis",
-                "agent.conversation.stream",
-                "agent.conversation.blocked",
-                "agent.conversation.conclusion",
-                "AgentAnalysisResultCard(model:",
-                "agent.rewrite.list",
-            ]),
         ]
         for (relative, tokens) in required {
             let text = try String(

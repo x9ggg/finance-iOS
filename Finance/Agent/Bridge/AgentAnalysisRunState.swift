@@ -517,79 +517,16 @@ enum AgentConfigurationRecovery {
 /// Single owner of the analysis page's visit discipline: generations, cancel
 /// tokens and tasks for the base run and the follow-up stream. Beginning a
 /// visit retires the previous one, and only the current visit's callbacks
-<<<<<<< Updated upstream
-/// are accepted. The observable page session mirrors accepted state on the
-/// main actor and cancels visit tokens synchronously when it resets.
-=======
-/// are accepted. Ending the page rejects outstanding visits but keeps the
-/// session able to begin new ones, because a page that reappears starts a
-/// fresh visit on the same session. The observable page session mirrors
+/// are accepted. Ending the page rejects every outstanding visit and keeps
+/// the session able to begin new ones. The observable page session mirrors
 /// accepted state on the main actor and cancels visit tokens synchronously
 /// when it resets.
->>>>>>> Stashed changes
 actor AgentAnalysisRunSession {
     struct Visit: Sendable {
         let generation: Int
         let token: CancelToken
     }
 
-<<<<<<< Updated upstream
-    private var acceptingVisits = true
-    private var baseGeneration = 0
-    private var followUpGeneration = 0
-    private var baseTask: Task<Void, Never>?
-    private var baseToken: CancelToken?
-    private var followUpTask: Task<Void, Never>?
-    private var followUpToken: CancelToken?
-
-    /// Begins a base visit and runs `operation` for it on the main actor.
-    /// Returns nil once the page has ended: a discarded session accepts no
-    /// further visits.
-    func beginBaseVisit(
-        operation: @escaping @MainActor @Sendable (Visit) async -> Void
-    ) -> (visit: Visit, task: Task<Void, Never>)? {
-        guard acceptingVisits else { return nil }
-        retireBase()
-        baseGeneration += 1
-        let token = CancelToken()
-        baseToken = token
-        let visit = Visit(generation: baseGeneration, token: token)
-        let task = Task { @MainActor in await operation(visit) }
-        baseTask = task
-        return (visit, task)
-    }
-
-    func beginFollowUpVisit(
-        operation: @escaping @MainActor @Sendable (Visit) async -> Void
-    ) -> Visit? {
-        guard acceptingVisits else { return nil }
-        retireFollowUp()
-        followUpGeneration += 1
-        let token = CancelToken()
-        followUpToken = token
-        let visit = Visit(generation: followUpGeneration, token: token)
-        let task = Task { @MainActor in await operation(visit) }
-        followUpTask = task
-        return visit
-    }
-
-    func isCurrentBase(_ visit: Visit) -> Bool {
-        visit.generation == baseGeneration && !visit.token.isCancelled
-    }
-
-    func isCurrentFollowUp(_ visit: Visit) -> Bool {
-        visit.generation == followUpGeneration && !visit.token.isCancelled
-    }
-
-    /// Ends the page: rejects every outstanding visit and cancels in-flight
-    /// work so late callbacks cannot land in a discarded session.
-    func endPage() {
-        acceptingVisits = false
-        baseGeneration += 1
-        followUpGeneration += 1
-        retireBase()
-        retireFollowUp()
-=======
     /// One independently-numbered visit stream (base analysis, follow-ups).
     private struct Slot {
         var generation = 0
@@ -653,36 +590,16 @@ actor AgentAnalysisRunSession {
     }
 
     /// Ends the current page appearance: rejects every outstanding visit and
-    /// cancels in-flight work so late callbacks cannot land; a reappearing
-    /// page can still begin fresh visits.
+    /// cancels in-flight work so late callbacks cannot land; the session
+    /// stays able to begin fresh visits.
     func endPage() {
         base.reject()
         followUp.reject()
->>>>>>> Stashed changes
     }
 
     /// Cancels the in-flight follow-up stream without touching the base run.
     func cancelFollowUpVisits() {
-<<<<<<< Updated upstream
-        followUpGeneration += 1
-        retireFollowUp()
-    }
-
-    private func retireBase() {
-        baseToken?.cancel()
-        baseToken = nil
-        baseTask?.cancel()
-        baseTask = nil
-    }
-
-    private func retireFollowUp() {
-        followUpToken?.cancel()
-        followUpToken = nil
-        followUpTask?.cancel()
-        followUpTask = nil
-=======
         followUp.reject()
->>>>>>> Stashed changes
     }
 }
 

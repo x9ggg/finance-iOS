@@ -25,3 +25,16 @@
 - 评审（/code-review 两轴）后修复：`endPage` 永久闩锁导致同 security 重进页面白屏（改为可重入访问）；重试/设置恢复重启时 basisExpanded / followUpDraft 的复位回到 View；`finishSettingsRecovery` 返回动作供 View 复位；actor 双槽重复形状合并为 `Slot`；`Dependencies` 冗余显式 init 与 `dispatchFollowUp` 重复守卫删除。
 - 已知偏差（记录在案）：运行器调用点实为 11 处（票面写 7），全部迁移；`progressTimeline`（进度过往值）与 `outcome`（追问 grounding 所需）作为额外只读状态暴露——前者使原 onProgress 收集器断言可确定性迁移。
 - 测试证据：FinanceTests 302/302 绿（含黄金对拍与 FinalAcceptance/架构门）。FinanceUITests 54 例：分析与追问全链路（管线、结论、No-Plan、追问气泡/重试/设置恢复、basis 披露、可达性）在修复后构建上全绿；`testFollowUpJourneySendsFreeTextAndSuggestionSerially` 曾在全量跑中抖动一次、单独与后续重跑均绿（测试源码自带 iOS 26.5 timing workaround 注释）。`testThreeMarketSearchAddRefreshDetailAndDeleteJourney` 因模拟器内实时美股搜索持续失败（主机直连 Yahoo 正常、当日早些时候全量跑亦绿），已在改动前提交 33fb783 的工作树中以同样方式复现——与本票无关的环境故障，非回归。
+
+**2026-08-22 修复实施记录（agent，/code-review 两轴拦截后）**
+
+提交 0f9b5df 把一次失败的 `git stash pop` 冲突现场原样提交（三个生产文件共 21 处冲突块、双 `transcript` 定义、双取消设计并存，无法编译）。本次一致选取评审后修复（Stashed）一侧解决全部冲突，并关闭两轴评审的其余发现：
+
+- 冲突解决（Session/RunState/ConversationView 三文件）：`Slot` 化 actor（可重入访问、非可选 `begin*Visit` 返回）、`finishSettingsRecovery` 返回 `AgentSettingsRecoveryAction`、`Dependencies` 冗余 init 与 `dispatchFollowUp` 重复守卫删除、View 重试/设置恢复重启时复位 `basisExpanded`/`followUpDraft`；删除重复的上游侧 `transcript` 及其残尾。
+- 「离开即弃」落实：View `onDisappear` 改为 `cancel()` 后置空会话句柄，重进页面构建新会话（进入即创建、离开即弃的字面语义）；`pageDismissed()`（`cancel()` 的纯转发 Middle Man）删除，动作面收敛回票面四动作 + 设置恢复对。
+- `progressTimeline`（生产无读者、纯测试状态）删除：进度「经 in-flight 到 completed」改由门控采样断言——load 闭包门控处采样 dailyKline in flight，GatedStreamingClient 阶段一/二入口门控处采样对应步骤 in flight；陈旧访问测试的 timeline 断言改为 `activeFailure == nil` 等价断言；FollowUpCache 镜像 fixture 保留五步完成断言。
+- `terminalStatus?.rawValue == "cancelled"/"failed"` 字符串比较改为枚举 case 比较（`== .cancelled` / `== .failed`）。
+- View 的 `session.progress.diagnostics.*` 链式访问收敛到会话投影 `session.diagnostics`。
+- 验收测试不再读取对话页 View 源码文本：`FinalAcceptanceTests` 的 chrome 标记登记条目删除（page/conclusion/blocked/diagnosis/stream 标识已由 UI 测试运行时真实查询覆盖，行为已由会话测试覆盖）。
+- 工作树 Localizable.xcstrings 的坏源码抽取产物（278 键 stale 标记 + 空 `'0'` 键）确认无真实翻译内容后恢复到 HEAD。
+- 测试证据（修复后全量）：`./Scripts/validate_release_gates.sh` PASS；`xcodebuild build` SUCCEEDED；`xcodebuild test`（iPhone 17 Pro，UDID 0B36D03F）全绿——FinanceTests 302/302（含改写后的会话进度门控采样测试与黄金对拍），FinanceUITests 54 例执行、0 失败、3 例条件跳过（Release/iPad/opt-in 公网专项，与 ACCEPTANCE.md 记载一致）。
