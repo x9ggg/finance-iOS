@@ -52,6 +52,7 @@
 
 - `Dependencies.live` 工厂落进 Bridge（承 `AgentFollowUpSessionFactory.live` 先例）：View 不再点名 `AgentSnapshotLoader.load` / `AgentStreamingClientFactory.make`，只把两个环境对象（`AppSettings` / `AgentSettingsStore`）交给 `.live`——ARCHITECTURE.md「界面层不得构造引擎传输客户端」的最后一步。随迁的类型级修正：`makeClient` / `coreSettings` / `providerKind` / `hasCredential` 闭包标为 `@MainActor @Sendable`（它们读取 `@MainActor AgentSettingsStore`，调用点全部在主线程会话内；此前 View 版本靠 View 协议的 `@MainActor(unsafe)` 容忍，现在由闭包类型承载）。
 - 死代码删除：`AgentAnalysisRetryBoundary.step`（全库零调用点；step→boundary 只保留会话 `retry(at:)` 的单一映射方向）。
+- 隔离不对称（有意决策，复审指出后记录）：`load` 闭包保持非隔离 `@Sendable`——其读取的 `appSettings.repository` / `dataSourceKind` 均为非隔离可访问成员（编译通过即证），再标 `@MainActor` 只会无谓收窄测试注入面；其余四个闭包读取 `@MainActor AgentSettingsStore` 的隔离成员，故标 `@MainActor @Sendable`。
 
 票面偏差补记（此前未记录，评审指出后记录在案）：
 
