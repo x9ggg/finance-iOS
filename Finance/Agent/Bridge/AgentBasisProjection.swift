@@ -148,7 +148,7 @@ enum AgentBasisProjection {
         return AgentBasisDisclosureModel(
             kline: klineTable(frame),
             geometry: geometryTable(frame),
-            structure: structureRows(MarketFeatures.computeSimpleMarketFeatures(frame)),
+            structure: structureRows(AgentBasisCaliber.structureFeatures(for: frame)),
             programNodes: DecisionNodes.programGateNodes(frame).compactMap(traceNode(from:)),
             stage1Trace: nodes(from: outcome.stage1, keys: ["gate_trace"]),
             stage2Trace: nodes(from: outcome.stage2, keys: ["decision_trace", "gate_trace"])
@@ -182,7 +182,7 @@ enum AgentBasisProjection {
     }
 
     private static func geometryTable(_ frame: KlineFrame) -> AgentBasisTableModel {
-        let rows = KlineFeatures.computeKlineGeometryFeatures(frame).map { feature in
+        let rows = AgentBasisCaliber.disclosureGeometryRows(for: frame).map { feature in
             [
                 cell(.integer(feature.seq)),
                 cell(.semantic(identity(.barType, feature.barType))),
@@ -244,7 +244,7 @@ enum AgentBasisProjection {
             fact(.barbwireCandidate, .boolean(features.barbwireCandidate)),
             fact(.swingStructure, .semantic(identity(.swingStructure, features.swingStructure))),
             fact(.pivots, .swings(swings)),
-            fact(.pullback, .pullback(depthAtr: features.pullbackDepthAtr, bars: features.pullbackBars)),
+            AgentBasisCaliber.pullbackFact(from: features),
             fact(.breakoutEvents, .breakouts(breakouts)),
             fact(
                 .bullishCount,

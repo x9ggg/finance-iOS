@@ -76,6 +76,7 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 		FA0909000000000000000001 /* FinanceAgentBasisDisclosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0909000000000000000002 /* FinanceAgentBasisDisclosureTests.swift */; };
 		FA1001000000000000000001 /* FinanceAgentFollowUpCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */; };
 		FA1100000000000000000001 /* FinanceAgentDeterministicSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1100000000000000000002 /* FinanceAgentDeterministicSummaryTests.swift */; };
+		FA1200000000000000000001 /* FinanceAgentBasisCaliberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1200000000000000000002 /* FinanceAgentBasisCaliberTests.swift */; };
 		FA0202000000000000000003 /* finance-agent-golden.json in Resources */ = {isa = PBXBuildFile; fileRef = FA0202000000000000000004 /* finance-agent-golden.json */; };
 		FA020200000000000000000C /* prompts in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000A /* prompts */; };
 		FA020200000000000000000D /* prompts_internal in Resources */ = {isa = PBXBuildFile; fileRef = FA020200000000000000000B /* prompts_internal */; };
@@ -170,6 +171,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		FA0909000000000000000002 /* FinanceAgentBasisDisclosureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentBasisDisclosureTests.swift; sourceTree = "<group>"; };
 		FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentFollowUpCacheTests.swift; sourceTree = "<group>"; };
 		FA1100000000000000000002 /* FinanceAgentDeterministicSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentDeterministicSummaryTests.swift; sourceTree = "<group>"; };
+		FA1200000000000000000002 /* FinanceAgentBasisCaliberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentBasisCaliberTests.swift; sourceTree = "<group>"; };
 		FA0202000000000000000004 /* finance-agent-golden.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "finance-agent-golden.json"; sourceTree = "<group>"; };
 		FA020200000000000000000A /* prompts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts; sourceTree = "<group>"; };
 		FA020200000000000000000B /* prompts_internal */ = {isa = PBXFileReference; lastKnownFileType = folder; path = prompts_internal; sourceTree = "<group>"; };
@@ -376,6 +378,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */,
 				ABD01000000000000000000A2 /* FinanceAgentAnalysisPageSessionTests.swift */,
 				FA1100000000000000000002 /* FinanceAgentDeterministicSummaryTests.swift */,
+				FA1200000000000000000002 /* FinanceAgentBasisCaliberTests.swift */,
 				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
 				D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */,
 				B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */,
@@ -613,6 +616,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA1001000000000000000001 /* FinanceAgentFollowUpCacheTests.swift in Sources */,
 				ABD01000000000000000000A1 /* FinanceAgentAnalysisPageSessionTests.swift in Sources */,
 				FA1100000000000000000001 /* FinanceAgentDeterministicSummaryTests.swift in Sources */,
+				FA1200000000000000000001 /* FinanceAgentBasisCaliberTests.swift in Sources */,
 				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,
 				D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */,
 				B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */,

@@ -252,7 +252,7 @@ actor AgentFollowUpSession {
     private func composedUserContent(_ userText: String) -> String {
         var parts: [String] = []
         if let snapshot = sourceSnapshot, let identity = snapshotIdentity {
-            let table = KlineTableRenderer.renderKlineTable(snapshot.asKlineFrame())
+            let table = AgentBasisCaliber.modelKlineTable(for: snapshot)
             if !table.isEmpty {
                 parts.append("## 源 Analysis Snapshot K线数据（固定；Follow-up Event 禁止刷新行情）")
                 parts.append("")

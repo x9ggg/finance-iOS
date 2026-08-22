@@ -50,7 +50,7 @@ struct AgentDeterministicSummary: Equatable, Sendable {
     let tags: [AgentFeatureTag]
 
     static func make(snapshot: AnalysisSnapshot) -> AgentDeterministicSummary {
-        let bars = Array(snapshot.closedBars.prefix(40))
+        let bars = Array(snapshot.closedBars.prefix(AgentBasisCaliber.structureWindowBars))
         let summarySnapshot = AnalysisSnapshot(
             series: snapshot.series,
             closedBars: bars,
@@ -58,7 +58,7 @@ struct AgentDeterministicSummary: Equatable, Sendable {
             k1OpenTimeUTCMs: bars.first?.tsOpen ?? snapshot.k1OpenTimeUTCMs
         )
         let frame = summarySnapshot.asKlineFrame()
-        let features = MarketFeatures.computeSimpleMarketFeatures(frame, lookback: 40)
+        let features = AgentBasisCaliber.structureFeatures(for: frame)
         let metrics: [AgentSummaryMetric] = [
             .init(kind: .currentPrice, value: finite(frame.bars.first?.close)), .init(kind: .ema20, value: finite(frame.indicators.ema20.first)), .init(kind: .atr14, value: finite(frame.indicators.atr14.first)),
             .init(kind: .rangeHigh, value: finite(features.rangeHigh)), .init(kind: .rangeLow, value: finite(features.rangeLow)), .init(kind: .closePosition, value: finite(features.pricePosition)),
