@@ -48,9 +48,11 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         XCTAssertEqual(failure?.category, .unavailableData)
         XCTAssertEqual(failure?.reason, .noUsableBars)
         XCTAssertEqual(failure?.recovery, .some(.none))
-        // Data-quality blocks stay in the failure pipeline; they have no No-Plan
-        // product surface at all, so the projection must yield no card.
-        XCTAssertNil(AgentNoPlanPresentation.card(outcome: AnalysisOutcome()))
+        // Data-quality blocks stay in the failure pipeline; an empty outcome
+        // has no conclusion at all, let alone a No-Plan card.
+        XCTAssertNil(
+            AgentOutcomeProjection.conclusion(of: .finished(closedBarCount: 0, outcome: AnalysisOutcome()))
+        )
         XCTAssertEqual(session.progress.status(for: .dailyKline).state, .failed)
         XCTAssertEqual(session.progress.status(for: .stage1).state, .skipped)
         XCTAssertEqual(session.progress.status(for: .stage2).state, .skipped)
@@ -82,10 +84,10 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         )
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
-        let outcome = try XCTUnwrap(session.outcome)
+        XCTAssertNotNil(session.outcome)
         // A non-blocking continuity gap must not be re-surfaced as a No-Plan
-        // card: the run reaches a model conclusion instead.
-        XCTAssertNil(AgentNoPlanPresentation.card(outcome: outcome))
+        // card: the run reaches a badged model conclusion instead.
+        XCTAssertEqual(session.conclusion?.isBadged, true)
         XCTAssertTrue(session.progress.diagnostics.contains(.continuityGap))
         XCTAssertEqual(session.progress.status(for: .stage1).state, .completed)
     }
@@ -149,6 +151,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
         XCTAssertNil(session.outcome, "recovered sub-20 bars must complete locally")
+        XCTAssertEqual(session.conclusion, .locallyCompleted(closedBarCount: 18))
         XCTAssertEqual(candleCount(of: session), 18)
         XCTAssertNotNil(session.deterministicSummary)
         XCTAssertEqual(session.progress.status(for: .localFeatures).detail, .partial)
@@ -207,6 +210,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
         XCTAssertNil(session.outcome, "expected local completion")
+        XCTAssertEqual(session.conclusion, .locallyCompleted(closedBarCount: 19))
         XCTAssertEqual(candleCount(of: session), 19)
         XCTAssertNotNil(session.deterministicSummary)
         XCTAssertEqual(session.progress.status(for: .localFeatures).state, .completed)

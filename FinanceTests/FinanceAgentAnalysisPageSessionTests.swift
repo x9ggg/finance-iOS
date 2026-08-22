@@ -40,14 +40,16 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
 
         XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
         XCTAssertEqual(session.outcome?.noPlanSource, .modelResult)
-        XCTAssertTrue(session.showsConclusion)
-        XCTAssertNotNil(session.analysisResult)
-        XCTAssertEqual(session.analysisResult?.reasoning, "等待更清晰的结构。")
+        guard case .referencePlan(let result, let showsBadge) = session.conclusion else {
+            return XCTFail("an explicit model no-order must publish a badged reference-plan conclusion")
+        }
+        XCTAssertEqual(result?.reasoning, "等待更清晰的结构。")
+        XCTAssertNil(result?.direction, "a no-order carries no plan half")
+        XCTAssertTrue(showsBadge)
         XCTAssertNotNil(session.diagnosis)
         XCTAssertNotNil(session.deterministicSummary)
         XCTAssertNotNil(session.basis)
         XCTAssertTrue(session.rewrites.isEmpty)
-        XCTAssertNil(session.noPlan)
         XCTAssertNil(session.activeFailure)
         XCTAssertFalse(session.isAnalysisStreaming)
         XCTAssertTrue(session.showsFollowUp)
@@ -166,9 +168,12 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
         await run.value
 
         XCTAssertFalse(session.isAnalysisStreaming)
-        // The raw contract is observable only through the typed projection:
+        // The raw contract is observable only through the typed conclusion:
         // a structured result card and a typed program-rewrite diff.
-        XCTAssertEqual(session.analysisResult?.reasoning, "突破最近高点。")
+        guard case .referencePlan(let result, _)? = session.conclusion else {
+            return XCTFail("a sealed breakout must publish a reference-plan conclusion")
+        }
+        XCTAssertEqual(result?.reasoning, "突破最近高点。")
         let rewrite = try XCTUnwrap(session.rewrites.first { $0.field == .entryPrice })
         XCTAssertTrue(rewrite.before.contains("1.23"))
         XCTAssertEqual(rewrite.reason, .entryBasisExtreme)
@@ -213,7 +218,7 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
         XCTAssertEqual(loads.count, 1, "a model-boundary retry must not read the repository again")
         XCTAssertEqual(client.callCount, 3)
         XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
-        XCTAssertTrue(session.showsConclusion)
+        XCTAssertEqual(session.conclusion?.isBadged, true)
     }
 
     func testMissingConfigurationFailsBeforeLoadOrClient() async throws {
@@ -297,7 +302,7 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
 
         // retry — the base run seals a conclusion.
         await session.retry(at: .stage1)
-        let satisfied2 = await waitUntil { session.showsConclusion }
+        let satisfied2 = await waitUntil { session.conclusion?.isBadged == true }
         XCTAssertTrue(satisfied2)
         XCTAssertTrue(session.showsFollowUp)
 
@@ -419,7 +424,7 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
         XCTAssertTrue(lateChunkDelivered)
         XCTAssertEqual(session.progress, frozen, "late writes from a cancelled visit must not land")
         XCTAssertNil(session.activeFailure, "cancellation must not surface as a failure card")
-        XCTAssertNil(session.analysisResult)
+        XCTAssertNil(session.conclusion)
         XCTAssertNil(session.outcome)
         XCTAssertEqual(callCount, 2)
     }
@@ -461,7 +466,7 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
         let satisfied = await waitUntil { session.outcome?.terminalStatus?.rawValue == "succeeded" }
         XCTAssertTrue(satisfied)
         XCTAssertEqual(client.callCount, 2)
-        XCTAssertTrue(session.showsConclusion)
+        XCTAssertEqual(session.conclusion?.isBadged, true)
     }
 
     func testFollowUpSettingsRepairKeepsTranscriptAndMakesFailedTurnRetryable() async throws {

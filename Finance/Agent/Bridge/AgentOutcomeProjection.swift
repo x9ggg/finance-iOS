@@ -175,14 +175,65 @@ struct AgentAnalysisResultModel: Equatable, Sendable {
     }
 }
 
+/// The conclusion of one analysis run. One call answers "what did this run
+/// conclude?"; the mutual exclusion the View used to reconcile imperatively —
+/// a conclusion badge can never appear under a No-Plan card — is structural
+/// here. A No-Plan may still carry the sealed narrative half beside it: an
+/// analysis conflict keeps its readable plan output while the No-Plan decision
+/// wins.
+enum AgentAnalysisConclusion: Equatable, Sendable {
+    /// A model-sealed decision that is presentable as-is. `result` is nil when
+    /// the sealed decision carried nothing readable — the degenerate shape a
+    /// clean technical-routing outcome takes; it renders nothing and closes
+    /// follow-up, exactly as the pre-conclusion queries did. `showsBadge` says
+    /// whether the reference-plan disclosure applies.
+    case referencePlan(result: AgentAnalysisResultModel?, showsBadge: Bool)
+    /// A gate-decided No-Plan: stage-one wait/unknown, a safety-gate veto, or
+    /// an analysis conflict.
+    case noPlan(card: AgentNoPlanSemanticModel, result: AgentAnalysisResultModel?)
+    /// The run finished locally below the model's minimum closed-bar count;
+    /// the deterministic summary is the answer and there is no model decision.
+    case locallyCompleted(closedBarCount: Int)
+
+    /// Whether the conclusion-badge disclosure applies. Structural: only the
+    /// reference-plan branch can carry it — never a No-Plan or a local
+    /// completion — so consumers pattern-match this one fact instead of
+    /// re-deriving it from the sum's shape.
+    var isBadged: Bool {
+        if case .referencePlan(_, showsBadge: true) = self { return true }
+        return false
+    }
+}
+
 /// Pure semantic projection of orchestration output. Presentation copy,
 /// formatting, color and accessibility are all owned by Views.
 enum AgentOutcomeProjection {
-    /// Structured replacement for the raw stage-2 JSON stream. Returns nil when
-    /// the run did not seal a readable result.
-    static func analysisResult(from outcome: AnalysisOutcome) -> AgentAnalysisResultModel? {
-        guard outcome.terminalStatus == .succeeded, outcome.errorMessage == nil else { return nil }
+    /// The single conclusion projection. The success guard — a sealed,
+    /// error-free, succeeded run — lives here and nowhere else; every decision
+    /// branch below it is guard-free. Failed and cancelled runs have no
+    /// conclusion at all.
+    static func conclusion(of run: AgentAnalysisResult) -> AgentAnalysisConclusion? {
+        switch run {
+        case .failed, .cancelled:
+            return nil
+        case .locallyCompleted(let closedBarCount, _):
+            return .locallyCompleted(closedBarCount: closedBarCount)
+        case .finished(_, let outcome):
+            guard outcome.terminalStatus == .succeeded, outcome.errorMessage == nil else {
+                return nil
+            }
+            let result = analysisResult(from: outcome)
+            if let card = noPlanCard(from: outcome) {
+                return .noPlan(card: card, result: result)
+            }
+            return .referencePlan(result: result, showsBadge: showsConclusionBadge(outcome: outcome))
+        }
+    }
 
+    /// Structured replacement for the raw stage-2 JSON stream. Returns nil when
+    /// the sealed decision carried nothing readable. Only reached through
+    /// `conclusion(of:)`, which owns the success guard.
+    private static func analysisResult(from outcome: AnalysisOutcome) -> AgentAnalysisResultModel? {
         let decision = outcome.stage2?["decision"] ?? .null
         let plan = outcome.referencePlan
 
@@ -232,14 +283,11 @@ enum AgentOutcomeProjection {
         (value.arrayValue ?? []).compactMap { text($0) }
     }
 
-    static func noPlan(from outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
-        // Only a successfully sealed program decision may produce a normal
-        // No-Plan card. Core keeps `.terminalFailure` in a failed outcome for
-        // audit purposes, so checking the source alone would let a transport,
-        // validation, or contract failure leak into the decision presentation.
-        guard outcome.terminalStatus == .succeeded,
-              outcome.errorMessage == nil else { return nil }
-
+    /// Only a successfully sealed program decision may produce a No-Plan card;
+    /// `conclusion(of:)` owns that guard. Core keeps `.terminalFailure` in a
+    /// failed outcome for audit purposes, so the source filtering below must
+    /// never run on an unsealed run.
+    private static func noPlanCard(from outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
         if isInconsistentPlan(outcome) {
             return AgentNoPlanSemanticModel(
                 productSource: .analysisConflict,
@@ -288,15 +336,10 @@ enum AgentOutcomeProjection {
         }
     }
 
-    static func showsReferencePlan(outcome: AnalysisOutcome) -> Bool {
-        outcome.terminalStatus == .succeeded
-            && !isInconsistentPlan(outcome)
-            && outcome.hasReferenceTradingPlan
-    }
-
-    static func showsConclusionBadge(outcome: AnalysisOutcome) -> Bool {
-        guard outcome.terminalStatus == .succeeded, outcome.errorMessage == nil else { return false }
-        if noPlan(from: outcome) != nil { return false }
+    /// Whether the reference-plan disclosure badge applies. Guarded upstream
+    /// by `conclusion(of:)` and only consulted on the non-No-Plan branch, so
+    /// the badge can never coexist with a No-Plan card.
+    private static func showsConclusionBadge(outcome: AnalysisOutcome) -> Bool {
         if outcome.noPlanSource == .modelResult { return true }
         return outcome.noPlanSource == nil && outcome.hasReferenceTradingPlan
     }
@@ -348,21 +391,12 @@ enum AgentOutcomeProjection {
         return items
     }
 
-    static func isInconsistentPlan(_ outcome: AnalysisOutcome) -> Bool {
+    private static func isInconsistentPlan(_ outcome: AnalysisOutcome) -> Bool {
         guard outcome.hasReferenceTradingPlan || outcome.referencePlan != nil else { return false }
         return outcome.stage2?["terminal"]["outcome"].stringValue != "trade"
     }
 
     private static func auditValue(_ value: JSONValue) -> String {
-        if value.isNull { return "null" }
-        if let text = value.stringValue { return text }
-        if let number = value.doubleValue {
-            if number.isFinite, number == number.rounded(), abs(number) < 1e15 {
-                return String(Int(number))
-            }
-            return String(number)
-        }
-        if let flag = value.boolValue { return flag ? "true" : "false" }
-        return value.serialized()
+        AgentAuditValueText.render(value, null: "null")
     }
 }

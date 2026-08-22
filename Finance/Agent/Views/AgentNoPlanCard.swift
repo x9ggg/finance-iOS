@@ -6,32 +6,10 @@ enum AgentReferencePlanCopy {
         "本结论由程序规则与大模型共同生成，仅供参考，不构成投资建议，不可执行，与模拟盘账户无任何联动。"
 }
 
-/// View-owned adapter from semantic outcomes to localized product copy.
+/// View-owned localization of the No-Plan semantic model and the rewrite
+/// diff. Copy, formatting and accessibility live here; outcome-level
+/// projection is `AgentOutcomeProjection` in the Bridge.
 enum AgentNoPlanPresentation {
-    static func card(outcome: AnalysisOutcome) -> AgentNoPlanSemanticModel? {
-        AgentOutcomeProjection.noPlan(from: outcome)
-    }
-
-    static func showsReferencePlan(outcome: AnalysisOutcome) -> Bool {
-        AgentOutcomeProjection.showsReferencePlan(outcome: outcome)
-    }
-
-    static func showsConclusionBadge(outcome: AnalysisOutcome) -> Bool {
-        AgentOutcomeProjection.showsConclusionBadge(outcome: outcome)
-    }
-
-    static func diagnosis(from outcome: AnalysisOutcome) -> AgentStage1DiagnosisModel? {
-        AgentOutcomeProjection.diagnosis(from: outcome)
-    }
-
-    static func rewrites(stage2Raw: String?, outcome: AnalysisOutcome) -> [AgentProgramRewrite] {
-        AgentOutcomeProjection.rewrites(stage2Raw: stage2Raw, outcome: outcome)
-    }
-
-    static func isInconsistentPlan(_ outcome: AnalysisOutcome) -> Bool {
-        AgentOutcomeProjection.isInconsistentPlan(outcome)
-    }
-
     static func sourceTitle(
         _ source: AgentNoPlanProductSource,
         machineCode: String? = nil,
@@ -178,14 +156,10 @@ struct AgentNoPlanCard: View {
     }
 }
 
-/// View-owned adapter from the typed stage-2 result to localized product copy.
-/// The plan half is program-sealed; the narrative half is verbatim model output
-/// under the existing Chinese-only analysis contract.
+/// View-owned localization of the typed stage-2 result. The plan half is
+/// program-sealed; the narrative half is verbatim model output under the
+/// existing Chinese-only analysis contract.
 enum AgentAnalysisResultPresentation {
-    static func result(from outcome: AnalysisOutcome) -> AgentAnalysisResultModel? {
-        AgentOutcomeProjection.analysisResult(from: outcome)
-    }
-
     static func directionText(_ direction: ReferenceDirection, locale: Locale = .current) -> String {
         switch direction {
         case .long: return AgentViewsSemanticLocalizer.localized("做多", locale: locale)

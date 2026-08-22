@@ -321,15 +321,6 @@ enum AgentBasisProjection {
     }
 
     private static func auditText(_ value: JSONValue) -> String {
-        if let text = value.stringValue { return text }
-        if let number = value.doubleValue {
-            if number.isFinite, number == number.rounded(), abs(number) < 1e15 {
-                return String(Int(number))
-            }
-            return String(number)
-        }
-        if let flag = value.boolValue { return flag ? "true" : "false" }
-        if value.isNull { return "" }
-        return value.serialized()
+        AgentAuditValueText.render(value, null: "")
     }
 }

@@ -274,11 +274,16 @@ struct AgentConversationView: View {
             if let diagnosis = session.diagnosis {
                 diagnosisBlock(diagnosis)
             }
-            if let analysisResult = session.analysisResult {
-                AgentAnalysisResultCard(model: analysisResult, market: security.market)
-            }
-            if let noPlan = session.noPlan {
-                AgentNoPlanCard(model: noPlan)
+            // One query answers the run's conclusion; the card exclusivity the
+            // imperative `if let` chain used to maintain is structural here.
+            switch session.conclusion {
+            case .some(.referencePlan(let result, _)):
+                resultCard(result)
+            case .some(.noPlan(let card, let result)):
+                resultCard(result)
+                AgentNoPlanCard(model: card)
+            case .some(.locallyCompleted), .none:
+                EmptyView()
             }
             if !session.rewrites.isEmpty {
                 rewriteBlock(session.rewrites)
@@ -297,7 +302,10 @@ struct AgentConversationView: View {
                     .accessibilityLabel(Text(verbatim: AgentAnalysisPipelinePresentation.failureAccessibilityLabel(activeFailure, locale: locale)))
                     .accessibilityIdentifier("agent.conversation.blocked")
             }
-            if session.showsConclusion {
+            // The badge closes the transcript after the failure block; the
+            // conclusion sum type makes it structurally impossible under a
+            // No-Plan card or a local completion.
+            if let conclusion = session.conclusion, conclusion.isBadged {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(AgentReferencePlanCopy.planLabel)
                         .font(DesignTypography.text(.callout, weight: .semibold))
@@ -343,6 +351,15 @@ struct AgentConversationView: View {
 
     private var showsFollowUp: Bool {
         session?.showsFollowUp ?? false
+    }
+
+    /// The sealed result card renders for both conclusion branches that carry
+    /// a readable decision half.
+    @ViewBuilder
+    private func resultCard(_ result: AgentAnalysisResultModel?) -> some View {
+        if let result {
+            AgentAnalysisResultCard(model: result, market: security.market)
+        }
     }
 
     private var followUpComposerEnabled: Bool {

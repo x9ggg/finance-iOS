@@ -23,9 +23,11 @@ final class AgentAnalysisPageSession {
 
     private(set) var progress: AgentAnalysisPipelineProgress = .fresh()
     private(set) var deterministicSummary: AgentDeterministicSummary?
-    private(set) var analysisResult: AgentAnalysisResultModel?
-    private(set) var noPlan: AgentNoPlanSemanticModel?
-    private(set) var showsConclusion = false
+    /// The conclusion of the current run — one call answers the decision.
+    /// Nil while the run is in flight, failed, or cancelled. The stage-one
+    /// diagnosis and program rewrites are sealed-run companions, not decision
+    /// state, so they publish separately and stay visible on failed runs too.
+    private(set) var conclusion: AgentAnalysisConclusion?
     private(set) var isAnalysisStreaming = false
     private(set) var diagnosis: AgentStage1DiagnosisModel?
     private(set) var rewrites: [AgentProgramRewrite] = []
@@ -48,7 +50,15 @@ final class AgentAnalysisPageSession {
     }
 
     var showsFollowUp: Bool {
-        activeFailure == nil && (showsConclusion || noPlan != nil)
+        guard activeFailure == nil else { return false }
+        // Follow-ups ground on a model-sealed decision: a badged reference
+        // plan or a No-Plan. Local completion and in-flight runs stay closed.
+        switch conclusion {
+        case .referencePlan(_, showsBadge: true), .noPlan:
+            return true
+        case .referencePlan(_, false), .locallyCompleted, nil:
+            return false
+        }
     }
 
     var remainingSuggestions: [AgentFollowUpSuggestion] {
@@ -180,9 +190,7 @@ final class AgentAnalysisPageSession {
     private func resetForNewVisit(retainingArtifacts: Bool) {
         progress = .fresh()
         deterministicSummary = nil
-        showsConclusion = false
-        noPlan = nil
-        analysisResult = nil
+        conclusion = nil
         isAnalysisStreaming = false
         diagnosis = nil
         rewrites = []
@@ -205,6 +213,15 @@ final class AgentAnalysisPageSession {
             applyCancellation()
             return
         }
+        adopt(result)
+        retryArtifacts = nil
+    }
+
+    /// Applies a sealed run: one conclusion-projection call answers the
+    /// decision; the sealed companions (diagnosis, rewrites, basis, summary)
+    /// publish alongside whatever the decision turned out to be.
+    private func adopt(_ result: AgentAnalysisResult) {
+        conclusion = AgentOutcomeProjection.conclusion(of: result)
         switch result {
         case .failed:
             break
@@ -215,9 +232,7 @@ final class AgentAnalysisPageSession {
         case .locallyCompleted(_, let snapshot):
             retainedSnapshot = snapshot
             deterministicSummary = AgentDeterministicSummary.make(snapshot: snapshot)
-            noPlan = nil
         }
-        retryArtifacts = nil
     }
 
     private func computeAnalysis(
@@ -437,23 +452,12 @@ final class AgentAnalysisPageSession {
             basis = nil
         }
         isAnalysisStreaming = false
-        analysisResult = AgentOutcomeProjection.analysisResult(from: outcome)
         diagnosis = AgentOutcomeProjection.diagnosis(from: outcome)
         rewrites = AgentOutcomeProjection.rewrites(stage2Raw: stage2RawResponse, outcome: outcome)
-        if let card = AgentOutcomeProjection.noPlan(from: outcome) {
-            noPlan = card
-            showsConclusion = false
-            return
-        }
-        if AgentOutcomeProjection.showsConclusionBadge(outcome: outcome) {
-            showsConclusion = true
-        }
     }
 
     private func applyCancellation() {
-        showsConclusion = false
-        noPlan = nil
-        analysisResult = nil
+        conclusion = nil
         isAnalysisStreaming = false
         retainedSnapshot = nil
         deterministicSummary = nil

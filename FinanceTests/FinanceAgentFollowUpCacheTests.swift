@@ -552,7 +552,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             "direction": .string("bearish"),
             "market_phase": .string("trending"),
         ]))
-        let diagnosis = try XCTUnwrap(AgentNoPlanPresentation.diagnosis(from: outcome))
+        let diagnosis = try XCTUnwrap(AgentOutcomeProjection.diagnosis(from: outcome))
         XCTAssertEqual(diagnosis.cyclePosition, .normalChannel)
         XCTAssertEqual(diagnosis.direction, .bearish)
         XCTAssertEqual(diagnosis.marketPhase, .trending)
@@ -711,7 +711,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(loads.loads, 1)
         XCTAssertEqual(client.callCount, 3)
         XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
-        XCTAssertTrue(session.showsConclusion)
+        XCTAssertEqual(session.conclusion?.isBadged, true)
     }
 
     func testStageTwoRetrySuppliesRetainedStageOneOnceBeforeForwarding() async throws {
@@ -775,7 +775,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         )
         XCTAssertNil(session.activeFailure)
         XCTAssertNil(session.outcome)
-        XCTAssertNil(session.analysisResult)
+        XCTAssertNil(session.conclusion)
     }
 
     @MainActor

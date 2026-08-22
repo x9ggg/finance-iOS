@@ -367,11 +367,12 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertFalse(result.outcome.hasReferenceTradingPlan)
         XCTAssertFalse(result.eventNames.contains("stage2Retry"))
         XCTAssertNotNil(result.outcome.stage1)
-        let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
+        guard case .noPlan(let card, _)? = conclusion(of: result.outcome) else {
+            return XCTFail("stage-one wait must project a No-Plan conclusion")
+        }
         XCTAssertEqual(card.productSource, .stage1Gate)
         XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.stage1Gate.rawValue)
-        XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
-        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
+        XCTAssertNotNil(AgentOutcomeProjection.diagnosis(from: result.outcome))
     }
 
     func testNoPlanUserCopyNeverRendersNoPlanSourceRawTokens() {
@@ -399,6 +400,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
     private func sealedPlanOutcome() throws -> AnalysisOutcome {
         var outcome = AnalysisOutcome()
         outcome.terminalStatus = .succeeded
+        outcome.hasReferenceTradingPlan = true
         outcome.referencePlan = ReferenceTradingPlan(
             orderType: .limit,
             direction: .long,
@@ -417,14 +419,14 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
           "trade_confidence_reasoning":"等待突破。",
           "key_factors":["高点","  "],
           "watch_points":["失效"]
-        }}
+        },"terminal":{"outcome":"trade"}}
         """)
         return outcome
     }
 
     func testStage2ResultProjectsSealedPlanAndNarrativeInsteadOfRawJSON() throws {
         let outcome = try sealedPlanOutcome()
-        let result = try XCTUnwrap(AgentAnalysisResultPresentation.result(from: outcome))
+        let result = try XCTUnwrap(conclusionResult(of: outcome))
 
         XCTAssertEqual(result.direction, .long)
         XCTAssertEqual(result.orderType, .limit)
@@ -442,7 +444,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     func testStage2ResultCardCopyNeverContainsRawJSONPunctuation() throws {
         let outcome = try sealedPlanOutcome()
-        let result = try XCTUnwrap(AgentAnalysisResultPresentation.result(from: outcome))
+        let result = try XCTUnwrap(conclusionResult(of: outcome))
         let spoken = AgentAnalysisResultPresentation.accessibilityLabel(
             for: result, market: .sz, locale: Locale(identifier: "en")
         )
@@ -459,19 +461,19 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
     func testStage2ResultIsAbsentWithoutASealedRun() throws {
         var failed = try sealedPlanOutcome()
         failed.terminalStatus = .failed
-        XCTAssertNil(AgentAnalysisResultPresentation.result(from: failed))
+        XCTAssertNil(conclusion(of: failed))
 
         var errored = try sealedPlanOutcome()
         errored.errorMessage = "HTTP 500"
-        XCTAssertNil(AgentAnalysisResultPresentation.result(from: errored))
+        XCTAssertNil(conclusion(of: errored))
 
-        XCTAssertNil(AgentAnalysisResultPresentation.result(from: AnalysisOutcome()))
+        XCTAssertNil(conclusion(of: AnalysisOutcome()))
     }
 
     func testStage2ResultKeepsNarrativeWhenNoPlanSurvivedTheSafetyGate() throws {
         var outcome = try sealedPlanOutcome()
         outcome.referencePlan = nil
-        let result = try XCTUnwrap(AgentAnalysisResultPresentation.result(from: outcome))
+        let result = try XCTUnwrap(conclusionResult(of: outcome))
 
         XCTAssertNil(result.direction)
         XCTAssertNil(result.orderType)
@@ -514,7 +516,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
             outcome.noPlanSource = .terminalFailure
             outcome.errorMessage = raw
 
-            XCTAssertNil(AgentNoPlanPresentation.card(outcome: outcome))
+            XCTAssertNil(conclusion(of: outcome))
             let failure = AgentAnalysisFailure.model(raw, boundary: .stage2)
             XCTAssertEqual(failure.recovery, .retry(.stage2))
             XCTAssertFalse(AgentAnalysisPipelinePresentation.failureAccessibilityLabel(failure).contains(raw))
@@ -525,25 +527,27 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         failedGateOutcome.terminalStatus = .failed
         failedGateOutcome.noPlanSource = .programGate
         failedGateOutcome.errorMessage = "字段值/一致性错误：stage2"
-        XCTAssertNil(AgentNoPlanPresentation.card(outcome: failedGateOutcome))
-        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: failedGateOutcome))
+        XCTAssertNil(conclusion(of: failedGateOutcome))
 
         var successfulTerminalFailure = AnalysisOutcome()
         successfulTerminalFailure.terminalStatus = .succeeded
         successfulTerminalFailure.noPlanSource = .terminalFailure
         successfulTerminalFailure.errorMessage = "HTTP 503: provider-secret-body"
-        XCTAssertNil(AgentNoPlanPresentation.card(outcome: successfulTerminalFailure))
-        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: successfulTerminalFailure))
+        XCTAssertNil(conclusion(of: successfulTerminalFailure))
 
-        // Technical routing sources have no No-Plan product surface at all: the
-        // projection returns nil even on a clean successful outcome, which is
-        // why `AgentNoPlanProductSource` never models them.
+        // Technical routing sources have no No-Plan product surface at all:
+        // even on a clean successful outcome they project a badgeless,
+        // contentless branch, which is why `AgentNoPlanProductSource` never
+        // models them.
         for technical: NoPlanSource in [.dataQuality, .terminalFailure] {
             var cleanTechnicalOutcome = AnalysisOutcome()
             cleanTechnicalOutcome.terminalStatus = .succeeded
             cleanTechnicalOutcome.noPlanSource = technical
-            XCTAssertNil(AgentNoPlanPresentation.card(outcome: cleanTechnicalOutcome))
-            XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: cleanTechnicalOutcome))
+            guard case .referencePlan(let result, let showsBadge)? = conclusion(of: cleanTechnicalOutcome) else {
+                return XCTFail("technical source \(technical) must not project a No-Plan card")
+            }
+            XCTAssertNil(result)
+            XCTAssertFalse(showsBadge)
         }
 
         // `.modelResult` is an explicit model conclusion, not a No-Plan card;
@@ -551,8 +555,10 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         var modelConclusion = AnalysisOutcome()
         modelConclusion.terminalStatus = .succeeded
         modelConclusion.noPlanSource = .modelResult
-        XCTAssertNil(AgentNoPlanPresentation.card(outcome: modelConclusion))
-        XCTAssertTrue(AgentNoPlanPresentation.showsConclusionBadge(outcome: modelConclusion))
+        guard case .referencePlan(_, let showsBadge)? = conclusion(of: modelConclusion) else {
+            return XCTFail("an explicit model conclusion must stay out of the No-Plan branch")
+        }
+        XCTAssertTrue(showsBadge)
     }
 
     func testStage1UnknownNeverCallsStage2Client() async throws {
@@ -565,10 +571,10 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertEqual(client.callCount, 1)
         XCTAssertEqual(result.outcome.noPlanSource, .programGate)
         XCTAssertTrue(result.outcome.gateShortcircuited)
-        XCTAssertEqual(
-            AgentNoPlanPresentation.card(outcome: result.outcome)?.productSource,
-            .stage1Gate
-        )
+        guard case .noPlan(let card, _)? = conclusion(of: result.outcome) else {
+            return XCTFail("stage-one unknown must project a No-Plan conclusion")
+        }
+        XCTAssertEqual(card.productSource, .stage1Gate)
     }
 
     func testStage2SafetyGateProducesNoPlanFromGeometryVeto() async throws {
@@ -584,14 +590,21 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertEqual(result.outcome.noPlanSource?.rawValue, "analysis_conflict")
         XCTAssertFalse(result.outcome.hasReferenceTradingPlan)
         XCTAssertNotNil(result.outcome.analysisConflict)
-        let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: result.outcome))
+        guard case .noPlan(let card, let narrative)? = conclusion(of: result.outcome) else {
+            return XCTFail("a geometry veto must project a No-Plan conclusion")
+        }
         XCTAssertEqual(card.productSource, .analysisConflict)
         XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.analysisConflict.rawValue)
         XCTAssertEqual(card.detail, .analysisConflict)
         let explanation = AgentNoPlanPresentation.explanation(card.detail, locale: Locale(identifier: "en"))
         XCTAssertFalse(explanation.localizedCaseInsensitiveContains("stage-2 safety gate"), explanation)
-        XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
-        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
+        XCTAssertNotNil(AgentOutcomeProjection.diagnosis(from: result.outcome))
+        // The vetoed narrative still renders beside the card; the safety gate
+        // prefixes its own notice onto the model reasoning.
+        XCTAssertEqual(
+            narrative?.reasoning?.hasSuffix("几何不成立。"), true,
+            "the vetoed narrative must stay readable beside the card: \(narrative?.reasoning ?? "nil")"
+        )
     }
 
     func testStageOneAndStageTwoNoPlanSourcesRemainDistinct() async throws {
@@ -601,7 +614,9 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
                 AgentScriptedLLMReply(content: validStage1JSON(gateResult: "wait")),
             ])
         )
-        let waitCard = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: wait.outcome))
+        guard case .noPlan(let waitCard, _)? = conclusion(of: wait.outcome) else {
+            return XCTFail("stage-one wait must project a No-Plan conclusion")
+        }
 
         let safety = await submit(
             snapshot: try eligibleSnapshot(),
@@ -610,7 +625,9 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
                 AgentScriptedLLMReply(content: invalidGeometryStage2JSON()),
             ])
         )
-        let safetyCard = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: safety.outcome))
+        guard case .noPlan(let safetyCard, _)? = conclusion(of: safety.outcome) else {
+            return XCTFail("a geometry veto must project a No-Plan conclusion")
+        }
 
         XCTAssertEqual(waitCard.productSource, .stage1Gate)
         XCTAssertEqual(safetyCard.productSource, .analysisConflict)
@@ -626,10 +643,14 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         ])
         let result = await submit(snapshot: snapshot, client: client)
         XCTAssertEqual(result.outcome.noPlanSource, .modelResult)
-        XCTAssertNil(AgentNoPlanPresentation.card(outcome: result.outcome))
-        XCTAssertTrue(AgentNoPlanPresentation.showsConclusionBadge(outcome: result.outcome))
-        XCTAssertFalse(AgentNoPlanPresentation.showsReferencePlan(outcome: result.outcome))
-        XCTAssertNotNil(AgentNoPlanPresentation.diagnosis(from: result.outcome))
+        let conclusion = try XCTUnwrap(self.conclusion(of: result.outcome))
+        guard case .referencePlan(let resultCard, let showsBadge) = conclusion else {
+            return XCTFail("an explicit model no-order must stay out of the No-Plan branch")
+        }
+        XCTAssertNil(resultCard?.direction, "a no-order carries no plan half")
+        XCTAssertEqual(resultCard?.reasoning, "等待更清晰的结构。")
+        XCTAssertTrue(showsBadge)
+        XCTAssertNotNil(AgentOutcomeProjection.diagnosis(from: result.outcome))
     }
 
     func testPlanWithoutTradeTerminalIsInconsistent() throws {
@@ -646,11 +667,13 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         outcome.stage2 = .object([
             "terminal": .object(["outcome": .string("wait")]),
         ])
-        let card = try XCTUnwrap(AgentNoPlanPresentation.card(outcome: outcome))
+        let conclusion = try XCTUnwrap(self.conclusion(of: outcome))
+        guard case .noPlan(let card, let planHalf) = conclusion else {
+            return XCTFail("an inconsistent plan must project the No-Plan branch")
+        }
         XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.inconsistency.rawValue)
-        XCTAssertTrue(AgentNoPlanPresentation.isInconsistentPlan(outcome))
-        XCTAssertFalse(AgentNoPlanPresentation.showsReferencePlan(outcome: outcome))
-        XCTAssertFalse(AgentNoPlanPresentation.showsConclusionBadge(outcome: outcome))
+        XCTAssertEqual(card.detail, .analysisConflict)
+        XCTAssertEqual(planHalf?.direction, .long, "the readable plan half still renders beside the card")
     }
 
     func testEntryRewriteDiffIsVisibleFromRawVersusNormalized() async throws {
@@ -671,7 +694,7 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         ])
         let result = await submit(snapshot: snapshot, client: client)
         let raw = try XCTUnwrap(result.rounds.last { $0.stage == .stage2 }?.rawResponse)
-        let rewrites = AgentNoPlanPresentation.rewrites(stage2Raw: raw, outcome: result.outcome)
+        let rewrites = AgentOutcomeProjection.rewrites(stage2Raw: raw, outcome: result.outcome)
         let entry = try XCTUnwrap(rewrites.first { $0.field == .entryPrice })
         XCTAssertTrue(entry.before.contains("1.23"), entry.before)
         XCTAssertFalse(entry.after.contains("1.23"), entry.after)
@@ -692,6 +715,142 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
         XCTAssertEqual(issues.map(\.code.rawValue), ["empty_bars"])
     }
 #endif
+
+    // MARK: - Conclusion projection
+
+    /// Projects a sealed outcome through the single conclusion function; the
+    /// closed bar count plays no role in the decision branches.
+    private func conclusion(of outcome: AnalysisOutcome) -> AgentAnalysisConclusion? {
+        AgentOutcomeProjection.conclusion(of: .finished(closedBarCount: 40, outcome: outcome))
+    }
+
+    /// The structured result card carried by a reference-plan conclusion.
+    private func conclusionResult(of outcome: AnalysisOutcome) -> AgentAnalysisResultModel? {
+        guard case .referencePlan(let result, _)? = conclusion(of: outcome) else {
+            XCTFail("outcome must project a reference-plan conclusion")
+            return nil
+        }
+        return result
+    }
+
+    func testConclusionBranchStageOneGateWaitOrUnknownIsNoPlanWithoutASealedPlan() throws {
+        var outcome = AnalysisOutcome()
+        outcome.terminalStatus = .succeeded
+        outcome.noPlanSource = .programGate
+        outcome.gateShortcircuited = true
+        outcome.stage1 = try JSONValue.parse(validStage1JSON())
+
+        guard case .noPlan(let card, let result) = try XCTUnwrap(conclusion(of: outcome)) else {
+            return XCTFail("a stage-one gate short-circuit must project the No-Plan branch")
+        }
+        XCTAssertEqual(card.productSource, .stage1Gate)
+        XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.stage1Gate.rawValue)
+        XCTAssertEqual(card.detail, .stage1Gate)
+        XCTAssertNil(result, "a gate short-circuit never seals a plan half beside the card")
+    }
+
+    func testConclusionBranchSafetyGateVetoKeepsNarrativeBesideTheNoPlanCard() throws {
+        var outcome = AnalysisOutcome()
+        outcome.terminalStatus = .succeeded
+        outcome.noPlanSource = .analysisConflict
+        outcome.stage2 = try JSONValue.parse(invalidGeometryStage2JSON())
+
+        guard case .noPlan(let card, let result) = try XCTUnwrap(conclusion(of: outcome)) else {
+            return XCTFail("a safety-gate veto must project the No-Plan branch")
+        }
+        XCTAssertEqual(card.productSource, .analysisConflict)
+        XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.analysisConflict.rawValue)
+        XCTAssertEqual(result?.reasoning, "几何不成立。", "the vetoed narrative still renders beside the card")
+        XCTAssertNil(result?.direction, "a vetoed plan must not surface plan prices")
+    }
+
+    func testConclusionBranchSealedPlanIsReferencePlanWithBadge() throws {
+        let conclusion = try XCTUnwrap(self.conclusion(of: sealedPlanOutcome()))
+        guard case .referencePlan(let result, let showsBadge) = conclusion else {
+            return XCTFail("a sealed plan must project the reference-plan branch")
+        }
+        XCTAssertEqual(result?.direction, .long)
+        XCTAssertEqual(result?.prices.count, 4)
+        XCTAssertEqual(result?.reasoning, "突破最近高点。")
+        XCTAssertTrue(showsBadge)
+    }
+
+    func testConclusionBranchModelNoOrderIsBadgedConclusionWithoutPlanHalf() throws {
+        var outcome = AnalysisOutcome()
+        outcome.terminalStatus = .succeeded
+        outcome.noPlanSource = .modelResult
+        outcome.stage2 = try JSONValue.parse(validStage2NoOrderJSON())
+
+        let conclusion = try XCTUnwrap(self.conclusion(of: outcome))
+        guard case .referencePlan(let result, let showsBadge) = conclusion else {
+            return XCTFail("an explicit model no-order is a successful conclusion, not a No-Plan")
+        }
+        XCTAssertNil(result?.direction, "no plan half accompanies an explicit no-order")
+        XCTAssertEqual(result?.reasoning, "等待更清晰的结构。")
+        XCTAssertTrue(showsBadge)
+    }
+
+    func testConclusionBranchInconsistentPlanIsNoPlanConflictWithPlanBeside() throws {
+        var outcome = AnalysisOutcome()
+        outcome.terminalStatus = .succeeded
+        outcome.hasReferenceTradingPlan = true
+        outcome.referencePlan = ReferenceTradingPlan(
+            orderType: .limit,
+            direction: .long,
+            entry: 10,
+            stop: 9,
+            takeProfit1: 12
+        )
+        outcome.stage2 = .object([
+            "terminal": .object(["outcome": .string("wait")]),
+            "decision": .object(["reasoning": .string("等待更清晰的结构。")]),
+        ])
+
+        let conclusion = try XCTUnwrap(self.conclusion(of: outcome))
+        guard case .noPlan(let card, let result) = conclusion else {
+            return XCTFail("a plan without a trade terminal must project the No-Plan branch")
+        }
+        XCTAssertEqual(card.machineCode, AgentNoPlanMachineCode.inconsistency.rawValue)
+        XCTAssertEqual(result?.direction, .long, "the readable plan half still renders beside the card")
+    }
+
+    func testConclusionBranchLocalCompletionCarriesClosedBarCount() throws {
+        let conclusion = AgentOutcomeProjection.conclusion(
+            of: .locallyCompleted(closedBarCount: 12, snapshot: try eligibleSnapshot())
+        )
+        XCTAssertEqual(conclusion, .locallyCompleted(closedBarCount: 12))
+    }
+
+    func testConclusionIsAbsentForUnsealedRunsAndTechnicalSourcesStayInvisible() throws {
+        var failed = try sealedPlanOutcome()
+        failed.terminalStatus = .failed
+        XCTAssertNil(conclusion(of: failed))
+
+        var errored = try sealedPlanOutcome()
+        errored.errorMessage = "HTTP 500"
+        XCTAssertNil(conclusion(of: errored))
+
+        var cancelled = AnalysisOutcome()
+        cancelled.terminalStatus = .cancelled
+        XCTAssertNil(conclusion(of: cancelled))
+
+        XCTAssertNil(AgentOutcomeProjection.conclusion(of: .failed(.cancellation)))
+        XCTAssertNil(AgentOutcomeProjection.conclusion(of: .cancelled))
+
+        // Technical routing sources keep a clean successful outcome visible as
+        // a badgeless, contentless reference-plan branch — never a No-Plan card.
+        for technical: NoPlanSource in [.dataQuality, .terminalFailure] {
+            var technicalOutcome = AnalysisOutcome()
+            technicalOutcome.terminalStatus = .succeeded
+            technicalOutcome.noPlanSource = technical
+            let conclusion = try XCTUnwrap(self.conclusion(of: technicalOutcome), "\(technical)")
+            guard case .referencePlan(let result, let showsBadge) = conclusion else {
+                return XCTFail("technical source \(technical) must not project a No-Plan card")
+            }
+            XCTAssertNil(result)
+            XCTAssertFalse(showsBadge)
+        }
+    }
 
     // MARK: - Helpers
 
