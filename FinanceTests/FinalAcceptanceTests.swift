@@ -305,6 +305,21 @@ final class ProductionReleaseGateTests: XCTestCase {
             ("Finance/Agent/Views/AgentBasisDisclosureView.swift", [
                 "agent.basis.disclosure",
             ]),
+            // The conversation page is a pure presentation of the analysis
+            // session; these are the only source-level guarantees it still
+            // owns — chrome and accessibility identifiers. Behavior is
+            // asserted against the session, not the View source.
+            ("Finance/Agent/Views/AgentConversationView.swift", [
+                ".dynamicTypeSize(.xSmall ... .accessibility5)",
+                "agent.conversation.page",
+                "agent.summary.quality-diagnostic",
+                "agent.conversation.diagnosis",
+                "agent.conversation.stream",
+                "agent.conversation.blocked",
+                "agent.conversation.conclusion",
+                "AgentAnalysisResultCard(model:",
+                "agent.rewrite.list",
+            ]),
         ]
         for (relative, tokens) in required {
             let text = try String(
@@ -351,22 +366,34 @@ final class ProductionReleaseGateTests: XCTestCase {
         }
     }
 
-    func testAgentDynamicConversationChromeUsesStableLocalizedFormats() throws {
-        let conversation = try String(
-            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
-            encoding: .utf8
+    func testAgentConversationQualityDiagnosticsLocalizeThroughInjectedLocales() throws {
+        // Behavior replacement for the retired conversation View-source
+        // markers: the quality-diagnostic chrome must localize through the
+        // injected locale rather than any hardcoded string.
+        let english = Locale(identifier: "en")
+        let chinese = Locale(identifier: "zh-Hans")
+
+        XCTAssertEqual(
+            AgentDataQualityPresentation.issue(.emptyBars, locale: english),
+            "No candles were received"
         )
-        let followUp = try String(
-            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
-            encoding: .utf8
+        XCTAssertNotEqual(
+            AgentDataQualityPresentation.issue(.emptyBars, locale: english),
+            AgentDataQualityPresentation.issue(.emptyBars, locale: chinese)
         )
-        for marker in [
-            "AgentDataQualityPresentation.issue", "DataQualityIssueCode",
-            "数据质量诊断：%@。%@", "Text(verbatim:",
-            "@Environment(\\.locale)", "AgentViewsSemanticLocalizer.marketDisplayName",
-        ] {
-            XCTAssertTrue(conversation.contains(marker), "conversation missing \(marker)")
-        }
+        let label = AgentDataQualityPresentation.accessibilityLabel(
+            AgentKlineQualityDiagnostics.none,
+            locale: english
+        )
+        XCTAssertTrue(label.hasPrefix("Data quality diagnostics: "), label)
+        XCTAssertTrue(
+            label.contains(AgentDataQualityPresentation.continuation(closedBarCount: 0, locale: english)),
+            label
+        )
+        XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.sh, locale: english), "SH")
+        XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.hk, locale: chinese), "港")
+
+        // Chrome of views outside this refactor keeps its source-marker gate.
         let codeInput = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentCodeInputView.swift"),
             encoding: .utf8
@@ -378,6 +405,10 @@ final class ProductionReleaseGateTests: XCTestCase {
         ] {
             XCTAssertTrue(codeInput.contains(marker), "code input missing locale-aware market marker \(marker)")
         }
+        let followUp = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
+            encoding: .utf8
+        )
         for marker in [
             "用户消息：%@", "AI 回复：%@", "inputAccessibilityLabel",
             "sendAccessibilityValue", "Text(verbatim: turn.assistantText)",
@@ -406,13 +437,11 @@ final class ProductionReleaseGateTests: XCTestCase {
             XCTAssertTrue(architecture.contains(marker), "ARCHITECTURE.md missing Agent boundary (marker)")
         }
 
-        let conversation = try String(
-            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
-            encoding: .utf8
-        )
-        // Streamed assistant prose lives in the follow-up transcript. The base
-        // analysis streams a JSON contract, which is presented as a structured
-        // result card instead of raw text.
+        // The behavioral guarantees this test used to assert by reading the
+        // conversation View's source are now owned by the analysis-page
+        // session and asserted there: the stage-two JSON contract is never
+        // exposed as transcript text (only a liveness flag plus a structured
+        // result card) — see FinanceAgentAnalysisPageSessionTests.
         let followUpBar = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
             encoding: .utf8
@@ -421,19 +450,6 @@ final class ProductionReleaseGateTests: XCTestCase {
             followUpBar.contains("AgentMessageAccessibility.assistant(streamingText, locale: locale)"),
             "Streamed assistant text must use the locale-aware assistant accessibility call"
         )
-        XCTAssertFalse(
-            conversation.contains("Text(verbatim: streamText)"),
-            "The stage-2 JSON contract must never be rendered as raw transcript text"
-        )
-        for marker in [
-            ".dynamicTypeSize(.xSmall ... .accessibility5)",
-            "agent.summary.quality-diagnostic",
-            "agent.conversation.diagnosis",
-            "AgentAnalysisResultCard(model:",
-            "agent.rewrite.list"
-        ] {
-            XCTAssertTrue(conversation.contains(marker), "Agent conversation missing accessible surface (marker)")
-        }
 
         let summary = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentDeterministicSummaryView.swift"),

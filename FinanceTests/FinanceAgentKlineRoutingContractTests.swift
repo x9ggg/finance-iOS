@@ -20,43 +20,43 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    @MainActor
     func testEmptyQualityLoadIsTechnicalFailureWithoutNoPlanCard() async throws {
         let loaded = try emptyLoad()
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        var constructed = 0
-        let collector = ProgressCollector()
-        let result = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        let constructed = CallCounter()
+        let core = coreSettings()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: { loaded },
             makeClient: {
-                constructed += 1
+                constructed.count += 1
                 return client
             },
-            traceDirectory: traceDirectory,
-            onProgress: { collector.append($0) }
-        )
-        XCTAssertEqual(constructed, 0)
+            coreSettings: { core },
+            providerKind: { .deepseek },
+            hasCredential: { true },
+            traceDirectory: traceDirectory
+        ))
+        await session.start()
+
+        XCTAssertEqual(constructed.count, 0)
         XCTAssertEqual(client.callCount, 0)
-        guard case .failed(let failure) = result else {
-            return XCTFail("empty load must be a technical failure, got \(result)")
-        }
-        XCTAssertEqual(failure.category, .unavailableData)
-        XCTAssertEqual(failure.reason, .noUsableBars)
-        XCTAssertEqual(failure.recovery, .none)
+        let failure = session.activeFailure
+        XCTAssertEqual(failure?.category, .unavailableData)
+        XCTAssertEqual(failure?.reason, .noUsableBars)
+        XCTAssertEqual(failure?.recovery, .some(.none))
         // Data-quality blocks stay in the failure pipeline; they have no No-Plan
         // product surface at all, so the projection must yield no card.
         XCTAssertNil(AgentNoPlanPresentation.card(outcome: AnalysisOutcome()))
-        let last = try XCTUnwrap(collector.snapshots.last)
-        XCTAssertEqual(last.status(for: .dailyKline).state, .failed)
-        XCTAssertEqual(last.status(for: .stage1).state, .skipped)
-        XCTAssertEqual(last.status(for: .stage2).state, .skipped)
+        XCTAssertEqual(session.progress.status(for: .dailyKline).state, .failed)
+        XCTAssertEqual(session.progress.status(for: .stage1).state, .skipped)
+        XCTAssertEqual(session.progress.status(for: .stage2).state, .skipped)
     }
 
+    @MainActor
     func testContinuityGapWithAtLeast20BarsConstructsClientAndEntersStage1() async throws {
         var window = try closedWindow(closedCount: RepositoryKlineMapping.requiredClosedBarCount + 1)
         window.bars.remove(at: window.bars.count - 8)
@@ -74,27 +74,23 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        let collector = ProgressCollector()
-        let result = await run(
+        let session = await runSession(
             snapshot: snapshot,
             diagnostics: diagnostics,
             client: client,
-            constructed: &constructed,
-            onProgress: { collector.append($0) }
+            constructed: &constructed
         )
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
-        guard case .finished(_, let outcome) = result else {
-            return XCTFail("expected finished analysis, got \(result)")
-        }
+        let outcome = try XCTUnwrap(session.outcome)
         // A non-blocking continuity gap must not be re-surfaced as a No-Plan
         // card: the run reaches a model conclusion instead.
         XCTAssertNil(AgentNoPlanPresentation.card(outcome: outcome))
-        let last = try XCTUnwrap(collector.snapshots.last)
-        XCTAssertTrue(last.diagnostics.contains(.continuityGap))
-        XCTAssertEqual(last.status(for: .stage1).state, .completed)
+        XCTAssertTrue(session.progress.diagnostics.contains(.continuityGap))
+        XCTAssertEqual(session.progress.status(for: .stage1).state, .completed)
     }
 
+    @MainActor
     func testRecoveredOutOfOrderBarsWithAtLeast20ContinueThroughBothStages() async throws {
         var window = try closedWindow(closedCount: 40)
         let last = window.bars.removeLast()
@@ -115,7 +111,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        let result = await run(
+        let session = await runSession(
             snapshot: snapshot,
             diagnostics: diagnostics,
             client: client,
@@ -123,11 +119,10 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         )
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
-        guard case .finished = result else {
-            return XCTFail("recovered out-of-order bars must finish, got \(result)")
-        }
+        XCTAssertNotNil(session.outcome, "recovered out-of-order bars must finish")
     }
 
+    @MainActor
     func testRecoveredDuplicateBarsWithOneToNineteenSkipBothStages() async throws {
         var window = try closedWindow(closedCount: 19)
         let last = try XCTUnwrap(window.bars.last)
@@ -145,26 +140,23 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
         ])
-        let collector = ProgressCollector()
-        let result = await run(
+        let session = await runSession(
             snapshot: snapshot,
             diagnostics: diagnostics,
             client: client,
-            constructed: &constructed,
-            onProgress: { collector.append($0) }
+            constructed: &constructed
         )
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
-        guard case .locallyCompleted(let count, _) = result else {
-            return XCTFail("recovered sub-20 bars must complete locally, got \(result)")
-        }
-        XCTAssertEqual(count, 18)
-        let lastProgress = try XCTUnwrap(collector.snapshots.last)
-        XCTAssertEqual(lastProgress.status(for: .localFeatures).detail, .partial)
-        XCTAssertEqual(lastProgress.status(for: .stage1).state, .skipped)
-        XCTAssertEqual(lastProgress.status(for: .stage2).state, .skipped)
+        XCTAssertNil(session.outcome, "recovered sub-20 bars must complete locally")
+        XCTAssertEqual(candleCount(of: session), 18)
+        XCTAssertNotNil(session.deterministicSummary)
+        XCTAssertEqual(session.progress.status(for: .localFeatures).detail, .partial)
+        XCTAssertEqual(session.progress.status(for: .stage1).state, .skipped)
+        XCTAssertEqual(session.progress.status(for: .stage2).state, .skipped)
     }
 
+    @MainActor
     func testTwentyTo119BarsContinueToStage1WithCount() async throws {
         let window = try closedWindow(closedCount: 40)
         let quality = evaluate(bars: window.bars, now: window.now)
@@ -180,7 +172,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        let result = await run(
+        let session = await runSession(
             snapshot: snapshot,
             diagnostics: diagnostics,
             client: client,
@@ -188,12 +180,11 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         )
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
-        guard case .finished(let count, _) = result else {
-            return XCTFail("expected finished analysis, got \(result)")
-        }
-        XCTAssertEqual(count, 40)
+        XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(candleCount(of: session), 40)
     }
 
+    @MainActor
     func testOneToNineteenBarsSkipBothStagesWithZeroClientCalls() async throws {
         let window = try closedWindow(closedCount: 19)
         let quality = evaluate(bars: window.bars, now: window.now)
@@ -207,29 +198,26 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
         ])
-        let collector = ProgressCollector()
-        let result = await run(
+        let session = await runSession(
             snapshot: snapshot,
             diagnostics: diagnostics,
             client: client,
-            constructed: &constructed,
-            onProgress: { collector.append($0) }
+            constructed: &constructed
         )
         XCTAssertEqual(constructed, 0)
         XCTAssertEqual(client.callCount, 0)
-        guard case .locallyCompleted(let count, _) = result else {
-            return XCTFail("expected local completion, got \(result)")
-        }
-        XCTAssertEqual(count, 19)
-        let last = try XCTUnwrap(collector.snapshots.last)
-        XCTAssertEqual(last.status(for: .localFeatures).state, .completed)
-        XCTAssertEqual(last.status(for: .localFeatures).detail, .partial)
-        XCTAssertEqual(last.status(for: .stage1).state, .skipped)
-        XCTAssertEqual(last.status(for: .stage2).state, .skipped)
-        XCTAssertTrue(last.diagnostics.contains(.insufficientClosedBars))
-        XCTAssertFalse(last.diagnostics.isBlocking(.insufficientClosedBars))
+        XCTAssertNil(session.outcome, "expected local completion")
+        XCTAssertEqual(candleCount(of: session), 19)
+        XCTAssertNotNil(session.deterministicSummary)
+        XCTAssertEqual(session.progress.status(for: .localFeatures).state, .completed)
+        XCTAssertEqual(session.progress.status(for: .localFeatures).detail, .partial)
+        XCTAssertEqual(session.progress.status(for: .stage1).state, .skipped)
+        XCTAssertEqual(session.progress.status(for: .stage2).state, .skipped)
+        XCTAssertTrue(session.progress.diagnostics.contains(.insufficientClosedBars))
+        XCTAssertFalse(session.progress.diagnostics.isBlocking(.insufficientClosedBars))
     }
 
+    @MainActor
     func testContinuityGapFetchUsesRepositoryAndConstructsClient() async throws {
         var window = try closedWindow(closedCount: RepositoryKlineMapping.requiredClosedBarCount + 1)
         window.bars.remove(at: window.bars.count - 8)
@@ -253,7 +241,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        let result = await run(
+        let session = await runSession(
             snapshot: snapshot,
             diagnostics: diagnostics,
             client: client,
@@ -261,11 +249,10 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         )
         XCTAssertEqual(constructed, 1)
         XCTAssertEqual(client.callCount, 2)
-        guard case .finished = result else {
-            return XCTFail("expected finished analysis, got \(result)")
-        }
+        XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
     }
 
+    @MainActor
     func testZeroUsableBarsFailWithoutConstructingClient() async throws {
         let quality = evaluate(bars: [], now: Date())
         guard case .failed(let failure) = quality else {
@@ -273,40 +260,39 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         }
         XCTAssertTrue(failure.issueCodes.contains(.emptyBars))
 
-        var constructed = 0
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
         ])
-        let result = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        let constructed = CallCounter()
+        let core = coreSettings()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: { .failed(.repository(failure)) },
             makeClient: {
-                constructed += 1
+                constructed.count += 1
                 return client
             },
+            coreSettings: { core },
+            providerKind: { .deepseek },
+            hasCredential: { true },
             traceDirectory: traceDirectory
-        )
-        XCTAssertEqual(constructed, 0)
+        ))
+        await session.start()
+
+        XCTAssertEqual(constructed.count, 0)
         XCTAssertEqual(client.callCount, 0)
-        guard case .failed = result else {
-            return XCTFail("expected pipeline failure, got \(result)")
-        }
+        XCTAssertEqual(session.activeFailure?.category, .unavailableData)
     }
 
-    private func run(
+    @MainActor
+    private func runSession(
         snapshot: AnalysisSnapshot,
         diagnostics: AgentKlineQualityDiagnostics,
         client: AgentReplayStreamingClient,
-        constructed: inout Int,
-        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
-    ) async -> AgentAnalysisResult {
+        constructed: inout Int
+    ) async -> AgentAnalysisPageSession {
         let counter = CallCounter()
-        let result = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        let core = coreSettings()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: {
                 .eligible(
                     snapshot: snapshot,
@@ -318,11 +304,23 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
                 counter.count += 1
                 return client
             },
-            traceDirectory: traceDirectory,
-            onProgress: onProgress
-        )
+            coreSettings: { core },
+            providerKind: { .deepseek },
+            hasCredential: { true },
+            traceDirectory: traceDirectory
+        ))
+        await session.start()
         constructed += counter.count
-        return result
+        return session
+    }
+
+    /// The daily-K-line step publishes its closed bar count as step detail.
+    @MainActor
+    private func candleCount(of session: AgentAnalysisPageSession) -> Int? {
+        guard case .candleCount(let count)? = session.progress.status(for: .dailyKline).detail else {
+            return nil
+        }
+        return count
     }
 
     private func evaluate(bars: [KLineBar], now: Date) -> RepositoryKlineQualityOutcome {
@@ -527,17 +525,4 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         }
     }
 
-    private final class ProgressCollector: @unchecked Sendable {
-        private let lock = NSLock()
-        private var values: [AgentAnalysisPipelineProgress] = []
-
-        var snapshots: [AgentAnalysisPipelineProgress] {
-            lock.lock(); defer { lock.unlock() }
-            return values
-        }
-
-        func append(_ value: AgentAnalysisPipelineProgress) {
-            lock.lock(); values.append(value); lock.unlock()
-        }
-    }
 }

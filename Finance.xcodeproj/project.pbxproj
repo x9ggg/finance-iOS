@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		ABD01000000000000000000A1 /* FinanceAgentAnalysisPageSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD01000000000000000000A2 /* FinanceAgentAnalysisPageSessionTests.swift */; };
 		F81100000000000000000001 /* eastmoney-fund-flow.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000002 /* eastmoney-fund-flow.json */; };
 		F81100000000000000000003 /* eastmoney-convertible-bond.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000004 /* eastmoney-convertible-bond.json */; };
 		F81100000000000000000005 /* eastmoney-ah-pair.json in Resources */ = {isa = PBXBuildFile; fileRef = F81100000000000000000006 /* eastmoney-ah-pair.json */; };
@@ -98,6 +99,7 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		ABD01000000000000000000A2 /* FinanceAgentAnalysisPageSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentAnalysisPageSessionTests.swift; sourceTree = "<group>"; };
 		F81100000000000000000002 /* eastmoney-fund-flow.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-fund-flow.json"; sourceTree = "<group>"; };
 		F81100000000000000000004 /* eastmoney-convertible-bond.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-convertible-bond.json"; sourceTree = "<group>"; };
 		F81100000000000000000006 /* eastmoney-ah-pair.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "eastmoney-ah-pair.json"; sourceTree = "<group>"; };
@@ -372,6 +374,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA020200000000000000000F /* FinanceAgentKlineRoutingContractTests.swift */,
 				FA0909000000000000000002 /* FinanceAgentBasisDisclosureTests.swift */,
 				FA1001000000000000000002 /* FinanceAgentFollowUpCacheTests.swift */,
+				ABD01000000000000000000A2 /* FinanceAgentAnalysisPageSessionTests.swift */,
 				FA1100000000000000000002 /* FinanceAgentDeterministicSummaryTests.swift */,
 				A10000000000000000000003 /* AppStartupSmokeTests.swift */,
 				D9A00000000000000000000C /* PrivacyAndUnsupportedCatalogTests.swift */,
@@ -608,6 +611,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				FA020200000000000000000E /* FinanceAgentKlineRoutingContractTests.swift in Sources */,
 				FA0909000000000000000001 /* FinanceAgentBasisDisclosureTests.swift in Sources */,
 				FA1001000000000000000001 /* FinanceAgentFollowUpCacheTests.swift in Sources */,
+				ABD01000000000000000000A1 /* FinanceAgentAnalysisPageSessionTests.swift in Sources */,
 				FA1100000000000000000001 /* FinanceAgentDeterministicSummaryTests.swift in Sources */,
 				A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */,
 				D9A00000000000000000000B /* PrivacyAndUnsupportedCatalogTests.swift in Sources */,

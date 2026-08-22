@@ -514,34 +514,175 @@ enum AgentConfigurationRecovery {
     }
 }
 
+/// Single owner of the analysis page's visit discipline: generations, cancel
+/// tokens and tasks for the base run and the follow-up stream. Beginning a
+/// visit retires the previous one, and only the current visit's callbacks
+<<<<<<< Updated upstream
+/// are accepted. The observable page session mirrors accepted state on the
+/// main actor and cancels visit tokens synchronously when it resets.
+=======
+/// are accepted. Ending the page rejects outstanding visits but keeps the
+/// session able to begin new ones, because a page that reappears starts a
+/// fresh visit on the same session. The observable page session mirrors
+/// accepted state on the main actor and cancels visit tokens synchronously
+/// when it resets.
+>>>>>>> Stashed changes
 actor AgentAnalysisRunSession {
-    private(set) var generation = 0
-    private(set) var progress = AgentAnalysisPipelineProgress.fresh()
-    private(set) var result: AgentAnalysisResult?
-
-    func beginVisit() -> Int {
-        generation += 1
-        progress = .fresh()
-        result = nil
-        return generation
+    struct Visit: Sendable {
+        let generation: Int
+        let token: CancelToken
     }
 
-    func invalidate() {
-        generation += 1
+<<<<<<< Updated upstream
+    private var acceptingVisits = true
+    private var baseGeneration = 0
+    private var followUpGeneration = 0
+    private var baseTask: Task<Void, Never>?
+    private var baseToken: CancelToken?
+    private var followUpTask: Task<Void, Never>?
+    private var followUpToken: CancelToken?
+
+    /// Begins a base visit and runs `operation` for it on the main actor.
+    /// Returns nil once the page has ended: a discarded session accepts no
+    /// further visits.
+    func beginBaseVisit(
+        operation: @escaping @MainActor @Sendable (Visit) async -> Void
+    ) -> (visit: Visit, task: Task<Void, Never>)? {
+        guard acceptingVisits else { return nil }
+        retireBase()
+        baseGeneration += 1
+        let token = CancelToken()
+        baseToken = token
+        let visit = Visit(generation: baseGeneration, token: token)
+        let task = Task { @MainActor in await operation(visit) }
+        baseTask = task
+        return (visit, task)
     }
 
-    @discardableResult
-    func acceptProgress(_ next: AgentAnalysisPipelineProgress, generation: Int) -> Bool {
-        guard generation == self.generation else { return false }
-        progress = next
-        return true
+    func beginFollowUpVisit(
+        operation: @escaping @MainActor @Sendable (Visit) async -> Void
+    ) -> Visit? {
+        guard acceptingVisits else { return nil }
+        retireFollowUp()
+        followUpGeneration += 1
+        let token = CancelToken()
+        followUpToken = token
+        let visit = Visit(generation: followUpGeneration, token: token)
+        let task = Task { @MainActor in await operation(visit) }
+        followUpTask = task
+        return visit
     }
 
-    @discardableResult
-    func acceptResult(_ next: AgentAnalysisResult, generation: Int) -> Bool {
-        guard generation == self.generation else { return false }
-        result = next
-        return true
+    func isCurrentBase(_ visit: Visit) -> Bool {
+        visit.generation == baseGeneration && !visit.token.isCancelled
+    }
+
+    func isCurrentFollowUp(_ visit: Visit) -> Bool {
+        visit.generation == followUpGeneration && !visit.token.isCancelled
+    }
+
+    /// Ends the page: rejects every outstanding visit and cancels in-flight
+    /// work so late callbacks cannot land in a discarded session.
+    func endPage() {
+        acceptingVisits = false
+        baseGeneration += 1
+        followUpGeneration += 1
+        retireBase()
+        retireFollowUp()
+=======
+    /// One independently-numbered visit stream (base analysis, follow-ups).
+    private struct Slot {
+        var generation = 0
+        var task: Task<Void, Never>?
+        var token: CancelToken?
+
+        mutating func begin(
+            operation: @escaping @MainActor @Sendable (Visit) async -> Void
+        ) -> (visit: Visit, task: Task<Void, Never>) {
+            retire()
+            generation += 1
+            let token = CancelToken()
+            self.token = token
+            let visit = Visit(generation: generation, token: token)
+            let task = Task { @MainActor in await operation(visit) }
+            self.task = task
+            return (visit, task)
+        }
+
+        mutating func retire() {
+            token?.cancel()
+            token = nil
+            task?.cancel()
+            task = nil
+        }
+
+        /// Invalidates the current visit without cancelling a successor that
+        /// a later `begin` has already installed.
+        mutating func reject() {
+            generation += 1
+            retire()
+        }
+
+        func isCurrent(_ visit: Visit) -> Bool {
+            visit.generation == generation && !visit.token.isCancelled
+        }
+    }
+
+    private var base = Slot()
+    private var followUp = Slot()
+
+    /// Begins a base visit and runs `operation` for it on the main actor.
+    func beginBaseVisit(
+        operation: @escaping @MainActor @Sendable (Visit) async -> Void
+    ) -> (visit: Visit, task: Task<Void, Never>) {
+        base.begin(operation: operation)
+    }
+
+    func beginFollowUpVisit(
+        operation: @escaping @MainActor @Sendable (Visit) async -> Void
+    ) -> (visit: Visit, task: Task<Void, Never>) {
+        followUp.begin(operation: operation)
+    }
+
+    func isCurrentBase(_ visit: Visit) -> Bool {
+        base.isCurrent(visit)
+    }
+
+    func isCurrentFollowUp(_ visit: Visit) -> Bool {
+        followUp.isCurrent(visit)
+    }
+
+    /// Ends the current page appearance: rejects every outstanding visit and
+    /// cancels in-flight work so late callbacks cannot land; a reappearing
+    /// page can still begin fresh visits.
+    func endPage() {
+        base.reject()
+        followUp.reject()
+>>>>>>> Stashed changes
+    }
+
+    /// Cancels the in-flight follow-up stream without touching the base run.
+    func cancelFollowUpVisits() {
+<<<<<<< Updated upstream
+        followUpGeneration += 1
+        retireFollowUp()
+    }
+
+    private func retireBase() {
+        baseToken?.cancel()
+        baseToken = nil
+        baseTask?.cancel()
+        baseTask = nil
+    }
+
+    private func retireFollowUp() {
+        followUpToken?.cancel()
+        followUpToken = nil
+        followUpTask?.cancel()
+        followUpTask = nil
+=======
+        followUp.reject()
+>>>>>>> Stashed changes
     }
 }
 
@@ -550,276 +691,4 @@ enum AgentAnalysisResult: Sendable {
     case cancelled
     case finished(closedBarCount: Int, outcome: AnalysisOutcome)
     case locallyCompleted(closedBarCount: Int, snapshot: AnalysisSnapshot)
-}
-
-enum AgentAnalysisRunner {
-    static func run(
-        settings: AgentCoreSettings,
-        cancel: CancelToken,
-        callbacks: StreamCallbacks,
-        load: () async throws -> AgentSnapshotLoadResult,
-        makeClient: () -> any LLMStreamingClient,
-        traceDirectory: URL? = AgentCorePaths.recordsPendingDir,
-        readiness: AgentModelServiceReadiness? = nil,
-        retainedArtifacts: AgentAnalysisRetryArtifacts? = nil,
-        session: AgentAnalysisRunSession? = nil,
-        generation: Int = 0,
-        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil,
-        onLocalFeatures: (@Sendable (AnalysisSnapshot) -> Void)? = nil
-    ) async -> AgentAnalysisResult {
-        let box = ProgressBox(onProgress: onProgress)
-
-        func publish() async {
-            await session?.acceptProgress(box.snapshot(), generation: generation)
-        }
-
-        func finish(_ result: AgentAnalysisResult) async -> AgentAnalysisResult {
-            await publish()
-            await session?.acceptResult(result, generation: generation)
-            return result
-        }
-
-        func abort(
-            _ failure: AgentAnalysisFailure,
-            failing step: AgentAnalysisPipelineStep
-        ) async -> AgentAnalysisResult {
-            box.mutate { progress in
-                progress.update(step, state: .failed, detail: .failure(failure))
-                progress.skipRemaining(after: step)
-            }
-            return await finish(.failed(failure))
-        }
-
-        func finishCancellation() async -> AgentAnalysisResult {
-            box.mutate { $0.cancelInFlight() }
-            return await finish(.cancelled)
-        }
-
-        box.mutate { $0.update(.configuration, state: .inProgress) }
-        await publish()
-        if cancel.isCancelled {
-            return await finishCancellation()
-        }
-        let resolvedReadiness = readiness ?? AgentModelServiceReadiness(
-            settings: settings,
-            providerKind: .generic,
-            hasCredential: true
-        )
-        if let failure = resolvedReadiness.failure() {
-            return await abort(failure, failing: .configuration)
-        }
-        box.mutate { $0.update(.configuration, state: .completed) }
-        await publish()
-
-        box.mutate { $0.update(.dailyKline, state: .inProgress) }
-        await publish()
-        if cancel.isCancelled {
-            return await finishCancellation()
-        }
-
-        let loaded: AgentSnapshotLoadResult
-        if let retainedArtifacts,
-           (retainedArtifacts.boundary == .stage1 || retainedArtifacts.boundary == .stage2),
-           let snapshot = retainedArtifacts.snapshot {
-            // A model-boundary retry starts from the validated local artifact;
-            // the Repository is intentionally not consulted again.
-            loaded = .eligible(
-                snapshot: snapshot,
-                closedBarCount: retainedArtifacts.closedBarCount ?? snapshot.closedBars.count,
-                diagnostics: retainedArtifacts.diagnostics
-            )
-        } else {
-            do {
-                loaded = try await load()
-            } catch is CancellationError {
-                return await finishCancellation()
-            } catch {
-                let failure = AgentAnalysisFailure.thrownLoadError(error)
-                if failure.isCancellation {
-                    return await finishCancellation()
-                }
-                return await abort(failure, failing: .dailyKline)
-            }
-        }
-        if cancel.isCancelled {
-            return await finishCancellation()
-        }
-
-        switch loaded {
-        case .failed(let failure):
-            if failure.isCancellation {
-                return await finishCancellation()
-            }
-            return await abort(failure, failing: .dailyKline)
-        case .eligible(let snapshot, let closedBarCount, let diagnostics):
-            box.mutate {
-                $0.setDiagnostics(diagnostics)
-                $0.update(.dailyKline, state: .completed, detail: .candleCount(closedBarCount))
-            }
-            await publish()
-
-            box.mutate { $0.update(.localFeatures, state: .inProgress) }
-            await publish()
-            if cancel.isCancelled {
-                return await finishCancellation()
-            }
-            _ = snapshot.asKlineFrame()
-            onLocalFeatures?(snapshot)
-            if closedBarCount < AgentKlineQualityDiagnostics.minimumModelClosedBarCount {
-                box.mutate { progress in
-                    progress.update(.localFeatures, state: .completed, detail: .partial)
-                    progress.update(.stage1, state: .skipped)
-                    progress.update(.stage2, state: .skipped)
-                }
-                return await finish(.locallyCompleted(closedBarCount: closedBarCount, snapshot: snapshot))
-            }
-            box.mutate { $0.update(.localFeatures, state: .completed) }
-            await publish()
-
-            let wrapped = StreamCallbacks(
-                onEvent: { event in
-                    box.apply(event)
-                    callbacks.onEvent(event)
-                },
-                onReasoningToken: callbacks.onReasoningToken,
-                onContentToken: callbacks.onContentToken,
-                onRoundRecorded: callbacks.onRoundRecorded,
-                onUsage: callbacks.onUsage
-            )
-
-            let result = await AgentAnalysisPipeline.run(
-                loaded: loaded,
-                settings: settings,
-                cancel: cancel,
-                callbacks: wrapped,
-                makeClient: makeClient,
-                traceDirectory: traceDirectory
-            )
-            return await finish(seal(result, box: box))
-        }
-    }
-
-    private static func seal(
-        _ result: AgentAnalysisSessionResult,
-        box: ProgressBox
-    ) -> AgentAnalysisResult {
-        switch result {
-        case .failed(let failure):
-            if failure.isCancellation {
-                box.mutate { $0.cancelInFlight() }
-                return .cancelled
-            }
-            box.mutate { progress in
-                progress.failInFlight(detail: .failure(failure))
-                if progress.status(for: .stage1).state == .waiting {
-                    progress.update(.stage1, state: .failed, detail: .failure(failure))
-                    progress.update(.stage2, state: .skipped)
-                } else if progress.status(for: .stage2).state == .waiting
-                    || progress.status(for: .stage2).state == .inProgress {
-                    progress.update(.stage2, state: .failed, detail: .failure(failure))
-                }
-            }
-            return .failed(failure)
-        case .finished(let closedBarCount, let outcome):
-            if outcome.terminalStatus?.rawValue == "cancelled" {
-                box.mutate { $0.cancelInFlight() }
-                return .cancelled
-            }
-            if outcome.terminalStatus?.rawValue == "failed" {
-                let message = outcome.errorMessage ?? "analysis_failed"
-                let boundary: AgentAnalysisRetryBoundary = outcome.stage1 == nil ? .stage1 : .stage2
-                let failure = AgentAnalysisFailure.model(message, boundary: boundary)
-                box.mutate { progress in
-                    if outcome.stage1 == nil {
-                        progress.update(.stage1, state: .failed, detail: .failure(failure))
-                        progress.update(.stage2, state: .skipped)
-                    } else {
-                        progress.update(.stage1, state: .completed)
-                        progress.update(.stage2, state: .failed, detail: .failure(failure))
-                    }
-                }
-                return .finished(closedBarCount: closedBarCount, outcome: outcome)
-            }
-            box.mutate { progress in
-                if outcome.gateShortcircuited {
-                    progress.update(.stage1, state: .completed, detail: .watchAndWait)
-                    progress.update(.stage2, state: .skipped, detail: .skipped)
-                } else {
-                    progress.update(.stage1, state: .completed)
-                    progress.update(.stage2, state: .completed)
-                }
-            }
-            return .finished(closedBarCount: closedBarCount, outcome: outcome)
-        }
-    }
-
-    private final class ProgressBox: @unchecked Sendable {
-        private let lock = NSLock()
-        private var progress = AgentAnalysisPipelineProgress.fresh()
-        private let onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)?
-
-        init(onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)?) {
-            self.onProgress = onProgress
-        }
-
-        func snapshot() -> AgentAnalysisPipelineProgress {
-            lock.lock(); defer { lock.unlock() }
-            return progress
-        }
-
-        func mutate(_ body: (inout AgentAnalysisPipelineProgress) -> Void) {
-            lock.lock()
-            body(&progress)
-            let next = progress
-            lock.unlock()
-            onProgress?(next)
-        }
-
-        func apply(_ event: OrchestratorEvent) {
-            mutate { progress in
-                switch event {
-                case .stage1Started, .stage1Retry:
-                    progress.update(.stage1, state: .inProgress)
-                case .stage1Done:
-                    progress.update(.stage1, state: .completed)
-                case .stage1Failed(let message):
-                    progress.update(
-                        .stage1,
-                        state: .failed,
-                        detail: .failure(AgentAnalysisFailure.model(message, boundary: .stage1))
-                    )
-                    progress.update(.stage2, state: .skipped)
-                case .stage2Started, .stage2Retry:
-                    progress.update(.stage2, state: .inProgress)
-                case .stage2Done:
-                    if progress.status(for: .stage2).state != .skipped {
-                        progress.update(.stage2, state: .completed)
-                    }
-                case .stage2Failed(let message):
-                    progress.update(
-                        .stage2,
-                        state: .failed,
-                        detail: .failure(AgentAnalysisFailure.model(message, boundary: .stage2))
-                    )
-                case .cancelled:
-                    progress.cancelInFlight()
-                case .insufficientData(let message):
-                    progress.update(
-                        .localFeatures,
-                        state: .failed,
-                        detail: .failure(AgentAnalysisFailure(
-                            category: .unavailableData,
-                            reason: .noUsableBars,
-                            recovery: .none,
-                            diagnostic: message
-                        ))
-                    )
-                    progress.update(.stage1, state: .skipped)
-                    progress.update(.stage2, state: .skipped)
-                case .runCreated, .recordSaved:
-                    break
-                }
-            }
-        }
-    }
 }

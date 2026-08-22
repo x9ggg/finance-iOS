@@ -20,6 +20,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    @MainActor
     func testIndependentRunsBothExecuteEligibleModelStages() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [
@@ -28,33 +29,24 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        var loads = 0
-        var constructed = 0
-        let first = await runAnalysis(
+        let counters = CallCounters()
+        let first = await runSession(
             client: client,
             snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed
+            counters: counters
         )
-        guard case .finished(let firstCount, let firstOutcome) = first else {
-            return XCTFail("first run must finish, got \(first)")
-        }
-        let second = await runAnalysis(
+        XCTAssertEqual(first.outcome?.terminalStatus?.rawValue, "succeeded")
+        let second = await runSession(
             client: client,
             snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed
+            counters: counters
         )
-        guard case .finished(let secondCount, let secondOutcome) = second else {
-            return XCTFail("second independent run must execute, got \(second)")
-        }
-        XCTAssertEqual(loads, 2)
-        XCTAssertEqual(constructed, 2)
+        XCTAssertEqual(second.outcome?.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(counters.loads, 2)
+        XCTAssertEqual(counters.constructed, 2)
         XCTAssertEqual(client.callCount, 4)
-        XCTAssertEqual(firstCount, snapshot.closedBars.count)
-        XCTAssertEqual(secondCount, snapshot.closedBars.count)
-        XCTAssertEqual(firstOutcome.terminalStatus?.rawValue, "succeeded")
-        XCTAssertEqual(secondOutcome.terminalStatus?.rawValue, "succeeded")
+        XCTAssertEqual(candleCount(of: first), snapshot.closedBars.count)
+        XCTAssertEqual(candleCount(of: second), snapshot.closedBars.count)
     }
 
     func testPipelineProgressExpressesFiveStepsAndFiveStates() {
@@ -660,71 +652,70 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(AgentViewsSemanticLocalizer.marketDisplayName(.us, locale: english), "US")
     }
 
+    @MainActor
     func testFinishedRunPublishesCompletedFiveStepProgress() async throws {
+        // Session-level equivalent lives in
+        // FinanceAgentAnalysisPageSessionTests.testProgressPassesEachStep
+        // ThroughInProgressToCompleted; this keeps the old entry point's
+        // fixture asserting the same five-step contract through the session.
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        let collector = ProgressCollector()
-        var loads = 0
-        var constructed = 0
-        let result = await runAnalysis(
+        let counters = CallCounters()
+        let session = await runSession(
             client: client,
             snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed,
-            onProgress: { collector.append($0) }
+            counters: counters
         )
-        guard case .finished = result else {
-            return XCTFail("expected finished run, got \(result)")
+        XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
+        for step in AgentAnalysisPipelineStep.allCases {
+            XCTAssertEqual(session.progress.status(for: step).state, .completed)
+            XCTAssertTrue(
+                session.progressTimeline.contains { $0.status(for: step).state == .inProgress },
+                "published timeline must pass \(step.rawValue) through inProgress"
+            )
         }
-        let last = try XCTUnwrap(collector.snapshots.last)
-        XCTAssertEqual(last.status(for: .configuration).state, .completed)
-        XCTAssertEqual(last.status(for: .dailyKline).state, .completed)
-        XCTAssertEqual(last.status(for: .localFeatures).state, .completed)
-        XCTAssertEqual(last.status(for: .stage1).state, .completed)
-        XCTAssertEqual(last.status(for: .stage2).state, .completed)
-        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .configuration).state == .inProgress })
-        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .dailyKline).state == .inProgress })
-        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .localFeatures).state == .inProgress })
-        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .stage1).state == .inProgress })
-        XCTAssertTrue(collector.snapshots.contains { $0.status(for: .stage2).state == .inProgress })
-        XCTAssertEqual(constructed, 1)
+        XCTAssertEqual(counters.constructed, 1)
         XCTAssertEqual(client.callCount, 2)
     }
 
+    @MainActor
     func testStageBoundaryRetryReusesValidatedSnapshotWithoutRepositoryRead() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [
+            AgentScriptedLLMReply(error: .transport("网络错误：offline")),
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
-        var repositoryReads = 0
-        let retained = AgentAnalysisRetryArtifacts(
-            boundary: .stage1,
-            snapshot: snapshot,
-            closedBarCount: snapshot.closedBars.count,
-            diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
-        )
-        let result = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        let loads = CallCounters()
+        let core = coreSettings()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: {
-                repositoryReads += 1
-                throw OutcomeError.unexpected
+                loads.loads += 1
+                return .eligible(
+                    snapshot: snapshot,
+                    closedBarCount: snapshot.closedBars.count,
+                    diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
+                )
             },
             makeClient: { client },
-            traceDirectory: traceDirectory,
-            retainedArtifacts: retained
-        )
+            coreSettings: { core },
+            providerKind: { .deepseek },
+            hasCredential: { true },
+            traceDirectory: traceDirectory
+        ))
 
-        guard case .finished = result else {
-            return XCTFail("retained snapshot retry should finish, got (result)")
-        }
-        XCTAssertEqual(repositoryReads, 0)
-        XCTAssertEqual(client.callCount, 2)
+        await session.start()
+        XCTAssertEqual(session.activeFailure?.recovery, .retry(.stage1))
+
+        await session.retry(at: .stage1)
+
+        XCTAssertEqual(loads.loads, 1)
+        XCTAssertEqual(client.callCount, 3)
+        XCTAssertEqual(session.outcome?.terminalStatus?.rawValue, "succeeded")
+        XCTAssertTrue(session.showsConclusion)
     }
 
     func testStageTwoRetrySuppliesRetainedStageOneOnceBeforeForwarding() async throws {
@@ -765,86 +756,86 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(wrapped.recordedUserTexts(at: 0), ["stage-two-request"])
     }
 
+    @MainActor
     func testRepositoryNetworkCancellationFinishesSilently() async {
-        let result = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        let core = coreSettings()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: {
                 throw DataSourceError.network(URLError(.cancelled))
             },
             makeClient: { AgentReplayStreamingClient(replies: []) },
+            coreSettings: { core },
+            providerKind: { .deepseek },
+            hasCredential: { true },
             traceDirectory: traceDirectory
-        )
+        ))
 
-        guard case .cancelled = result else {
-            return XCTFail("repository cancellation must not surface as a failed pipeline: \(result)")
-        }
+        await session.start()
+
+        XCTAssertEqual(
+            session.progress.status(for: .dailyKline).detail,
+            .cancelled,
+            "repository cancellation must not surface as a failed pipeline"
+        )
+        XCTAssertNil(session.activeFailure)
+        XCTAssertNil(session.outcome)
+        XCTAssertNil(session.analysisResult)
     }
 
+    @MainActor
     func testStageOneWaitSkipsStageTwoAndStillConstructsClient() async throws {
         let snapshot = try eligibleSnapshot()
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: waitStage1JSON()),
         ])
-        let collector = ProgressCollector()
-        var loads = 0
-        var constructed = 0
-        let result = await runAnalysis(
+        let counters = CallCounters()
+        let session = await runSession(
             client: client,
             snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed,
-            onProgress: { collector.append($0) }
+            counters: counters
         )
-        guard case .finished(_, let outcome) = result else {
-            return XCTFail("expected finished wait path, got \(result)")
-        }
-        XCTAssertEqual(constructed, 1)
+        let outcome = try XCTUnwrap(session.outcome)
+        XCTAssertEqual(counters.constructed, 1)
         XCTAssertEqual(client.callCount, 1)
         XCTAssertTrue(outcome.gateShortcircuited)
-        let last = try XCTUnwrap(collector.snapshots.last)
-        XCTAssertEqual(last.status(for: .stage1).state, .completed)
-        XCTAssertEqual(last.status(for: .stage1).detail, .watchAndWait)
-        XCTAssertEqual(last.status(for: .stage2).state, .skipped)
-        XCTAssertEqual(last.status(for: .stage2).detail, .skipped)
+        XCTAssertEqual(session.progress.status(for: .stage1).state, .completed)
+        XCTAssertEqual(session.progress.status(for: .stage1).detail, .watchAndWait)
+        XCTAssertEqual(session.progress.status(for: .stage2).state, .skipped)
+        XCTAssertEqual(session.progress.status(for: .stage2).detail, .skipped)
     }
 
-    func testMissingModelConfigurationFailsBeforeLoadOrClient() async throws {
+    @MainActor
+    func testMissingModelConfigurationFailsBeforeLoadOrClient() async {
         var settings = coreSettings()
         settings.provider.model = ""
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
         ])
-        var loads = 0
-        var constructed = 0
-        let result = await AgentAnalysisRunner.run(
-            settings: settings,
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        let loads = CallCounters()
+        let constructed = CallCounters()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: {
-                loads += 1
+                loads.loads += 1
                 throw OutcomeError.unexpected
             },
             makeClient: {
-                constructed += 1
+                constructed.constructed += 1
                 return client
             },
-            traceDirectory: traceDirectory,
-            readiness: AgentModelServiceReadiness(
-                settings: settings,
-                providerKind: .deepseek,
-                hasCredential: true
-            )
-        )
-        guard case .failed(let failure) = result else {
-            return XCTFail("expected configuration failure, got \(result)")
-        }
-        XCTAssertEqual(failure.category, .configuration)
-        XCTAssertEqual(failure.reason, .missingModel)
-        XCTAssertEqual(failure.recovery, .settings)
-        XCTAssertEqual(loads, 0)
-        XCTAssertEqual(constructed, 0)
+            coreSettings: { settings },
+            providerKind: { .deepseek },
+            hasCredential: { true },
+            traceDirectory: traceDirectory
+        ))
+
+        await session.start()
+
+        let failure = session.activeFailure
+        XCTAssertEqual(failure?.category, .configuration)
+        XCTAssertEqual(failure?.reason, .missingModel)
+        XCTAssertEqual(failure?.recovery, .settings)
+        XCTAssertEqual(loads.loads, 0)
+        XCTAssertEqual(constructed.constructed, 0)
         XCTAssertEqual(client.callCount, 0)
     }
 
@@ -876,199 +867,9 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         )
     }
 
-    func testStaleGenerationCannotWriteBackToSession() async throws {
-        let snapshot = try eligibleSnapshot()
-        let session = AgentAnalysisRunSession()
-        let entered = AsyncSignal()
-        let gate = ReleaseGate()
-        let client = AgentReplayStreamingClient(replies: [
-            AgentScriptedLLMReply(content: validStage1JSON()),
-            AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
-        ])
-        let firstGeneration = await session.beginVisit()
-        let task = Task {
-            await AgentAnalysisRunner.run(
-                settings: coreSettings(),
-                cancel: CancelToken(),
-                callbacks: StreamCallbacks(),
-                load: {
-                    await entered.ping()
-                    await gate.wait()
-                    return .eligible(
-                        snapshot: snapshot,
-                        closedBarCount: snapshot.closedBars.count,
-                        diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
-                    )
-                },
-                makeClient: { client },
-                traceDirectory: traceDirectory,
-                session: session,
-                generation: firstGeneration
-            )
-        }
-        await entered.wait()
-        _ = await session.beginVisit()
-        let midResult = await session.result
-        let midProgress = await session.progress
-        XCTAssertNil(midResult)
-        XCTAssertEqual(midProgress.status(for: .configuration).state, .waiting)
-        await gate.open()
-        let returned = await task.value
-        guard case .finished = returned else {
-            return XCTFail("stale run still computes, got \(returned)")
-        }
-        let finalResult = await session.result
-        let finalProgress = await session.progress
-        XCTAssertNil(finalResult)
-        XCTAssertEqual(finalProgress.status(for: .configuration).state, .waiting)
-        XCTAssertEqual(client.callCount, 2)
-    }
-
-    @MainActor
-    func testPageDisappearanceCancelsBaseAnalysisBeforeStageTwoAndRejectsLateStream() async throws {
-        let snapshot = try eligibleSnapshot()
-        let entered = AsyncSignal()
-        let lateReady = AsyncSignal()
-        let releaseLate = ReleaseGate()
-        let client = CancellationProbeClient(
-            entered: entered,
-            lateReady: lateReady,
-            releaseLate: releaseLate
-        )
-        let lifecycle = AgentAnalysisPageTaskLifecycle()
-        let chunks = StreamChunkCollector()
-        let results = AnalysisResultCollector()
-        let settings = coreSettings()
-        let traceDirectory = self.traceDirectory!
-        let task = lifecycle.start { token in
-            let result = await AgentAnalysisRunner.run(
-                settings: settings,
-                cancel: token,
-                callbacks: StreamCallbacks(
-                    onContentToken: { _, _ in
-                        guard lifecycle.accepts(token) else { return }
-                        chunks.append("accepted")
-                    }
-                ),
-                load: {
-                    .eligible(
-                        snapshot: snapshot,
-                        closedBarCount: snapshot.closedBars.count,
-                        diagnostics: .clean(closedBarCount: snapshot.closedBars.count)
-                    )
-                },
-                makeClient: { client },
-                traceDirectory: traceDirectory
-            )
-            await results.store(result)
-        }
-
-        await entered.wait()
-        lifecycle.onDisappear()
-        await lateReady.wait()
-
-        let replacementStarted = AsyncSignal()
-        let replacement = lifecycle.start { _ in
-            await replacementStarted.ping()
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
-        }
-        await replacementStarted.wait()
-        await releaseLate.open()
-        _ = await task.value
-        lifecycle.onDisappear()
-        _ = await replacement.value
-
-        XCTAssertTrue(task.isCancelled)
-        XCTAssertTrue(replacement.isCancelled)
-        let baseSawCancellation = await client.sawCancellation()
-        let baseSawTokenCancellation = await client.sawTokenCancellation()
-        let baseCallCount = await client.callCount()
-        let baseLateCallbackDelivered = await client.lateCallbackDelivered()
-        XCTAssertTrue(baseSawCancellation)
-        XCTAssertTrue(baseSawTokenCancellation)
-        XCTAssertEqual(baseCallCount, 1)
-        XCTAssertTrue(baseLateCallbackDelivered)
-        XCTAssertTrue(chunks.values.isEmpty)
-        let result = await results.value
-        guard case .cancelled = result else {
-            return XCTFail("cancelled base analysis must finish silently, got \(String(describing: result))")
-        }
-    }
-
-    @MainActor
-    func testPageDisappearanceCancelsFollowUpAndRejectsLateStreamInNewVisit() async throws {
-        let snapshot = try eligibleSnapshot()
-        let entered = AsyncSignal()
-        let lateReady = AsyncSignal()
-        let releaseLate = ReleaseGate()
-        let client = CancellationProbeClient(
-            entered: entered,
-            lateReady: lateReady,
-            releaseLate: releaseLate
-        )
-        let session = AgentFollowUpSession(
-            record: AgentFollowUpRecord.make(
-                security: shenzhen,
-                settings: coreSettings(),
-                outcome: AnalysisOutcome(runID: AnalysisRunID(), snapshot: snapshot)
-            ),
-            sourceSnapshot: snapshot,
-            settings: coreSettings(),
-            sourceRunID: AnalysisRunID(),
-            client: client
-        )
-        let lifecycle = AgentAnalysisPageTaskLifecycle()
-        let chunks = StreamChunkCollector()
-        let task = lifecycle.start { token in
-            do {
-                _ = try await session.send(
-                    userText: AgentFollowUpPresentation.text(.direction),
-                    cancel: token,
-                    onReasoning: { _ in },
-                    onContent: { chunk in
-                        guard lifecycle.accepts(token) else { return }
-                        chunks.append(chunk)
-                    }
-                )
-            } catch {
-                // The page lifecycle owns cancellation; no follow-up result is accepted.
-            }
-        }
-
-        await entered.wait()
-        lifecycle.onDisappear()
-        await lateReady.wait()
-
-        let replacementStarted = AsyncSignal()
-        let replacement = lifecycle.start { _ in
-            await replacementStarted.ping()
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
-        }
-        await replacementStarted.wait()
-        await releaseLate.open()
-        _ = await task.value
-        lifecycle.onDisappear()
-        _ = await replacement.value
-
-        XCTAssertTrue(task.isCancelled)
-        XCTAssertTrue(replacement.isCancelled)
-        let followUpSawCancellation = await client.sawCancellation()
-        let followUpSawTokenCancellation = await client.sawTokenCancellation()
-        let followUpCallCount = await client.callCount()
-        let followUpLateCallbackDelivered = await client.lateCallbackDelivered()
-        XCTAssertTrue(followUpSawCancellation)
-        XCTAssertTrue(followUpSawTokenCancellation)
-        XCTAssertEqual(followUpCallCount, 1)
-        XCTAssertTrue(followUpLateCallbackDelivered)
-        XCTAssertTrue(chunks.values.isEmpty)
-        let events = await session.followUpEvents
-        XCTAssertEqual(events.last?.cancelled, true)
-    }
-
     func testIndependentRunsRecomputeWhenModelOrStanceOrEntryChanges() async throws {
         let snapshot = try eligibleSnapshot()
-        var loads = 0
-        var constructed = 0
+        let counters = CallCounters()
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
@@ -1082,52 +883,25 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
             AgentScriptedLLMReply(content: validStage2NoOrderJSON()),
         ])
 
-        _ = await runAnalysis(
-            client: client,
-            snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed
-        )
-        XCTAssertEqual(constructed, 1)
+        _ = await runSession(client: client, snapshot: snapshot, counters: counters)
+        XCTAssertEqual(counters.constructed, 1)
 
         var otherModel = coreSettings()
         otherModel.provider.model = "other-model"
-        _ = await runAnalysis(
-            client: client,
-            snapshot: snapshot,
-            settings: otherModel,
-            loads: &loads,
-            constructed: &constructed
-        )
-        XCTAssertEqual(constructed, 2)
+        _ = await runSession(client: client, snapshot: snapshot, settings: otherModel, counters: counters)
+        XCTAssertEqual(counters.constructed, 2)
 
         var otherStance = coreSettings()
         otherStance.general.decisionStance = .aggressive
-        _ = await runAnalysis(
-            client: client,
-            snapshot: snapshot,
-            settings: otherStance,
-            loads: &loads,
-            constructed: &constructed
-        )
-        XCTAssertEqual(constructed, 3)
+        _ = await runSession(client: client, snapshot: snapshot, settings: otherStance, counters: counters)
+        XCTAssertEqual(counters.constructed, 3)
 
-        _ = await runAnalysis(
-            client: client,
-            snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed
-        )
-        XCTAssertEqual(constructed, 4)
+        _ = await runSession(client: client, snapshot: snapshot, counters: counters)
+        XCTAssertEqual(counters.constructed, 4)
 
-        _ = await runAnalysis(
-            client: client,
-            snapshot: snapshot,
-            loads: &loads,
-            constructed: &constructed
-        )
-        XCTAssertEqual(constructed, 5)
-        XCTAssertEqual(loads, 5)
+        _ = await runSession(client: client, snapshot: snapshot, counters: counters)
+        XCTAssertEqual(counters.constructed, 5)
+        XCTAssertEqual(counters.loads, 5)
         XCTAssertEqual(client.callCount, 10)
     }
 
@@ -1258,46 +1032,42 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertTrue(standaloneUser.contains("## K线几何特征(程序预计算，仅作逐棒客观辅助"), standaloneUser)
     }
 
+    @MainActor
     func testIneligibleResultIsNotCached() async throws {
         let client = AgentReplayStreamingClient(replies: [
             AgentScriptedLLMReply(content: validStage1JSON()),
         ])
-        var loads = 0
-        var constructed = 0
-        let first = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
-            load: {
-                loads += 1
-                return try emptyLoad()
-            },
-            makeClient: {
-                constructed += 1
-                return client
-            },
-            traceDirectory: traceDirectory
-        )
-        _ = await AgentAnalysisRunner.run(
-            settings: coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
-            load: {
-                loads += 1
-                return try emptyLoad()
-            },
-            makeClient: {
-                constructed += 1
-                return client
-            },
-            traceDirectory: traceDirectory
-        )
-        XCTAssertEqual(loads, 2)
-        XCTAssertEqual(constructed, 0)
-        XCTAssertEqual(client.callCount, 0)
-        guard case .failed = first else {
-            return XCTFail("expected technical failure, got \(first)")
+        let loads = CallCounters()
+        let constructed = CallCounters()
+        let core = coreSettings()
+        func makeSession() -> AgentAnalysisPageSession {
+            AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
+                load: {
+                    loads.loads += 1
+                    return try self.emptyLoad()
+                },
+                makeClient: {
+                    constructed.constructed += 1
+                    return client
+                },
+                coreSettings: { core },
+                providerKind: { .deepseek },
+                hasCredential: { true },
+                traceDirectory: traceDirectory
+            ))
         }
+
+        let first = makeSession()
+        await first.start()
+        let second = makeSession()
+        await second.start()
+
+        XCTAssertEqual(loads.loads, 2)
+        XCTAssertEqual(constructed.constructed, 0)
+        XCTAssertEqual(client.callCount, 0)
+        XCTAssertEqual(first.activeFailure?.category, .unavailableData)
+        XCTAssertEqual(first.activeFailure?.reason, .noUsableBars)
+        XCTAssertEqual(second.activeFailure?.category, .unavailableData)
     }
 
     func testCoreSettingsKeepAPIKeyEmptyForFollowUp() {
@@ -1306,19 +1076,15 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(settings.general.decisionStance, .conservative)
     }
 
-    private func runAnalysis(
+    @MainActor
+    private func runSession(
         client: AgentReplayStreamingClient,
         snapshot: AnalysisSnapshot,
         settings: AgentCoreSettings? = nil,
-        loads: inout Int,
-        constructed: inout Int,
-        onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)? = nil
-    ) async -> AgentAnalysisResult {
-        let counters = CallCounters()
-        let result = await AgentAnalysisRunner.run(
-            settings: settings ?? coreSettings(),
-            cancel: CancelToken(),
-            callbacks: StreamCallbacks(),
+        counters: CallCounters = CallCounters()
+    ) async -> AgentAnalysisPageSession {
+        let core = settings ?? coreSettings()
+        let session = AgentAnalysisPageSession(security: shenzhen, dependencies: .init(
             load: {
                 counters.loads += 1
                 return .eligible(
@@ -1331,31 +1097,27 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
                 counters.constructed += 1
                 return client
             },
-            traceDirectory: traceDirectory,
-            onProgress: onProgress
-        )
-        loads += counters.loads
-        constructed += counters.constructed
-        return result
+            coreSettings: { core },
+            providerKind: { .deepseek },
+            hasCredential: { true },
+            traceDirectory: traceDirectory
+        ))
+        await session.start()
+        return session
+    }
+
+    /// The daily-K-line step publishes its closed bar count as step detail.
+    @MainActor
+    private func candleCount(of session: AgentAnalysisPageSession) -> Int? {
+        guard case .candleCount(let count)? = session.progress.status(for: .dailyKline).detail else {
+            return nil
+        }
+        return count
     }
 
     private final class CallCounters: @unchecked Sendable {
         var loads = 0
         var constructed = 0
-    }
-
-    private final class ProgressCollector: @unchecked Sendable {
-        private let lock = NSLock()
-        private var values: [AgentAnalysisPipelineProgress] = []
-
-        var snapshots: [AgentAnalysisPipelineProgress] {
-            lock.lock(); defer { lock.unlock() }
-            return values
-        }
-
-        func append(_ value: AgentAnalysisPipelineProgress) {
-            lock.lock(); values.append(value); lock.unlock()
-        }
     }
 
     private final class StreamChunkCollector: @unchecked Sendable {
@@ -1369,14 +1131,6 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         func append(_ chunk: String) {
             lock.lock(); collected.append(chunk); lock.unlock()
-        }
-    }
-
-    private actor AnalysisResultCollector {
-        private(set) var value: AgentAnalysisResult?
-
-        func store(_ result: AgentAnalysisResult) {
-            value = result
         }
     }
 
@@ -1411,122 +1165,6 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         func record(_ provider: ProviderSettings) {
             providers.append(provider)
-        }
-    }
-
-    private actor AsyncSignal {
-        private var continuation: CheckedContinuation<Void, Never>?
-        private var pinged = false
-
-        func ping() {
-            pinged = true
-            continuation?.resume()
-            continuation = nil
-        }
-
-        func wait() async {
-            if pinged { return }
-            await withCheckedContinuation { continuation = $0 }
-        }
-    }
-
-    private actor ReleaseGate {
-        private var opened = false
-        private var waiters: [CheckedContinuation<Void, Never>] = []
-
-        func wait() async {
-            if opened { return }
-            await withCheckedContinuation { waiters.append($0) }
-        }
-
-        func open() {
-            opened = true
-            let pending = waiters
-            waiters.removeAll()
-            pending.forEach { $0.resume() }
-        }
-    }
-
-    private final class CancellationProbeClient: LLMStreamingClient, @unchecked Sendable {
-        private let state = CancellationProbeState()
-        private let entered: AsyncSignal
-        private let lateReady: AsyncSignal?
-        private let releaseLate: ReleaseGate?
-
-        init(
-            entered: AsyncSignal,
-            lateReady: AsyncSignal? = nil,
-            releaseLate: ReleaseGate? = nil
-        ) {
-            self.entered = entered
-            self.lateReady = lateReady
-            self.releaseLate = releaseLate
-        }
-
-        func callCount() async -> Int {
-            await state.callCount
-        }
-
-        func sawCancellation() async -> Bool {
-            await state.sawCancellation
-        }
-
-        func sawTokenCancellation() async -> Bool {
-            await state.sawTokenCancellation
-        }
-
-        func lateCallbackDelivered() async -> Bool {
-            await state.lateCallbackDelivered
-        }
-
-        func streamChat(
-            messages: [ChatMessage],
-            provider: ProviderSettings,
-            cancel: CancelToken,
-            onReasoning: @escaping @Sendable (String) -> Void,
-            onContent: @escaping @Sendable (String) -> Void
-        ) async throws -> AIReply {
-            await state.recordCall()
-            await entered.ping()
-
-            do {
-                try await Task.sleep(nanoseconds: 10_000_000_000)
-            } catch is CancellationError {
-                guard cancel.isCancelled || Task.isCancelled else {
-                    throw LLMError.cancelled
-                }
-                await state.recordCancellation(tokenWasCancelled: cancel.isCancelled)
-                if let lateReady { await lateReady.ping() }
-                if let releaseLate { await releaseLate.wait() }
-                await state.recordLateCallback()
-                onContent("late chunk")
-                throw LLMError.cancelled
-            }
-            guard cancel.isCancelled || Task.isCancelled else {
-                return AIReply(content: "unexpected", reasoningContent: "", usage: AIUsage())
-            }
-            await state.recordCancellation(tokenWasCancelled: cancel.isCancelled)
-            throw LLMError.cancelled
-        }
-    }
-
-    private actor CancellationProbeState {
-        private(set) var callCount = 0
-        private(set) var sawCancellation = false
-        private(set) var sawTokenCancellation = false
-        private(set) var lateCallbackDelivered = false
-
-        func recordCall() {
-            callCount += 1
-        }
-
-        func recordCancellation(tokenWasCancelled: Bool) {
-            sawCancellation = true
-            sawTokenCancellation = sawTokenCancellation || tokenWasCancelled
-        }
-
-        func recordLateCallback() {
-            lateCallbackDelivered = true
         }
     }
 
