@@ -107,7 +107,7 @@ enum AgentOutboundPayloadBuilder {
             } catch {
                 return .willNotSend(
                     recipient: recipient,
-                    reason: .technical(technicalFailure(for: error))
+                    reason: .technical(AgentBridgeFailureClassifier.outboundTechnicalFailure(for: error))
                 )
             }
             switch loaded {
@@ -149,25 +149,6 @@ enum AgentOutboundPayloadBuilder {
             return .network
         case .repositoryAllSources:
             return .allSources
-        default:
-            return .unknown
-        }
-    }
-
-    private static func technicalFailure(for error: Error) -> AgentOutboundPayloadTechnicalFailure {
-        let classification = AgentBridgeFailureClassifier.classify(error)
-        if AgentBridgeFailureClassifier.disposition(for: classification) == .cancelled {
-            return .cancelled
-        }
-        switch classification {
-        case .contract:
-            return .decode
-        case .http, .transport, .timeout:
-            return .network
-        case .allSources:
-            return .allSources
-        case .cancelled:
-            return .cancelled
         default:
             return .unknown
         }

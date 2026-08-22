@@ -252,4 +252,310 @@ enum AgentBridgeFailureClassifier {
         guard !digits.isEmpty else { return nil }
         return Int(String(decoding: digits, as: UTF8.self))
     }
+
+    /// Whether a typed error is a cancellation. Orchestration consults this
+    /// entry instead of handling the intermediate classification itself.
+    static func isCancellation(_ error: Error) -> Bool {
+        disposition(for: classify(error)) == .cancelled
+    }
+
+    /// The outbound-confirmation leg of the mapping: a raw load error is
+    /// projected onto the payload's technical-failure vocabulary here so the
+    /// payload builder never sees the intermediate classification.
+    static func outboundTechnicalFailure(for error: Error) -> AgentOutboundPayloadTechnicalFailure {
+        let classification = classify(error)
+        if disposition(for: classification) == .cancelled {
+            return .cancelled
+        }
+        switch classification {
+        case .contract:
+            return .decode
+        case .http, .transport, .timeout:
+            return .network
+        case .allSources:
+            return .allSources
+        case .cancelled:
+            return .cancelled
+        default:
+            return .unknown
+        }
+    }
+}
+
+// MARK: - Failure taxonomy mapping
+//
+// The single mapping site: raw errors, diagnostic messages and the
+// repository's carried classification are converted onto the two failure
+// taxonomies here and nowhere else. Consumers construct failures through
+// these entry points and never handle the intermediate classification.
+
+extension AgentAnalysisFailure {
+    static func repository(_ failure: RepositoryKlineBridgeFailure) -> AgentAnalysisFailure {
+        switch failure {
+        case .unsupported:
+            return AgentAnalysisFailure(
+                category: .unavailableData,
+                reason: .unsupportedData,
+                recovery: .none,
+                diagnostic: failure.localizedDescription
+            )
+        case .noUsableBars:
+            return AgentAnalysisFailure(
+                category: .unavailableData,
+                reason: .noUsableBars,
+                recovery: .none,
+                diagnostic: failure.localizedDescription
+            )
+        case .fetchFailed(let message, let facts):
+            if facts.failureClassification.map({ AgentBridgeFailureClassifier.disposition(for: $0) }) == .cancelled {
+                return .cancellation
+            }
+            return classifyRepositoryFetch(
+                message: message,
+                classification: facts.failureClassification
+            )
+        }
+    }
+
+    static func thrownLoadError(_ error: Error) -> AgentAnalysisFailure {
+        if let source = error as? DataSourceError {
+            if case .unsupported = source {
+                return AgentAnalysisFailure(
+                    category: .unavailableData,
+                    reason: .unsupportedData,
+                    recovery: .none,
+                    diagnostic: source.localizedDescription
+                )
+            }
+        }
+        let classification = AgentBridgeFailureClassifier.classify(error)
+        if AgentBridgeFailureClassifier.disposition(for: classification) == .cancelled {
+            return .cancellation
+        }
+        return classifyRepositoryFetch(message: error.localizedDescription, classification: classification)
+    }
+
+    static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
+        let classification = AgentBridgeFailureClassifier.classify(message: message)
+        switch AgentBridgeFailureClassifier.disposition(for: classification) {
+        case .cancelled:
+            return .cancellation
+        case .authentication:
+            return AgentAnalysisFailure(
+                category: .authentication,
+                reason: .authenticationRejected,
+                recovery: .settings,
+                diagnostic: classification.diagnostic,
+                cause: classification.modelCause
+            )
+        case .configuration:
+            return configuration(
+                reason: .invalidEndpoint,
+                diagnostic: classification.diagnostic,
+                cause: classification.modelCause
+            )
+        case .network(let networkReason):
+            return network(
+                diagnostic: classification.diagnostic,
+                boundary: boundary,
+                reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
+                cause: classification.modelCause
+            )
+        case .quota:
+            return AgentAnalysisFailure(
+                category: .quota,
+                reason: .quotaExhausted,
+                recovery: .settings,
+                diagnostic: classification.diagnostic,
+                cause: classification.modelCause
+            )
+        case .contract:
+            return contract(
+                diagnostic: classification.diagnostic,
+                boundary: boundary,
+                cause: classification.modelCause
+            )
+        case .tokenBudget:
+            return AgentAnalysisFailure(
+                category: .unrecoverable,
+                reason: .tokenBudgetExhausted,
+                recovery: .none,
+                diagnostic: classification.diagnostic,
+                cause: classification.modelCause
+            )
+        case .unrecoverable:
+            return AgentAnalysisFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                diagnostic: classification.diagnostic,
+                cause: classification.modelCause
+            )
+        }
+    }
+
+    private static func classifyRepositoryFetch(
+        message: String,
+        classification: AgentBridgeFailureClassification?
+    ) -> AgentAnalysisFailure {
+        guard let classification else {
+            return unrecoverableRepositoryFailure(diagnostic: message)
+        }
+
+        switch classification {
+        case .transport:
+            return network(
+                diagnostic: message,
+                boundary: .dailyKline,
+                cause: classification.repositoryCause
+            )
+        case .timeout:
+            return network(
+                diagnostic: message,
+                boundary: .dailyKline,
+                reason: .requestTimedOut,
+                cause: classification.repositoryCause
+            )
+        case .contract:
+            return contract(
+                diagnostic: message,
+                boundary: .dailyKline,
+                cause: classification.repositoryCause
+            )
+        case .http:
+            switch AgentBridgeFailureClassifier.disposition(for: classification) {
+            case .network(let networkReason):
+                return network(
+                    diagnostic: message,
+                    boundary: .dailyKline,
+                    reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
+                    cause: classification.repositoryCause
+                )
+            default:
+                // Public repository HTTP responses are not model-service
+                // configuration. A rejected response is terminal here;
+                // notably HTTP 400 never receives a retry action.
+                return unrecoverableRepositoryFailure(
+                    diagnostic: message,
+                    cause: classification.repositoryCause ?? .repositoryLoad
+                )
+            }
+        case .allSources:
+            return unrecoverableRepositoryFailure(
+                diagnostic: message,
+                cause: classification.repositoryCause ?? .repositoryAllSources
+            )
+        case .cancelled:
+            return .cancellation
+        case .quota, .badURL, .tokenBudget, .unexpected:
+            return unrecoverableRepositoryFailure(
+                diagnostic: message,
+                cause: classification.repositoryCause ?? .repositoryLoad
+            )
+        }
+    }
+
+    private static func unrecoverableRepositoryFailure(
+        diagnostic: String,
+        cause: AgentBridgeFailureCause = .repositoryLoad
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .unrecoverable,
+            reason: .unexpected,
+            recovery: .none,
+            diagnostic: diagnostic,
+            cause: cause
+        )
+    }
+
+    private static func network(
+        diagnostic: String,
+        boundary: AgentAnalysisRetryBoundary,
+        reason: AgentAnalysisFailureReason = .networkUnavailable,
+        cause: AgentBridgeFailureCause? = nil
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .network,
+            reason: reason,
+            recovery: .retry(boundary),
+            diagnostic: diagnostic,
+            cause: cause
+        )
+    }
+
+    private static func contract(
+        diagnostic: String,
+        boundary: AgentAnalysisRetryBoundary,
+        cause: AgentBridgeFailureCause? = nil
+    ) -> AgentAnalysisFailure {
+        AgentAnalysisFailure(
+            category: .contract,
+            reason: .contractExhausted,
+            recovery: .retry(boundary),
+            diagnostic: diagnostic,
+            cause: cause
+        )
+    }
+}
+
+extension AgentFollowUpFailure {
+    /// The follow-up leg of the mapping: a model-boundary error is converted
+    /// onto the follow-up taxonomy here. Cancellation deliberately produces
+    /// no user-visible failure.
+    static func classify(_ error: Error) -> AgentFollowUpFailure? {
+        let classification = AgentBridgeFailureClassifier.classify(error)
+        switch AgentBridgeFailureClassifier.disposition(for: classification) {
+        case .cancelled:
+            return nil
+        case .contract:
+            return AgentFollowUpFailure(
+                category: .contract,
+                reason: .contractExhausted,
+                recovery: .retry,
+                cause: classification.modelCause
+            )
+        case .authentication:
+            return AgentFollowUpFailure(
+                category: .authentication,
+                reason: .authenticationRejected,
+                recovery: .settings,
+                cause: classification.modelCause
+            )
+        case .configuration:
+            return AgentFollowUpFailure(
+                category: .configuration,
+                reason: .invalidConfiguration,
+                recovery: .settings,
+                cause: classification.modelCause
+            )
+        case .network(let networkReason):
+            return AgentFollowUpFailure(
+                category: .network,
+                reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
+                recovery: .retry,
+                cause: classification.modelCause
+            )
+        case .quota:
+            return AgentFollowUpFailure(
+                category: .quota,
+                reason: .quotaExhausted,
+                recovery: .settings,
+                cause: classification.modelCause
+            )
+        case .tokenBudget:
+            return AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .tokenBudgetExhausted,
+                recovery: .none,
+                cause: classification.modelCause
+            )
+        case .unrecoverable:
+            return AgentFollowUpFailure(
+                category: .unrecoverable,
+                reason: .unexpected,
+                recovery: .none,
+                cause: classification.modelCause
+            )
+        }
+    }
 }
