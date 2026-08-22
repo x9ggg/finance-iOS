@@ -1,7 +1,17 @@
 import Foundation
 
+// Single owner of failure classification in the Bridge. Raw errors and
+// diagnostic messages are classified once here, and the complete mapping
+// onto the analysis, follow-up and outbound failure vocabularies lives in
+// this file and nowhere else. The intermediate classification below is
+// Bridge-internal plumbing: the quality-pipeline outcome still carries it
+// for the repository boundary, but consumers of the taxonomies never
+// handle it — a copy-code or recovery-semantics change touches only this
+// file (Views translate the typed reasons/causes they receive).
+
 /// Raw failures classified at the Bridge boundary. Diagnostics are retained
-/// for traces only; Views consume the typed disposition and provenance below.
+/// for traces only; recovery semantics come from the classifier's typed
+/// dispositions below.
 enum AgentBridgeFailureClassification: Sendable, Equatable {
     case cancelled
     case contract(diagnostic: String)
