@@ -99,6 +99,69 @@ enum AgentBridgeFailureDisposition: Sendable, Equatable {
     case unrecoverable
 }
 
+/// Classification of a diagnostic message from a boundary whose terminal
+/// state is already typed as failed. Raw text can never evidence
+/// cancellation — only typed errors can — so no cancelled case exists and a
+/// sealed failure cannot be re-interpreted as a cancellation by its message.
+enum AgentBridgeSealedFailureClassification: Sendable, Equatable {
+    case contract(diagnostic: String)
+    case http(status: Int, diagnostic: String)
+    case quota(diagnostic: String)
+    case badURL(diagnostic: String)
+    case transport(diagnostic: String)
+    case timeout(diagnostic: String)
+    case tokenBudget(diagnostic: String)
+    case allSources(diagnostic: String)
+    case unexpected(diagnostic: String)
+
+    var diagnostic: String {
+        switch self {
+        case .contract(let diagnostic), .http(_, let diagnostic), .quota(let diagnostic),
+             .badURL(let diagnostic), .transport(let diagnostic), .timeout(let diagnostic),
+             .tokenBudget(let diagnostic), .allSources(let diagnostic),
+             .unexpected(let diagnostic):
+            return diagnostic
+        }
+    }
+
+    /// Widens to the full classification. Message text cannot carry a
+    /// cancellation, so the widened value is never `.cancelled`.
+    var generalized: AgentBridgeFailureClassification {
+        switch self {
+        case .contract(let diagnostic):
+            return .contract(diagnostic: diagnostic)
+        case .http(let status, let diagnostic):
+            return .http(status: status, diagnostic: diagnostic)
+        case .quota(let diagnostic):
+            return .quota(diagnostic: diagnostic)
+        case .badURL(let diagnostic):
+            return .badURL(diagnostic: diagnostic)
+        case .transport(let diagnostic):
+            return .transport(diagnostic: diagnostic)
+        case .timeout(let diagnostic):
+            return .timeout(diagnostic: diagnostic)
+        case .tokenBudget(let diagnostic):
+            return .tokenBudget(diagnostic: diagnostic)
+        case .allSources(let diagnostic):
+            return .allSources(diagnostic: diagnostic)
+        case .unexpected(let diagnostic):
+            return .unexpected(diagnostic: diagnostic)
+        }
+    }
+}
+
+/// Recovery disposition of a boundary already typed as failed — the sealed
+/// counterpart of `AgentBridgeFailureDisposition` without a cancelled case.
+enum AgentBridgeSealedFailureDisposition: Sendable, Equatable {
+    case contract
+    case authentication
+    case configuration
+    case network(AgentBridgeNetworkFailureReason)
+    case quota
+    case tokenBudget
+    case unrecoverable
+}
+
 enum AgentBridgeFailureClassifier {
     static func classify(_ error: Error) -> AgentBridgeFailureClassification {
         if error is CancellationError { return .cancelled }
@@ -144,7 +207,7 @@ enum AgentBridgeFailureClassifier {
                 return .tokenBudget(diagnostic: error.errorDescription ?? message)
             }
         }
-        return classify(message: error.localizedDescription)
+        return classify(sealedMessage: error.localizedDescription).generalized
     }
 
     static func classify(dataSourceError error: DataSourceError) -> AgentBridgeFailureClassification {
@@ -178,7 +241,10 @@ enum AgentBridgeFailureClassifier {
         }
     }
 
-    static func classify(message: String) -> AgentBridgeFailureClassification {
+    /// Classifies the diagnostic message of a boundary already typed as
+    /// failed. The sealed result cannot express cancellation; callers that
+    /// hold a typed error use `classify(_:)` instead.
+    static func classify(sealedMessage message: String) -> AgentBridgeSealedFailureClassification {
         if let status = httpStatus(in: message) {
             if status == 402 || isQuotaExhaustedText(message) {
                 return .quota(diagnostic: message)
@@ -205,6 +271,43 @@ enum AgentBridgeFailureClassifier {
             return .tokenBudget(diagnostic: message)
         }
         return .unexpected(diagnostic: message)
+    }
+
+    /// Disposition of a sealed classification. The HTTP status table mirrors
+    /// the http arm of `disposition(for:)`; both are locked by contract
+    /// tests, one through typed errors and one through sealed messages.
+    static func sealedDisposition(
+        for classification: AgentBridgeSealedFailureClassification
+    ) -> AgentBridgeSealedFailureDisposition {
+        switch classification {
+        case .contract:
+            return .contract
+        case .http(let status, _):
+            switch status {
+            case 401, 403:
+                return .authentication
+            case 404:
+                return .configuration
+            case 408:
+                return .network(.timedOut)
+            case 429, 500...599:
+                return .network(.unavailable)
+            default:
+                return .unrecoverable
+            }
+        case .quota:
+            return .quota
+        case .badURL:
+            return .configuration
+        case .transport:
+            return .network(.unavailable)
+        case .timeout:
+            return .network(.timedOut)
+        case .tokenBudget:
+            return .tokenBudget
+        case .allSources, .unexpected:
+            return .unrecoverable
+        }
     }
 
     static func disposition(
@@ -335,31 +438,35 @@ extension AgentAnalysisFailure {
         return classifyRepositoryFetch(message: error.localizedDescription, classification: classification)
     }
 
+    /// Maps the diagnostic message of a model boundary already typed as
+    /// failed (a `.stage1Failed` / `.stage2Failed` event or a failed terminal
+    /// outcome). The message refines why the run failed — copy and recovery
+    /// semantics; the cancel/fail verdict is decided by typed terminal state
+    /// before this is consulted and is not expressible here.
     static func model(_ message: String, boundary: AgentAnalysisRetryBoundary) -> AgentAnalysisFailure {
-        let classification = AgentBridgeFailureClassifier.classify(message: message)
-        switch AgentBridgeFailureClassifier.disposition(for: classification) {
-        case .cancelled:
-            return .cancellation
+        let classification = AgentBridgeFailureClassifier.classify(sealedMessage: message)
+        let cause = classification.generalized.modelCause
+        switch AgentBridgeFailureClassifier.sealedDisposition(for: classification) {
         case .authentication:
             return AgentAnalysisFailure(
                 category: .authentication,
                 reason: .authenticationRejected,
                 recovery: .settings,
                 diagnostic: classification.diagnostic,
-                cause: classification.modelCause
+                cause: cause
             )
         case .configuration:
             return configuration(
                 reason: .invalidEndpoint,
                 diagnostic: classification.diagnostic,
-                cause: classification.modelCause
+                cause: cause
             )
         case .network(let networkReason):
             return network(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
                 reason: networkReason == .timedOut ? .requestTimedOut : .networkUnavailable,
-                cause: classification.modelCause
+                cause: cause
             )
         case .quota:
             return AgentAnalysisFailure(
@@ -367,13 +474,13 @@ extension AgentAnalysisFailure {
                 reason: .quotaExhausted,
                 recovery: .settings,
                 diagnostic: classification.diagnostic,
-                cause: classification.modelCause
+                cause: cause
             )
         case .contract:
             return contract(
                 diagnostic: classification.diagnostic,
                 boundary: boundary,
-                cause: classification.modelCause
+                cause: cause
             )
         case .tokenBudget:
             return AgentAnalysisFailure(
@@ -381,7 +488,7 @@ extension AgentAnalysisFailure {
                 reason: .tokenBudgetExhausted,
                 recovery: .none,
                 diagnostic: classification.diagnostic,
-                cause: classification.modelCause
+                cause: cause
             )
         case .unrecoverable:
             return AgentAnalysisFailure(
@@ -389,7 +496,7 @@ extension AgentAnalysisFailure {
                 reason: .unexpected,
                 recovery: .none,
                 diagnostic: classification.diagnostic,
-                cause: classification.modelCause
+                cause: cause
             )
         }
     }

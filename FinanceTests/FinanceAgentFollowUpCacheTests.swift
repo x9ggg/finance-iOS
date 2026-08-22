@@ -382,6 +382,37 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(missingEndpoint.recovery, .settings)
     }
 
+    /// Cancellation of a sealed run is decided by typed terminal state only.
+    /// Diagnostic text that merely looks cancel-ish must never re-interpret a
+    /// typed failure as a cancellation, and its copy/recovery semantics stay
+    /// the ordinary failure mapping.
+    func testSealedFailureMessagesNeverReinterpretCancellation() {
+        let adversarial = [
+            "已取消",
+            "user_cancelled",
+            "cancelled by user",
+            "取消",
+            "HTTP 499：client closed request",
+        ]
+        for message in adversarial {
+            let failure = AgentAnalysisFailure.model(message, boundary: .stage2)
+            XCTAssertFalse(failure.isCancellation, message)
+            XCTAssertEqual(failure.category, .unrecoverable, message)
+            XCTAssertEqual(failure.reason, .unexpected, message)
+            XCTAssertEqual(failure.recovery, .none, message)
+        }
+
+        // Refinement of why-failed still works on sealed messages: the
+        // message selects copy and recovery, never the cancel/fail verdict.
+        let serviceUnavailable = AgentAnalysisFailure.model("HTTP 503：provider detail", boundary: .stage1)
+        XCTAssertFalse(serviceUnavailable.isCancellation)
+        XCTAssertEqual(serviceUnavailable.recovery, .retry(.stage1))
+
+        let quota = AgentAnalysisFailure.model("API 额度耗尽，请充值或更换 API", boundary: .stage1)
+        XCTAssertFalse(quota.isCancellation)
+        XCTAssertEqual(quota.recovery, .settings)
+    }
+
     func testTraceProgramOverridesNeverReachTheRewriteList() throws {
         let url = traceDirectory.appendingPathComponent("trace.json")
         let trace = """
