@@ -71,10 +71,12 @@ final class FinanceAgentBasisCaliberTests: XCTestCase {
 
     func testKnownDefectFieldAnnotationHasSingleAuthoritativeDefinition() {
         XCTAssertEqual(AgentBasisKnownDefectField.allCases, [.pullbackFromRecentExtreme])
-        // The annotation is tied to the disclosure fact it describes.
+        // The annotation is tied to the disclosure fact it governs, and the
+        // row builder routes through that mapping (not through a parallel
+        // literal at the construction site).
         XCTAssertEqual(
-            AgentBasisKnownDefectField.pullbackFromRecentExtreme.rawValue,
-            AgentBasisFactKind.pullback.rawValue
+            AgentBasisKnownDefectField.pullbackFromRecentExtreme.factKind,
+            .pullback
         )
         XCTAssertEqual(
             AgentBasisKnownDefectField.pullbackFromRecentExtreme.upstreamIssue,
@@ -105,7 +107,7 @@ final class FinanceAgentBasisCaliberTests: XCTestCase {
         let bridgeFiles = try swiftFiles(in: repoRoot.appendingPathComponent("Finance/Agent/Bridge"))
         // Each Core entry point may be touched by exactly one Bridge file —
         // the owner. A second call site would be a second caliber.
-        for token in ["computeKlineGeometryFeatures", "renderKlineTable", "computeSimpleMarketFeatures"] {
+        for token in coreTableEntryPoints {
             let hits = try bridgeFiles.filter { file in
                 try String(contentsOf: file, encoding: .utf8).contains(token)
             }
@@ -116,7 +118,7 @@ final class FinanceAgentBasisCaliberTests: XCTestCase {
         }
 
         let viewFiles = try swiftFiles(in: repoRoot.appendingPathComponent("Finance/Agent/Views"))
-        for token in ["computeKlineGeometryFeatures", "renderKlineTable", "computeSimpleMarketFeatures"] {
+        for token in coreTableEntryPoints {
             for file in viewFiles {
                 let text = try String(contentsOf: file, encoding: .utf8)
                 XCTAssertFalse(text.contains(token), "\(file.lastPathComponent) must not compute feature tables")
@@ -137,6 +139,12 @@ final class FinanceAgentBasisCaliberTests: XCTestCase {
     }
 
     // MARK: - Fixtures
+
+    /// Core entry points that build the feature tables. One Bridge call
+    /// site each — the owner — is what makes the caliber single-sourced.
+    private let coreTableEntryPoints = [
+        "computeKlineGeometryFeatures", "renderKlineTable", "computeSimpleMarketFeatures",
+    ]
 
     private func makeFrame(count: Int) -> KlineFrame {
         let bars = (0..<count).map { index in

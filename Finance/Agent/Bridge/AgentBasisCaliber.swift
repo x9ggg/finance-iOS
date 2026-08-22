@@ -1,13 +1,15 @@
 import Foundation
 
 // Single Bridge-side owner of the per-bar feature-table and analysis-basis
-// caliber. The geometry rows the model prompt carries and the tables the
-// analysis-basis disclosure renders must come from one source, so a future
-// upstream fix lands in exactly one place. Core is frozen: this owner
-// mirrors Core's actual behavior — including its two known defects below —
-// and never corrects it. The golden parity is generated against the upstream
-// caliber, so "fixing" a mirror here would desynchronize the prompt from
-// Core without making any field correct.
+// caliber. The model prompt's tables are assembled by frozen Core; this
+// owner holds the authoritative caliber definitions and every Bridge-side
+// take-up point — the disclosure tables, the follow-up model messages, the
+// deterministic summary window — so when an upstream fix lands, this
+// repository's share of the change is confined to this file. The owner
+// mirrors Core's actual behavior, including its two known defects below,
+// and never corrects it. The golden parity is generated against the
+// upstream caliber, so "fixing" a mirror here would desynchronize the
+// prompt from Core without making any field correct.
 
 enum AgentBasisCaliber {
     /// 结构块窗口：40 根已收盘 K 线。One authoritative window that the model
@@ -18,14 +20,14 @@ enum AgentBasisCaliber {
 
     // MARK: - 逐棒几何表（模型提示侧与展示侧共用）
 
-    /// Geometry rows the model prompt carries. KNOWN UPSTREAM DEFECT: Core's
-    /// `PromptAssembler` does not pass the row limit
-    /// (FA_desktop#17, docs/ARCHITECTURE.md 已知代价 7), so stage 1 and 2
-    /// currently send the full ~120-bar window instead of the spec'd newest
-    /// `structureWindowBars` rows. This mirror deliberately reproduces that
-    /// behavior. When the upstream fix lands, this function is the single
-    /// landing point: pass `limit: structureWindowBars` and the prompt and
-    /// the disclosure move together.
+    /// Authoritative caliber for the geometry rows the model prompt
+    /// carries. KNOWN UPSTREAM DEFECT: Core's `PromptAssembler` does not
+    /// pass the row limit (FA_desktop#17, docs/ARCHITECTURE.md 已知代价 7),
+    /// so stage 1 and 2 currently send the full ~120-bar window instead of
+    /// the spec'd newest `structureWindowBars` rows. This function mirrors
+    /// that actual behavior. When the upstream fix lands, this function is
+    /// the single landing point: pass `limit: structureWindowBars` and the
+    /// disclosure moves together with the fixed prompt.
     static func promptGeometryRows(for frame: KlineFrame) -> [KlineGeometryFeature] {
         KlineFeatures.computeKlineGeometryFeatures(frame)
     }
@@ -60,7 +62,7 @@ enum AgentBasisCaliber {
     /// `AgentBasisKnownDefectField.pullbackFromRecentExtreme`.
     static func pullbackFact(from features: SimpleMarketFeatures) -> AgentBasisFactRow {
         AgentBasisFactRow(
-            kind: .pullback,
+            kind: AgentBasisKnownDefectField.pullbackFromRecentExtreme.factKind,
             value: .pullback(depthAtr: features.pullbackDepthAtr, bars: features.pullbackBars),
             signedValue: nil
         )
@@ -78,6 +80,15 @@ enum AgentBasisKnownDefectField: String, CaseIterable, Sendable, Equatable {
     /// and the golden parity is generated against this upstream caliber
     /// (passing parity does not certify the field). Fix belongs upstream.
     case pullbackFromRecentExtreme = "pullback"
+
+    /// The disclosure fact this annotation governs. The row builder routes
+    /// through this mapping, so the annotation and the projected fact cannot
+    /// drift apart.
+    var factKind: AgentBasisFactKind {
+        switch self {
+        case .pullbackFromRecentExtreme: return .pullback
+        }
+    }
 
     /// Upstream tracking for the defect, one authoritative mapping.
     var upstreamIssue: String {
