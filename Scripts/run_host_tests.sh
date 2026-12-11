@@ -112,6 +112,7 @@ default_suites=(
     FinanceTests/FinanceAgentOrchestrationContractTests.swift
     FinanceTests/FinanceAgentSettingsAndCredentialsTests.swift
     FinanceTests/HomeMarketDiscoveryTests.swift
+    FinanceTests/LiveProviderContractTests.swift
     FinanceTests/MarketCoreAndResilienceTests.swift
     FinanceTests/MarketDataRoutingTests.swift
     FinanceTests/PaperTradingAccountTests.swift

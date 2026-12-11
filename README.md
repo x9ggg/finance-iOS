@@ -40,7 +40,7 @@ xcodebuild -project Finance.xcodeproj -scheme Finance \
   CODE_SIGNING_ALLOWED=NO build-for-testing
 ```
 
-默认 `Finance` scheme 仅运行离线契约与 fixture 旅程；公网校验位于独立的 `FinanceLiveTests` scheme。
+默认 `Finance` scheme 与 `run_host_tests.sh` 仅运行离线契约与 fixture 旅程；公网数据源探针位于独立的 `FinanceLiveTests` scheme（或运行 `RUN_LIVE_PROVIDER_TESTS=1 ./Scripts/run_host_tests.sh FinanceTests/LiveProviderContractTests.swift`）。
 
 ## 许可
 
