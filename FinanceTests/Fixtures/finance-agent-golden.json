@@ -2,8 +2,7 @@
   "schema_version": 1,
   "reference": {
     "path": "/Users/nineofour/FA_Skill/.claude/skills/kline-two-stage-analysis/scripts/features.py",
-    "sha256": "f1dd1b7986f81fa6dbc30bf2fbd17eb7631890fa6f4cc038a738ebf2d487e2b5",
-    "pullback_compatibility": "Authoritative reference defaults to the newest pivot ([0], <=). Golden generation uses the documented FA_desktop Swift behavior: oldest pivot ([-1], >=); Core logic remains unchanged."
+    "sha256": "f1dd1b7986f81fa6dbc30bf2fbd17eb7631890fa6f4cc038a738ebf2d487e2b5"
   },
   "cases": [
     {
@@ -1634,7 +1633,7 @@
             }
           ],
           "pullback_depth_atr": 0.0,
-          "pullback_bars": 39,
+          "pullback_bars": 0,
           "breakout_events": [
             {
               "level_price": 111.0,
@@ -3230,8 +3229,8 @@
               "price": 79.74248
             }
           ],
-          "pullback_depth_atr": 4.254,
-          "pullback_bars": 39,
+          "pullback_depth_atr": 0.429,
+          "pullback_bars": 0,
           "breakout_events": [
             {
               "level_price": 81.93017668058123,
@@ -4076,7 +4075,7 @@
             }
           ],
           "pullback_depth_atr": 0.195,
-          "pullback_bars": 5,
+          "pullback_bars": 0,
           "breakout_events": [],
           "hl_count": {
             "bull_count": 2,
@@ -4910,7 +4909,7 @@
             }
           ],
           "pullback_depth_atr": 0.976,
-          "pullback_bars": 5,
+          "pullback_bars": 0,
           "breakout_events": [],
           "hl_count": {
             "bull_count": 2,

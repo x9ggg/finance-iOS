@@ -403,7 +403,7 @@ final class ProductionReleaseGateTests: XCTestCase {
     func testAgentAnalysisFlowExposesAccessibleLongFormSurface() throws {
         XCTAssertEqual(AgentKlineQualityDiagnostics.minimumModelClosedBarCount, 20)
         XCTAssertEqual(AgentBasisCaliber.structureWindowBars, 40)
-        XCTAssertEqual(AgentBasisKnownDefectField.allCases, [.pullbackFromRecentExtreme])
+        XCTAssertTrue(AgentBasisKnownDefectField.allCases.isEmpty)
 
         let followUpBar = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),

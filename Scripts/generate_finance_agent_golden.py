@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Finance Agent golden samples from the authoritative Python reference.
-
-The reference is loaded from source instead of copied into this repository.  The
-only compatibility adjustment is the documented pullback-pivot behavior needed
-to match the mechanically ported FA_desktop Swift implementation.
-"""
+"""Generate Finance Agent golden samples directly from the authoritative Python reference."""
 
 from __future__ import annotations
 
@@ -21,37 +16,11 @@ DEFAULT_REFERENCE = Path(
     "kline-two-stage-analysis/scripts/features.py"
 )
 
-PULLBACK_REFERENCE = '''    use_high = bool(highs) and (not lows or highs[0]["seq"] <= lows[0]["seq"])
-    if use_high:
-        depth = max(0.0, highs[0]["price"] - close)
-        pivot_seq = highs[0]["seq"]
-    else:
-        depth = max(0.0, close - lows[0]["price"])
-        pivot_seq = lows[0]["seq"]
-'''
-
-PULLBACK_SWIFT_COMPATIBLE = '''    use_high = bool(highs) and (not lows or highs[-1]["seq"] >= lows[-1]["seq"])
-    if use_high:
-        depth = max(0.0, highs[-1]["price"] - close)
-        pivot_seq = highs[-1]["seq"]
-    else:
-        depth = max(0.0, close - lows[-1]["price"])
-        pivot_seq = lows[-1]["seq"]
-'''
-
-
 def load_reference(path: Path) -> tuple[types.ModuleType, str]:
     source = path.read_text(encoding="utf-8")
-    if source.count(PULLBACK_REFERENCE) != 1:
-        raise RuntimeError(
-            "authoritative pullback implementation changed; review compatibility patch"
-        )
-    compatible_source = source.replace(
-        PULLBACK_REFERENCE, PULLBACK_SWIFT_COMPATIBLE, 1
-    )
     module = types.ModuleType("finance_agent_authoritative_features")
     module.__file__ = str(path)
-    exec(compile(compatible_source, str(path), "exec"), module.__dict__)
+    exec(compile(source, str(path), "exec"), module.__dict__)
     return module, hashlib.sha256(source.encode("utf-8")).hexdigest()
 
 
@@ -162,11 +131,6 @@ def generate(reference_path: Path) -> dict:
             "reference": {
                 "path": str(reference_path),
                 "sha256": source_hash,
-                "pullback_compatibility": (
-                    "Authoritative reference defaults to the newest pivot ([0], <=). "
-                    "Golden generation uses the documented FA_desktop Swift behavior: "
-                    "oldest pivot ([-1], >=); Core logic remains unchanged."
-                ),
             },
             "cases": cases,
         }

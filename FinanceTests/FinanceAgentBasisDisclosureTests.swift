@@ -42,7 +42,10 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
 
         XCTAssertEqual(model.geometry.columns.map(\.kind), AgentBasisProjection.geometryColumnKinds)
         XCTAssertEqual(model.geometry.columns.count, 16)
-        XCTAssertEqual(model.geometry.rows.count, snapshot.closedBars.count)
+        XCTAssertEqual(
+            model.geometry.rows.count,
+            min(snapshot.closedBars.count, AgentBasisCaliber.structureWindowBars)
+        )
         XCTAssertEqual(model.kline.rows.count, snapshot.closedBars.count)
         XCTAssertEqual(model.kline.rows.first?.count, model.kline.columns.count)
         XCTAssertEqual(model.geometry.rows.first?.count, 16)
@@ -150,7 +153,10 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
         }
         let model = AgentBasisProjection.make(snapshot: snapshot, outcome: AnalysisOutcome(snapshot: snapshot))
         XCTAssertEqual(model.geometry.columns.count, 16)
-        XCTAssertEqual(model.geometry.rows.count, snapshot.closedBars.count)
+        XCTAssertEqual(
+            model.geometry.rows.count,
+            min(snapshot.closedBars.count, AgentBasisCaliber.structureWindowBars)
+        )
         XCTAssertGreaterThan(model.geometry.columns.map { AgentBasisPresentation.columnWidth($0.kind) }.reduce(0, +), 400)
         XCTAssertFalse(model.programNodes.isEmpty)
         XCTAssertTrue(model.stage2Trace.isEmpty)

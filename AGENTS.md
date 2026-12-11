@@ -1,3 +1,3 @@
 - Never substitute `0`, placeholder prices, or synthetic series when market data or trade history is absent (`nil` / `"--"`).
-- Keep `Finance/Agent/Core` and `Finance/Agent/Resources/prompts*` unmodified.
+- Keep `Finance/Agent/Core` and `Finance/Agent/Resources/prompts*` byte-synced with upstream `FA_desktop` (`./Scripts/verify_finance_agent_core_port.sh`).
 - Verify with `./Scripts/lint_architecture.sh` and `./Scripts/run_host_tests.sh`.

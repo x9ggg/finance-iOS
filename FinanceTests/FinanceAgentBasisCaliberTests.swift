@@ -15,35 +15,81 @@ final class FinanceAgentBasisCaliberTests: XCTestCase {
 
     // MARK: - 截取口径（逐棒几何表）
 
-    func testGeometryTruncationCaliberMirrorsTheCurrentUntruncatedPrompt() {
+    func testGeometryTruncationCaliberMirrorsThe40RowModelPrompt() throws {
         let count = 120
-        let frame = makeFrame(count: count)
+        var bars = makeFrame(count: count).bars
+        // Set K41 to an oversized range so K40 is classified as `inside` only when
+        // multi-bar geometry features are computed on the full 120-bar window before truncation.
+        bars[39] = KlineBar(
+            seq: 40,
+            tsOpen: bars[39].tsOpen,
+            open: 96.0,
+            high: 105.0,
+            low: 95.0,
+            close: 104.0,
+            volume: 1_000,
+            closed: true
+        )
+        bars[40] = KlineBar(
+            seq: 41,
+            tsOpen: bars[40].tsOpen,
+            open: 90.0,
+            high: 120.0,
+            low: 80.0,
+            close: 110.0,
+            volume: 1_000,
+            closed: true
+        )
+        let frame = KlineFrame(
+            symbol: "CALIBER",
+            timeframe: "1D",
+            bars: bars,
+            indicators: computeIndicators(bars: bars),
+            snapshotTsLocalMs: 1_700_000_000_000
+        )
 
-        // Spec caliber: the model-facing geometry table truncates to the
-        // shared structure window.
         XCTAssertEqual(AgentBasisCaliber.structureWindowBars, 40)
 
-        // Known upstream defect mirror: Core's PromptAssembler omits the
-        // limit, so the prompt currently carries the full window. The owner
-        // must keep mirroring that actual behavior, byte-for-byte, until the
-        // upstream fix lands (then promptGeometryRows is the single landing
-        // point that moves both sides).
         let rows = AgentBasisCaliber.promptGeometryRows(for: frame)
-        XCTAssertEqual(rows.count, count)
-        XCTAssertEqual(rows.map(\.seq), KlineFeatures.computeKlineGeometryFeatures(frame).map(\.seq))
-        // Newest-first rows: the frame's full window, seq 1 = latest closed bar.
-        XCTAssertEqual(rows.map(\.seq), Array(1...count))
+        XCTAssertEqual(rows.count, AgentBasisCaliber.structureWindowBars)
+        XCTAssertEqual(rows.map(\.seq), Array(1...AgentBasisCaliber.structureWindowBars))
+        XCTAssertEqual(rows.last?.barType, "inside", "Full-window multi-bar context must be preserved before 40-row truncation")
+
+        // Verify Core's PromptAssembler renders the exact same 40-row truncated geometry table.
+        let assembler = PromptAssembler()
+        var settings = AgentCoreSettings()
+        settings.provider.baseURL = ProviderKind.openai.defaultBaseURL
+        settings.provider.model = ProviderKind.openai.defaultModel
+        let stage1 = assembler.buildStage1(frame: frame, settings: settings)
+        let stage1User = try XCTUnwrap(stage1.last?.content)
+        let expectedTable = KlineFeatures.renderKlineFeatureTable(frame, limit: AgentBasisCaliber.structureWindowBars)
+        XCTAssertTrue(stage1User.contains(expectedTable))
+        XCTAssertFalse(stage1User.contains("\n41   | inside"))
+        XCTAssertTrue(stage1User.contains("\n120  | "), "Kline price table keeps the full 120-bar window")
     }
 
-    func testDisclosureGeometryRowsMirrorThePromptRows() {
-        let frame = makeFrame(count: 53)
+    func testDisclosureGeometryRowsMirrorThePromptRowsForLongAndShortWindows() {
+        let longFrame = makeFrame(count: 53)
         XCTAssertEqual(
-            AgentBasisCaliber.disclosureGeometryRows(for: frame).map(\.seq),
-            AgentBasisCaliber.promptGeometryRows(for: frame).map(\.seq)
+            AgentBasisCaliber.disclosureGeometryRows(for: longFrame).map(\.seq),
+            AgentBasisCaliber.promptGeometryRows(for: longFrame).map(\.seq)
         )
-        // A short window is already inside the spec caliber — no extra
-        // truncation appears on either side.
-        XCTAssertEqual(AgentBasisCaliber.disclosureGeometryRows(for: frame).count, 53)
+        XCTAssertEqual(
+            AgentBasisCaliber.disclosureGeometryRows(for: longFrame).count,
+            AgentBasisCaliber.structureWindowBars
+        )
+
+        // A short window (< 40 bars) is already inside the structure window —
+        // no extra truncation or misleading header count appears on either side.
+        let shortFrame = makeFrame(count: 25)
+        XCTAssertEqual(
+            AgentBasisCaliber.disclosureGeometryRows(for: shortFrame).map(\.seq),
+            Array(1...25)
+        )
+        XCTAssertTrue(
+            KlineFeatures.renderKlineFeatureTable(shortFrame, limit: AgentBasisCaliber.structureWindowBars)
+                .contains("（几何特征：最近 25 根已收盘 K 线；")
+        )
     }
 
     func testModelKlineTableKeepsTheCoreFullWindowCaliber() {
@@ -67,21 +113,52 @@ final class FinanceAgentBasisCaliberTests: XCTestCase {
                        MarketFeatures.computeSimpleMarketFeatures(frame).pullbackDepthAtr)
     }
 
-    // MARK: - 缺陷字段标注（自最近极点回撤）
+    // MARK: - 缺陷字段清单与最近枢轴回撤口径
 
-    func testKnownDefectFieldAnnotationHasSingleAuthoritativeDefinition() {
-        XCTAssertEqual(AgentBasisKnownDefectField.allCases, [.pullbackFromRecentExtreme])
-        // The annotation is tied to the disclosure fact it governs, and the
-        // row builder routes through that mapping (not through a parallel
-        // literal at the construction site).
-        XCTAssertEqual(
-            AgentBasisKnownDefectField.pullbackFromRecentExtreme.factKind,
-            .pullback
+    func testKnownDefectFieldRegistryIsEmptyAfterUpstreamSync() {
+        XCTAssertTrue(AgentBasisKnownDefectField.allCases.isEmpty)
+    }
+
+    func testStructurePullbackAnchorsOnNewestPivotInsteadOfOldestWindowEdge() throws {
+        var bars = makeFrame(count: 40).bars
+        for index in bars.indices {
+            let seq = index + 1
+            let price: Double
+            switch seq {
+            case 1...5:
+                price = 124.0 + Double(seq - 1) * 1.0
+            case 6:
+                price = 130.0
+            case 7...34:
+                price = 125.0 - Double(seq - 7) * 1.8
+            case 35:
+                price = 70.0
+            default:
+                price = 75.0 + Double(seq - 36) * 2.0
+            }
+            bars[index].open = price
+            bars[index].close = price
+            bars[index].high = price + 1.0
+            bars[index].low = price - 1.0
+        }
+        bars[1].high = 126.0
+        bars[1].low = 123.0
+        bars[0].high = 125.0
+        bars[0].low = 123.0
+        bars[0].open = 124.0
+        bars[0].close = 124.0
+
+        let frame = KlineFrame(
+            symbol: "CALIBER",
+            timeframe: "1D",
+            bars: bars,
+            indicators: computeIndicators(bars: bars),
+            snapshotTsLocalMs: 1_700_000_000_000
         )
-        XCTAssertEqual(
-            AgentBasisKnownDefectField.pullbackFromRecentExtreme.upstreamIssue,
-            "FA_desktop#18"
-        )
+        let features = AgentBasisCaliber.structureFeatures(for: frame)
+        XCTAssertEqual(features.swings.first?.seq, 6)
+        XCTAssertEqual(features.pullbackBars, 5)
+        XCTAssertGreaterThan(try XCTUnwrap(features.pullbackDepthAtr), 0)
     }
 
     func testPullbackFactPassesCoreValuesThroughUnchangedAndFeedsTheDisclosure() throws {
