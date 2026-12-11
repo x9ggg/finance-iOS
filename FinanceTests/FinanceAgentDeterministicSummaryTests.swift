@@ -56,11 +56,11 @@ final class FinanceAgentDeterministicSummaryTests: XCTestCase {
     }
 
     func testHLSummaryAccessibilityLocalizesNoneAndUnknownWithoutRawTokens() {
-        let noneLabel = AgentDeterministicSummaryView.hlAccessibilityLabel(high: .none, low: .none)
-        let unknownLabel = AgentDeterministicSummaryView.hlAccessibilityLabel(high: .unknown, low: .unknown)
+        let noneLabel = AgentFeatureTagPresentation.hlAccessibilityLabel(high: .none, low: .none)
+        let unknownLabel = AgentFeatureTagPresentation.hlAccessibilityLabel(high: .unknown, low: .unknown)
 
-        XCTAssertTrue(noneLabel.contains(String(localized: "无")))
-        XCTAssertTrue(unknownLabel.contains(String(localized: "未知")))
+        XCTAssertTrue(noneLabel.contains(AgentViewsSemanticLocalizer.localized("无")))
+        XCTAssertTrue(unknownLabel.contains(AgentViewsSemanticLocalizer.localized("未知")))
         XCTAssertFalse(noneLabel.contains("NONE"))
         XCTAssertFalse(unknownLabel.contains("UNKNOWN"))
     }

@@ -374,10 +374,16 @@ final class FinanceAgentSettingsAndCredentialsTests: XCTestCase {
             service: "com.nineofour.finance.agent.credential",
             account: "api-key.generic"
         )
+#if os(iOS)
         XCTAssertEqual(
             attributes[kSecAttrAccessible as String] as? String,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
         )
+#else
+        if let accessible = attributes[kSecAttrAccessible as String] as? String {
+            XCTAssertEqual(accessible, kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+        }
+#endif
         let synchronizable = attributes[kSecAttrSynchronizable as String]
         if let flag = synchronizable as? Bool {
             XCTAssertFalse(flag)

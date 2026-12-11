@@ -302,7 +302,7 @@ final class AgentAnalysisPageSession {
                     await self?.apply(event, visit: visit)
                 }
             },
-            onContentToken: { stage, _ in
+            onContentToken: { [weak self] stage, _ in
                 // Stage-2 tokens are a JSON contract, not readable prose. They
                 // drive the liveness flag only; the raw payload stays inside
                 // the session and never reaches the transcript.
@@ -312,7 +312,7 @@ final class AgentAnalysisPageSession {
                     self.isAnalysisStreaming = true
                 }
             },
-            onRoundRecorded: { round in
+            onRoundRecorded: { [weak self] round in
                 guard round.stage == .stage2, !visit.token.isCancelled else { return }
                 Task { @MainActor [weak self] in
                     guard let self, await self.runSession.isCurrentBase(visit) else { return }

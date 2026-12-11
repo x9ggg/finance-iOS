@@ -594,7 +594,10 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
     }
 
     func testEnglishAnalysisChromeUsesCatalogTranslations() {
-        let englishURL = try! XCTUnwrap(Bundle.main.url(forResource: "en", withExtension: "lproj"))
+        let englishURL = try! XCTUnwrap(
+            Bundle.main.url(forResource: "en", withExtension: "lproj")
+                ?? Bundle(for: Self.self).url(forResource: "en", withExtension: "lproj")
+        )
         let english = try! XCTUnwrap(Bundle(url: englishURL))
         func localized(_ key: String) -> String {
             english.localizedString(forKey: key, value: nil, table: "Localizable")

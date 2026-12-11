@@ -335,13 +335,9 @@ final class ProductionReleaseGateTests: XCTestCase {
             }
         }
 
-        let viewFiles = [
-            "Finance/Agent/Views/AgentBasisDisclosureView.swift",
-            "Finance/Agent/Views/AgentNoPlanCard.swift",
-            "Finance/Agent/Views/AgentFollowUpBar.swift",
-        ]
+        let viewFiles = try swiftFiles(in: repoRoot.appendingPathComponent("Finance/Agent/Views"))
         let views = try viewFiles.map {
-            try String(contentsOf: repoRoot.appendingPathComponent($0), encoding: .utf8)
+            try String(contentsOf: $0, encoding: .utf8)
         }.joined(separator: "\n")
         for marker in [
             "AgentBasisPresentation", "AgentNoPlanPresentation",
@@ -390,12 +386,14 @@ final class ProductionReleaseGateTests: XCTestCase {
         ] {
             XCTAssertTrue(codeInput.contains(marker), "code input missing locale-aware market marker \(marker)")
         }
+        XCTAssertEqual(AgentMessageAccessibility.user("你好", locale: chinese), "用户消息：你好")
+        XCTAssertEqual(AgentMessageAccessibility.assistant("收到", locale: chinese), "AI 回复：收到")
         let followUp = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
             encoding: .utf8
         )
         for marker in [
-            "用户消息：%@", "AI 回复：%@", "inputAccessibilityLabel",
+            "inputAccessibilityLabel",
             "sendAccessibilityValue", "Text(verbatim: turn.assistantText)",
         ] {
             XCTAssertTrue(followUp.contains(marker), "follow-up chrome missing \(marker)")
@@ -424,8 +422,12 @@ final class ProductionReleaseGateTests: XCTestCase {
             summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric, locale: locale)))")
                 || summary.contains("accessibilityValue(Text(verbatim: metricDisplay(metric)))")
         )
+        let tagPresentation = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/Presentation/AgentFeatureTagPresentation.swift"),
+            encoding: .utf8
+        )
         XCTAssertTrue(summary.contains("agent.summary.feature-tags"))
-        XCTAssertTrue(summary.contains("UpDownColor.for_"), "Feature tag colors must use the configured direction convention")
+        XCTAssertTrue(tagPresentation.contains("UpDownColor.for_"), "Feature tag colors must use the configured direction convention")
     }
 
     func testFixturesLiveOnlyInTestTarget() throws {
