@@ -340,6 +340,11 @@ private struct PaperSummaryCell: View {
                     .foregroundStyle(direction.map(UpDownColor.for_) ?? DesignTokens.fg)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+            } else {
+                Text("--")
+                    .font(DesignTypography.number(size: 12, weight: .semibold))
+                    .foregroundStyle(DesignTokens.flat)
+                    .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

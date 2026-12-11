@@ -83,35 +83,6 @@ enum AgentFollowUpFailurePresentation {
     }
 }
 
-struct AgentFollowUpTurn: Identifiable, Equatable {
-    let id: String
-    var userText: String
-    var assistantText: String
-    var isPeerComparison: Bool
-    var failure: AgentFollowUpFailure? = nil
-}
-
-enum AgentFollowUpTranscriptRecovery {
-    /// Settings repair retires the actor, not the in-memory transcript. Only
-    /// the failed turn's action changes so retry can reuse its one user bubble.
-    static func makeSettingsFailuresRetryable(
-        _ turns: [AgentFollowUpTurn]
-    ) -> [AgentFollowUpTurn] {
-        turns.map { turn in
-            guard let failure = turn.failure,
-                  failure.recovery == .settings else { return turn }
-            var repaired = turn
-            repaired.failure = AgentFollowUpFailure(
-                category: failure.category,
-                reason: failure.reason,
-                recovery: .retry,
-                cause: failure.cause
-            )
-            return repaired
-        }
-    }
-}
-
 struct AgentFollowUpTranscript: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

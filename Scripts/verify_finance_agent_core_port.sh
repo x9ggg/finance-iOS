@@ -4,6 +4,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 upstream_root="${1:-/Users/nineofour/MyProject/FinanceAgent/FA_desktop/Sources/FinanceAgent}"
 core_root="$repo_root/Finance/Agent/Core"
+
+(cd "$repo_root" && shasum -a 256 -c Scripts/core_freeze.sha256 >/dev/null)
+echo "Verified 83 frozen Core Swift & prompt files against Scripts/core_freeze.sha256."
+
+if [ ! -d "$upstream_root" ]; then
+    exit 0
+fi
+
 audit_tmp="$(mktemp -d)"
 trap 'rm -rf "$audit_tmp"' EXIT
 

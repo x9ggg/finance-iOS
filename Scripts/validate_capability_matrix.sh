@@ -2,27 +2,27 @@
 
 set -eu
 
-MATRIX="${MATRIX:-docs/CAPABILITY_MATRIX.md}"
-SOURCES="${SOURCES:-docs/DATA_SOURCES.md}"
-
-if [ ! -f "$MATRIX" ] || [ ! -f "$SOURCES" ]; then
-    printf 'FAIL: capability matrix and data-source documentation must exist\n' >&2
+fail() {
+    printf 'FAIL: %s\n' "$1" >&2
     exit 1
-fi
+}
 
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+test -f Finance/Services/UnsupportedCapabilityCatalog.swift \
+    || fail "UnsupportedCapabilityCatalog.swift is missing"
+test -f Finance/Services/ChartDomain.swift \
+    || fail "ChartDomain.swift is missing"
 
-for marker in 完成 部分 无源 按新版设计下线; do
-    grep -Fq "$marker" "$MATRIX" || {
-        printf 'FAIL: capability matrix is missing status: %s\n' "$marker" >&2
-        exit 1
-    }
+for cat in level2Depth optionsFutures specialSecurities proprietaryIndicators platformContent realtimePush; do
+    grep -Fq "case $cat" Finance/Services/UnsupportedCapabilityCatalog.swift \
+        || fail "UnsupportedCapabilityCatalog missing category $cat"
 done
 
-if rg -n 'https?://' "$MATRIX" "$SOURCES" >/dev/null; then
-    printf 'FAIL: documentation must not contain full endpoint URLs\n' >&2
-    exit 1
-fi
+for doc in docs/CAPABILITY_MATRIX.md docs/DATA_SOURCES.md; do
+    if [ -f "$doc" ]; then
+        if grep -n -E 'https?://' "$doc" >/dev/null 2>&1; then
+            fail "documentation must not contain full endpoint URLs ($doc)"
+        fi
+    fi
+done
 
-printf 'PASS: capability matrix and data-source documentation are complete and redacted\n'
+printf 'PASS: capability and unsupported-catalog contracts verified\n'

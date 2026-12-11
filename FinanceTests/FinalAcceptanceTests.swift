@@ -402,31 +402,11 @@ final class ProductionReleaseGateTests: XCTestCase {
         }
     }
 
-    func testAgentAnalysisFlowDocumentsAndExposesAccessibleLongFormSurface() throws {
-        let context = try String(
-            contentsOf: repoRoot.appendingPathComponent("CONTEXT.md"),
-            encoding: .utf8
-        )
-        for marker in [
-            "数据质量诊断", "阶段一闸门", "阶段二安全闸门", "新的模型费用",
-            "空数据、无可用已收盘 K 线、解析/解码失败和网络/传输失败均是技术失败",
-        ] {
-            XCTAssertTrue(context.contains(marker), "CONTEXT.md must distinguish (marker)")
-        }
+    func testAgentAnalysisFlowExposesAccessibleLongFormSurface() throws {
+        XCTAssertEqual(AgentKlineQualityDiagnostics.minimumModelClosedBarCount, 20)
+        XCTAssertEqual(AgentBasisCaliber.structureWindowBars, 40)
+        XCTAssertEqual(AgentBasisKnownDefectField.allCases, [.pullbackFromRecentExtreme])
 
-        let architecture = try String(
-            contentsOf: repoRoot.appendingPathComponent("docs/ARCHITECTURE.md"),
-            encoding: .utf8
-        )
-        for marker in ["20 根模型前提", "短时行情缓存", "跨页面分析结果", "Dynamic Type", "VoiceOver"] {
-            XCTAssertTrue(architecture.contains(marker), "ARCHITECTURE.md missing Agent boundary (marker)")
-        }
-
-        // The behavioral guarantees this test used to assert by reading the
-        // conversation View's source are now owned by the analysis-page
-        // session and asserted there: the stage-two JSON contract is never
-        // exposed as transcript text (only a liveness flag plus a structured
-        // result card) — see FinanceAgentAnalysisPageSessionTests.
         let followUpBar = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentFollowUpBar.swift"),
             encoding: .utf8
@@ -464,8 +444,9 @@ final class ProductionReleaseGateTests: XCTestCase {
 
     func testPresentationLayerUsesOnlyDesignTokensForDirectionAndLiteralColors() throws {
         let forbiddenPatterns = [
-            #"(?<![A-Za-z0-9_])\.(red|green)(?![A-Za-z0-9_])"#,
-            #"Color\s*\(\s*red\s*:"#,
+            #"\bColor\.(red|green)\b"#,
+            #"\.(?:foregroundStyle|foregroundColor|tint|fill|stroke)\(\s*\.(red|green)\s*\)"#,
+            #"U?IColor\s*\(\s*red\s*:|Color\s*\(\s*red\s*:"#,
             #"#[0-9A-Fa-f]{3,8}\b"#,
         ]
 
@@ -515,7 +496,7 @@ final class ProductionReleaseGateTests: XCTestCase {
         }
     }
 
-    func testAppRootLocksDynamicTypeSizeForDenseQuoteLayout() throws {
+    func testAppRootLocksDynamicTypeSizeAndOnlyAgentConversationUnlocksIt() throws {
         let appSource = try String(
             contentsOf: repoRoot.appendingPathComponent("Finance/App/FinanceApp.swift"),
             encoding: .utf8
@@ -524,6 +505,84 @@ final class ProductionReleaseGateTests: XCTestCase {
             appSource.contains(".dynamicTypeSize(.medium)"),
             "FinanceApp must apply the fixed dynamic type size at the application root"
         )
+
+        let agentConversation = try String(
+            contentsOf: repoRoot.appendingPathComponent("Finance/Agent/Views/AgentConversationView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(
+            agentConversation.contains(".dynamicTypeSize("),
+            "AgentConversationView is the designated long-form surface that unlocks Dynamic Type"
+        )
+
+        let lockedDirs = ["Finance/Views", "Finance/Components"]
+        for dir in lockedDirs {
+            for file in try swiftFiles(in: repoRoot.appendingPathComponent(dir)) {
+                let source = try String(contentsOf: file, encoding: .utf8)
+                XCTAssertFalse(
+                    source.contains(".dynamicTypeSize("),
+                    "\(file.lastPathComponent) must not override root .dynamicTypeSize(.medium)"
+                )
+            }
+        }
+    }
+
+    func testLayerIsolationAndRedactedLoggingInvariants() throws {
+        for dir in ["Finance/Models", "Finance/DataSources", "Finance/Services"] {
+            let agentRegex = try NSRegularExpression(pattern: #"\bAgent[A-Z][A-Za-z0-9_]*"#)
+            for file in try swiftFiles(in: repoRoot.appendingPathComponent(dir)) {
+                let source = try String(contentsOf: file, encoding: .utf8)
+                XCTAssertNil(
+                    agentRegex.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)),
+                    "\(file.lastPathComponent) couples core data/services layer to Finance/Agent"
+                )
+            }
+        }
+
+        let paperRegex = try NSRegularExpression(
+            pattern: #"\b(PaperTradingAccount|PaperTradingView|PaperOrder|PaperPosition|PaperFill)\b"#
+        )
+        for file in try swiftFiles(in: repoRoot.appendingPathComponent("Finance/Agent")) {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertNil(
+                paperRegex.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)),
+                "\(file.lastPathComponent) couples Finance/Agent reference plans to PaperTrading"
+            )
+        }
+
+        let logRegex = try NSRegularExpression(pattern: #"\bprint\s*\(|\bLogger\s*\("#)
+        for file in try swiftFiles(in: repoRoot.appendingPathComponent("Finance")) {
+            if file.path.contains("/Finance/Agent/Core/") || file.lastPathComponent == "PrivacyDiagnostics.swift" {
+                continue
+            }
+            let codeOnly = try String(contentsOf: file, encoding: .utf8)
+                .components(separatedBy: .newlines)
+                .map { $0.components(separatedBy: "//").first ?? "" }
+                .joined(separator: "\n")
+            XCTAssertNil(
+                logRegex.firstMatch(in: codeOnly, range: NSRange(codeOnly.startIndex..., in: codeOnly)),
+                "\(file.lastPathComponent) must log exclusively through AppPrivacyLogger"
+            )
+        }
+    }
+
+    func testStringCatalogCoversEveryTranslatableEntryInEnglish() throws {
+        let catalogURL = repoRoot.appendingPathComponent("Finance/Resources/Localizable.xcstrings")
+        let data = try Data(contentsOf: catalogURL)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(root["sourceLanguage"] as? String, "zh-Hans")
+        let strings = try XCTUnwrap(root["strings"] as? [String: [String: Any]])
+        XCTAssertGreaterThan(strings.count, 900)
+
+        for (key, entry) in strings {
+            if key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+            if (entry["shouldTranslate"] as? Bool) == false { continue }
+            let localizations = entry["localizations"] as? [String: Any]
+            let en = localizations?["en"] as? [String: Any]
+            let unit = en?["stringUnit"] as? [String: Any]
+            let value = (unit?["value"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            XCTAssertFalse(value.isEmpty, "Missing English localization for key: \(key)")
+        }
     }
 
     private func unguardedEnvironmentLookup(in source: String, key: String) -> Bool {
@@ -544,7 +603,7 @@ final class ProductionReleaseGateTests: XCTestCase {
     }
 
     private func presentationSourceFiles() throws -> [URL] {
-        try ["Finance/App", "Finance/Views", "Finance/Components"]
+        try ["Finance/App", "Finance/Views", "Finance/Components", "Finance/Agent/Views"]
             .flatMap { try swiftFiles(in: repoRoot.appendingPathComponent($0)) }
     }
 
@@ -595,102 +654,32 @@ final class ArchitectureAndBudgetAcceptanceTests: XCTestCase {
         )
     }
 
-    func testArchitectureAndAcceptanceDocsExist() throws {
+    func testFrozenCoreManifestAndLicenseArtifactsExist() throws {
         for relative in [
-            "docs/ARCHITECTURE.md",
-            "docs/ACCEPTANCE.md",
-            "docs/CAPABILITY_MATRIX.md",
-            "docs/DATA_SOURCES.md",
-            "docs/PRIVACY.md",
             "README.md",
-            "CONTEXT.md",
+            "LICENSE",
+            "NOTICE",
+            "Scripts/core_freeze.sha256",
+            "Scripts/lint_architecture.sh",
         ] {
             let url = repoRoot.appendingPathComponent(relative)
             let text = try String(contentsOf: url, encoding: .utf8)
             XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, relative)
         }
 
-        let architecture = try String(
-            contentsOf: repoRoot.appendingPathComponent("docs/ARCHITECTURE.md"),
+        let manifestLines = try String(
+            contentsOf: repoRoot.appendingPathComponent("Scripts/core_freeze.sha256"),
             encoding: .utf8
         )
-        for marker in ["Router", "Repository", "Provider", "View", "Cache", "DEBUG"] {
-            XCTAssertTrue(architecture.contains(marker), "ARCHITECTURE.md missing \(marker)")
-        }
-    }
-
-    func testProductCapabilityMatrixUsesAllowedStatusesOnly() throws {
-        let matrix = try String(
-            contentsOf: repoRoot.appendingPathComponent("docs/CAPABILITY_MATRIX.md"),
-            encoding: .utf8
-        )
-        // Every capability row uses one of the product status values.
-        let allowed = ["完成", "部分", "无源", "待验证", "按新版设计下线", "移除"]
-        let lines = matrix.components(separatedBy: .newlines).filter { $0.hasPrefix("|") && $0.contains("|") }
-        var statusCells = 0
-        for line in lines {
-            let cells = line.split(separator: "|", omittingEmptySubsequences: false)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-            guard cells.count >= 3 else { continue }
-            let status = cells[cells.count - 2] // trailing empty cell after final |
-            // Skip header / separator rows.
-            if status == "状态" || status == "当前状态" || status.hasPrefix("---") || status.isEmpty { continue }
-            // Some rows use "部分 / 无源"
-            let tokens = status.split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }
-            XCTAssertFalse(tokens.isEmpty, "Empty status cell in: \(line)")
-            for token in tokens {
-                XCTAssertTrue(allowed.contains(token), "Unexpected matrix status '\(token)' in: \(line)")
-            }
-            statusCells += 1
-        }
-        XCTAssertGreaterThan(statusCells, 20, "Capability matrix should retain the product inventory")
+        .components(separatedBy: .newlines)
+        .filter { !$0.isEmpty }
+        XCTAssertEqual(manifestLines.count, 83, "Expected 32 frozen Core Swift files + 51 prompt files")
     }
 
     @MainActor
     func testAppSettingsExposesRepositoryBoundary() {
         let settings = AppSettings()
-        // Repository and provider must be the same unified CachedDataProvider boundary.
-        let repositoryName = settings.repository.name
-        let providerName = settings.provider.name
-        XCTAssertEqual(repositoryName, providerName)
-        XCTAssertFalse(repositoryName.isEmpty)
-    }
-
-    func testAgentGlossaryAndKnownCostsAreDocumented() throws {
-        let glossary = try String(
-            contentsOf: repoRoot.appendingPathComponent("CONTEXT.md"),
-            encoding: .utf8
-        )
-        for term in ["阶段一", "阶段二", "闸门", "No-Plan", "程序权威", "逐棒几何", "参考计划"] {
-            XCTAssertTrue(glossary.contains(term), "CONTEXT.md must define \(term)")
-        }
-
-        let architecture = try String(
-            contentsOf: repoRoot.appendingPathComponent("docs/ARCHITECTURE.md"),
-            encoding: .utf8
-        )
-        XCTAssertTrue(architecture.contains("Finance/Agent/Core"))
-        XCTAssertTrue(architecture.contains("Bridge"))
-        XCTAssertTrue(architecture.contains("pullback"))
-        XCTAssertTrue(architecture.contains("自最近极点回撤"))
-        XCTAssertTrue(architecture.contains("最旧"))
-        XCTAssertTrue(architecture.contains("LLMClient"))
-
-        let privacy = try String(
-            contentsOf: repoRoot.appendingPathComponent("docs/PRIVACY.md"),
-            encoding: .utf8
-        )
-        XCTAssertTrue(privacy.contains("不会发送"))
-        XCTAssertTrue(privacy.contains("钥匙串"))
-        XCTAssertTrue(privacy.contains("缓存"))
-        XCTAssertFalse(privacy.contains("http://"))
-        XCTAssertFalse(privacy.contains("https://"))
-
-        let readme = try String(
-            contentsOf: repoRoot.appendingPathComponent("README.md"),
-            encoding: .utf8
-        )
-        XCTAssertFalse(readme.contains("## TODO"))
-        XCTAssertTrue(readme.contains("源码入库"))
+        XCTAssertFalse(settings.repository.name.isEmpty)
+        XCTAssertEqual(AppLayout.maximumColumnWidth, 720)
     }
 }

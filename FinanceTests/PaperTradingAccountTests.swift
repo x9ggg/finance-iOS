@@ -321,6 +321,37 @@ final class PaperTradingAccountTests: XCTestCase {
         XCTAssertEqual(account.equityHistory.count, countAfterFill + 1)
     }
 
+    func testChronologicalFillsPreservesExecutionOrderAcrossIdenticalTimestamps() throws {
+        var clock = Date(timeIntervalSince1970: 1_800_800_000)
+        let account = PaperTradingAccount(storageURL: temporaryURL(), calendar: Calendar(identifier: .gregorian), now: { clock })
+
+        let firstBuy = try account.submit(
+            side: .buy,
+            security: security,
+            name: "Ping An Bank",
+            limitPrice: 10.50,
+            quantity: 100,
+            snapshot: nil
+        )
+        clock = clock.addingTimeInterval(1)
+        let secondBuy = try account.submit(
+            side: .buy,
+            security: security,
+            name: "Ping An Bank",
+            limitPrice: 10.60,
+            quantity: 200,
+            snapshot: nil
+        )
+
+        let fillTime = clock.addingTimeInterval(60)
+        try account.ingest(snapshot(security: security, name: "Ping An Bank", price: 10.00, previousClose: 10.00, at: fillTime))
+
+        XCTAssertEqual(account.fills.count, 2)
+        XCTAssertEqual(account.fills[0].filledAt, account.fills[1].filledAt)
+        XCTAssertEqual(account.fills.map(\.orderID), [secondBuy.id, firstBuy.id], "Raw fills stay newest-first")
+        XCTAssertEqual(account.chronologicalFills.map(\.orderID), [firstBuy.id, secondBuy.id], "chronologicalFills must preserve execution order on identical timestamps")
+    }
+
     private func makeAccount(
         now: Date,
         calendar: Calendar = Calendar(identifier: .gregorian)

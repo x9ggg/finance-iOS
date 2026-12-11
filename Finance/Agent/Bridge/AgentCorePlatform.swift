@@ -16,7 +16,15 @@ enum AgentCorePaths {
 /// The prompt folders are blue directory references in the application target,
 /// so their stable runtime roots are available directly from the main bundle.
 enum FinanceAgentResourceBundle {
-    static let current = Bundle.main
+    private final class Anchor {}
+
+    static let current: Bundle = {
+        if let url = Bundle.main.resourceURL?.appendingPathComponent("prompts"),
+           FileManager.default.fileExists(atPath: url.path) {
+            return Bundle.main
+        }
+        return Bundle(for: Anchor.self)
+    }()
 }
 
 /// Exact declaration extracted from FA_desktop's market coordination layer.

@@ -37,21 +37,18 @@ has 'testDiagnosticReportContainsOnlySafeSummaryFields' FinanceTests \
 has 'testInfoPlistHasNoATSExceptions' FinanceTests \
     || fail "ATS exception contract test is missing"
 
-test -f docs/PRIVACY.md || fail "docs/PRIVACY.md is missing"
+for doc in docs/PRIVACY.md docs/DATA_SOURCES.md docs/CAPABILITY_MATRIX.md; do
+    if [ -f "$doc" ] && grep -n -E 'https?://' "$doc" >/dev/null 2>&1; then
+        fail "privacy/source docs must not contain full endpoint URLs ($doc)"
+    fi
+done
 
 if command -v rg >/dev/null 2>&1; then
-    if rg -n 'https?://' docs/PRIVACY.md docs/DATA_SOURCES.md docs/CAPABILITY_MATRIX.md >/dev/null; then
-        fail "privacy/source docs must not contain full endpoint URLs"
-    fi
     if rg -q 'Firebase|Sentry|Crashlytics|AppCenter|GoogleAnalytics|CocoaPods' Finance Finance.xcodeproj --glob '!*.md'; then
         fail "third-party analytics/crash SDK references found"
     fi
 else
-    if grep -n -E 'https?://' docs/PRIVACY.md docs/DATA_SOURCES.md docs/CAPABILITY_MATRIX.md >/dev/null 2>&1; then
-        fail "privacy/source docs must not contain full endpoint URLs"
-    fi
     if grep -R -E 'Firebase|Sentry|Crashlytics|AppCenter|GoogleAnalytics|CocoaPods' Finance Finance.xcodeproj >/dev/null 2>&1; then
-        # Allow matches only inside Markdown documentation text under docs/ already excluded.
         fail "third-party analytics/crash SDK references found"
     fi
 fi

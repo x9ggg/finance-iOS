@@ -1,0 +1,31 @@
+name: CI Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Architecture, privacy, localization, and frozen-Core lints
+        run: ./Scripts/lint_architecture.sh
+      - name: Project identity and release gate scripts
+        run: |
+          ./Scripts/validate_project_identity.sh
+          ./Scripts/validate_release_gates.sh
+          ./Scripts/validate_privacy_and_diagnostics.sh
+          ./Scripts/validate_shell_and_localization.sh
+          ./Scripts/validate_charting.sh
+          ./Scripts/validate_ashare_toolkit.sh
+          ./Scripts/validate_discovery_and_news.sh
+          ./Scripts/validate_persistence_and_routing.sh
+      - name: Headless domain/Bridge compiler & host XCTest suite
+        run: ./Scripts/run_host_tests.sh
+      - name: Full iOS Simulator target & test compilation
+        run: |
+          xcodebuild -project Finance.xcodeproj -scheme Finance \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build-for-testing

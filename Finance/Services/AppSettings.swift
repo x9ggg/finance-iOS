@@ -183,7 +183,7 @@ final class AppSettings: ObservableObject {
     }
 
     /// 当前数据源实例（带 TTL 缓存 + 并发请求合并，见 ResponseCache）
-    var provider: MarketDataProvider {
+    private var provider: MarketDataProvider {
 #if DEBUG
         if ProcessInfo.processInfo.environment["UITEST_MARKET_FIXTURES"] == "1" {
             if let uiTestProvider { return uiTestProvider }
@@ -198,17 +198,8 @@ final class AppSettings: ObservableObject {
         return created
     }
 
-    /// Unified repository boundary used by all pages. Alias of `provider` so View/ViewModel
-    /// call sites express Repository rather than a concrete adapter.
+    /// Unified repository boundary used by all pages.
     var repository: MarketDataProvider { provider }
-
-    func provider(for capability: MarketDataCapability, market: Market) -> MarketDataProvider {
-        // 路由器在内部按证券市场和能力选择来源；保留参数让调用点明确表达意图，
-        // 同时避免页面自行决定 Provider。
-        _ = capability
-        _ = market
-        return repository
-    }
 
     static let refreshChoices = RefreshInterval.allCases
 }

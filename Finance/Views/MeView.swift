@@ -454,7 +454,7 @@ struct DataSourceNotesView: View {
             } header: {
                 Text("公开数据源能力覆盖情况")
             } footer: {
-                Text("数据源：东方财富公开网页接口、腾讯财经、Yahoo Finance、新浪窄能力回退。TradingView 无官方公开 REST API，未采用。完整映射见 README 与 docs/DATA_SOURCES.md。无源条目可在「无源功能目录」查看字段级说明。")
+                Text("数据源：东方财富公开网页接口、腾讯财经、Yahoo Finance、新浪窄能力回退。TradingView 无官方公开 REST API，未采用。无源条目可在下方「无源功能目录」查看字段级说明。")
             }
 
             Section {

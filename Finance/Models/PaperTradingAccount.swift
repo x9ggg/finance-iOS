@@ -74,6 +74,20 @@ struct PaperAccountSnapshot: Codable, Equatable {
     var fills: [PaperFill]
     var equityHistory: [PaperEquityPoint]
     var marketSnapshots: [SecurityID: PaperMarketSnapshot]
+
+    /// Deterministic oldest-to-newest execution sequence preserving head-insertion
+    /// tie-breaking when multiple pending orders fill on the same snapshot timestamp.
+    var chronologicalFills: [PaperFill] {
+        fills.reversed()
+            .enumerated()
+            .sorted { lhs, rhs in
+                if lhs.element.filledAt != rhs.element.filledAt {
+                    return lhs.element.filledAt < rhs.element.filledAt
+                }
+                return lhs.offset < rhs.offset
+            }
+            .map(\.element)
+    }
 }
 
 struct PaperFeeBreakdown: Equatable {
@@ -206,6 +220,7 @@ final class PaperTradingAccount: ObservableObject {
     var positions: [PaperPosition] { stored.positions }
     var orders: [PaperOrder] { stored.orders }
     var fills: [PaperFill] { stored.fills }
+    var chronologicalFills: [PaperFill] { stored.chronologicalFills }
     var equityHistory: [PaperEquityPoint] { stored.equityHistory }
 
     var pendingBuyReservedCash: Double {

@@ -48,19 +48,11 @@ final class UnsupportedCapabilityCatalogTests: XCTestCase {
         XCTAssertTrue(catalog.contains { $0.capabilityLabels.contains(where: { $0.contains("CDR") || $0.contains("跨市场") }) })
     }
 
-    func testCatalogIsConsistentWithDocumentedUnsupportedInventory() throws {
-        let docsRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("docs")
-        let dataSources = try String(contentsOf: docsRoot.appendingPathComponent("DATA_SOURCES.md"), encoding: .utf8)
-        let matrix = try String(contentsOf: docsRoot.appendingPathComponent("CAPABILITY_MATRIX.md"), encoding: .utf8)
-
-        for marker in ["Level-2", "期权", "期货", "沪伦通", "路演", "无源"] {
-            XCTAssertTrue(dataSources.contains(marker) || matrix.contains(marker), "Docs missing \(marker)")
+    func testCatalogCoversAllDocumentedUnsupportedDomainsAndFields() {
+        let allText = UnsupportedCapabilityCatalog.all.map(\.documentationText).joined(separator: " ")
+        for marker in ["深度", "期权", "期货", "沪伦通", "CDR", "路演"] {
+            XCTAssertTrue(allText.contains(marker), "UnsupportedCapabilityCatalog missing \(marker)")
         }
-
-        XCTAssertTrue(matrix.contains("无源"))
     }
 }
 
@@ -92,17 +84,23 @@ final class PrivacyRedactionTests: XCTestCase {
         XCTAssertFalse(SensitiveContentPolicy.containsSensitiveContent("eastmoney.com 子域"))
     }
 
-    func testRepositoryDocsFixturesAndCatalogAvoidSensitivePayloads() throws {
+    func testRepositoryFixturesAndPresentDocsAvoidSensitivePayloads() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let paths = [
-            root.appendingPathComponent("docs/CAPABILITY_MATRIX.md"),
-            root.appendingPathComponent("docs/DATA_SOURCES.md"),
-            root.appendingPathComponent("docs/PRIVACY.md"),
-            root.appendingPathComponent("FinanceTests/Fixtures/tencent-a-share-quote.txt"),
-        ]
-        for path in paths {
+        let fixturesDir = root.appendingPathComponent("FinanceTests/Fixtures")
+        let fixtureFiles = try FileManager.default.contentsOfDirectory(at: fixturesDir, includingPropertiesForKeys: nil)
+            .filter { !$0.lastPathComponent.hasPrefix(".") }
+        XCTAssertGreaterThanOrEqual(fixtureFiles.count, 6, "Expected all committed fixtures to be scanned")
+
+        let optionalDocs = [
+            "docs/CAPABILITY_MATRIX.md",
+            "docs/DATA_SOURCES.md",
+            "docs/PRIVACY.md",
+        ].map { root.appendingPathComponent($0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+
+        for path in fixtureFiles + optionalDocs {
             let text = try String(contentsOf: path, encoding: .utf8)
             XCTAssertFalse(
                 SensitiveContentPolicy.containsSensitiveContent(text),

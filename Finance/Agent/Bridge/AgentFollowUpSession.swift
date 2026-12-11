@@ -95,6 +95,35 @@ struct AgentFollowUpFailure: Sendable, Equatable {
     }
 }
 
+struct AgentFollowUpTurn: Identifiable, Equatable, Sendable {
+    let id: String
+    var userText: String
+    var assistantText: String
+    var isPeerComparison: Bool
+    var failure: AgentFollowUpFailure? = nil
+}
+
+enum AgentFollowUpTranscriptRecovery {
+    /// Settings repair retires the actor, not the in-memory transcript. Only
+    /// the failed turn's action changes so retry can reuse its one user bubble.
+    static func makeSettingsFailuresRetryable(
+        _ turns: [AgentFollowUpTurn]
+    ) -> [AgentFollowUpTurn] {
+        turns.map { turn in
+            guard let failure = turn.failure,
+                  failure.recovery == .settings else { return turn }
+            var repaired = turn
+            repaired.failure = AgentFollowUpFailure(
+                category: failure.category,
+                reason: failure.reason,
+                recovery: .retry,
+                cause: failure.cause
+            )
+            return repaired
+        }
+    }
+}
+
 /// Constructs a follow-up actor and its provider-bound client at the same
 /// settings snapshot. Tests can inject a recording client to verify that a
 /// repaired provider identity is used instead of the retired actor's client.
