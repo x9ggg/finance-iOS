@@ -11,6 +11,7 @@ import json
 import os
 import plistlib
 import re
+import subprocess
 import sys
 
 failures = []
@@ -329,10 +330,94 @@ for f in swift_files("FinanceTests"):
     if re.search(r'Finance/[A-Za-z0-9_./-]+\.swift"', txt):
         fail(f"[L8] Behavioral test suite {f} reads production .swift source text instead of testing behavior")
 
+# L9: Project Identity, Universal Device Family, Signing Matrix & iPad Orientations
+ipad_orientations = set(plist.get("UISupportedInterfaceOrientations~ipad", []))
+for required_orientation in ("UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"):
+    if required_orientation not in ipad_orientations:
+        fail(f"[L9] Info.plist missing iPad landscape orientation '{required_orientation}'")
+
+pbx_json = subprocess.check_output(
+    ["/usr/bin/plutil", "-convert", "json", "-o", "-", "Finance.xcodeproj/project.pbxproj"]
+)
+pbx = json.loads(pbx_json)
+pbx_objects = pbx.get("objects", {})
+pbx_root = pbx_objects.get(pbx.get("rootObject", ""), {})
+
+if pbx_root.get("packageReferences"):
+    fail("[L9] project.pbxproj must not declare SwiftPM packageReferences")
+
+for obj_id, obj in pbx_objects.items():
+    if obj.get("isa") == "XCBuildConfiguration":
+        bs = obj.get("buildSettings", {})
+        if str(bs.get("DEVELOPMENT_TEAM", "")).strip():
+            fail(f"[L9] XCBuildConfiguration {obj.get('name', obj_id)} commits non-empty DEVELOPMENT_TEAM")
+        if str(bs.get("CODE_SIGN_ENTITLEMENTS", "")).strip():
+            fail(f"[L9] XCBuildConfiguration {obj.get('name', obj_id)} commits non-empty CODE_SIGN_ENTITLEMENTS")
+
+def configs_by_name(config_list_id: str) -> dict[str, dict]:
+    cfg_list = pbx_objects.get(config_list_id, {})
+    out = {}
+    for cid in cfg_list.get("buildConfigurations", []):
+        cfg = pbx_objects.get(cid, {})
+        name = cfg.get("name")
+        if name:
+            out[name] = cfg.get("buildSettings", {})
+    return out
+
+project_cfgs = configs_by_name(pbx_root.get("buildConfigurationList", ""))
+targets_by_name = {}
+for tid in pbx_root.get("targets", []):
+    t = pbx_objects.get(tid, {})
+    tname = t.get("name")
+    if tname:
+        targets_by_name[tname] = t
+        if t.get("packageProductDependencies"):
+            fail(f"[L9] Target {tname} must not declare SwiftPM packageProductDependencies")
+
+for required_target in ("Finance", "FinanceTests", "FinanceUITests"):
+    if required_target not in targets_by_name:
+        fail(f"[L9] Missing Xcode native target '{required_target}'")
+
+def effective_setting(target_name: str, config_name: str, key: str) -> str:
+    merged = dict(project_cfgs.get(config_name, {}))
+    t = targets_by_name.get(target_name, {})
+    t_cfgs = configs_by_name(t.get("buildConfigurationList", ""))
+    merged.update(t_cfgs.get(config_name, {}))
+    return str(merged.get(key, "")).strip()
+
+expected_matrix = [
+    ("Finance", "Debug", "IPHONEOS_DEPLOYMENT_TARGET", "17.0"),
+    ("Finance", "Release", "IPHONEOS_DEPLOYMENT_TARGET", "17.0"),
+    ("Finance", "Debug", "SWIFT_VERSION", "5.0"),
+    ("Finance", "Release", "SWIFT_VERSION", "5.0"),
+    ("Finance", "Debug", "TARGETED_DEVICE_FAMILY", "1,2"),
+    ("Finance", "Release", "TARGETED_DEVICE_FAMILY", "1,2"),
+    ("Finance", "Debug", "PRODUCT_BUNDLE_IDENTIFIER", "com.nineofour.finance"),
+    ("Finance", "Release", "PRODUCT_BUNDLE_IDENTIFIER", "com.nineofour.finance"),
+    ("Finance", "Debug", "INFOPLIST_KEY_CFBundleDisplayName", "Nine finance"),
+    ("Finance", "Release", "INFOPLIST_KEY_CFBundleDisplayName", "Nine finance"),
+    ("Finance", "Debug", "CODE_SIGNING_ALLOWED", "YES"),
+    ("Finance", "Debug", "CODE_SIGN_IDENTITY", "-"),
+    ("Finance", "Release", "CODE_SIGNING_ALLOWED", "NO"),
+    ("FinanceTests", "Debug", "SWIFT_VERSION", "5.0"),
+    ("FinanceTests", "Debug", "CODE_SIGNING_ALLOWED", "YES"),
+    ("FinanceTests", "Debug", "CODE_SIGN_IDENTITY", "-"),
+    ("FinanceTests", "Release", "CODE_SIGNING_ALLOWED", "NO"),
+    ("FinanceUITests", "Debug", "SWIFT_VERSION", "5.0"),
+    ("FinanceUITests", "Debug", "CODE_SIGNING_ALLOWED", "NO"),
+    ("FinanceUITests", "Release", "CODE_SIGNING_ALLOWED", "NO"),
+]
+for tname, cname, key, expected in expected_matrix:
+    if tname not in targets_by_name:
+        continue
+    actual = effective_setting(tname, cname, key)
+    if actual != expected:
+        fail(f"[L9] {tname} [{cname}] {key} expected '{expected}', got '{actual}'")
+
 if failures:
     for item in failures:
         print(f"FAIL: {item}", file=sys.stderr)
     sys.exit(1)
 
-print("PASS: all 8 architecture, core-freeze, token, debug-gate, privacy, localization, budget, and behavioral-test checks")
+print("PASS: all 9 architecture, core-freeze, token, debug-gate, privacy, localization, budget, test, and project-identity checks")
 PY

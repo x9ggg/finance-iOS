@@ -10,4 +10,5 @@ if git diff --cached --name-only --diff-filter=AM | grep -E '^\.scratch/' >/dev/
 fi
 
 ./Scripts/lint_architecture.sh
+./Scripts/verify_finance_agent_core_port.sh
 ./Scripts/run_host_tests.sh

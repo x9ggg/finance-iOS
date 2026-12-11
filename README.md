@@ -32,8 +32,8 @@
 
 ```bash
 ./Scripts/lint_architecture.sh
+./Scripts/verify_finance_agent_core_port.sh
 ./Scripts/run_host_tests.sh
-./Scripts/validate_release_gates.sh
 
 xcodebuild -project Finance.xcodeproj -scheme Finance \
   -destination 'generic/platform=iOS Simulator' \
