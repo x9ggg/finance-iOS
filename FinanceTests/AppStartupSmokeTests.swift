@@ -6,9 +6,14 @@ import XCTest
 final class AppStartupSmokeTests: XCTestCase {
     func testRootApplicationViewCanBeHosted() {
         let startedAt = ContinuousClock.now
+        let paperStorageURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("startup-smoke-paper-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: paperStorageURL) }
+
         let root = RootTabView()
             .environmentObject(AppSettings())
             .environmentObject(WatchlistStore())
+            .environmentObject(PaperTradingAccount(storageURL: paperStorageURL))
             .environmentObject(AgentSettingsStore())
 
         let host = UIHostingController(rootView: root)

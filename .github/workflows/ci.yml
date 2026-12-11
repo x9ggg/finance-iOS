@@ -4,20 +4,76 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   verify:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v5
+
       - name: Architecture, project identity, privacy, localization, and frozen-Core lints
         run: |
           ./Scripts/lint_architecture.sh
           ./Scripts/verify_finance_agent_core_port.sh
+
       - name: Headless domain/Bridge compiler & host XCTest suite
         run: ./Scripts/run_host_tests.sh
-      - name: Full iOS Simulator target & test compilation
+
+      - name: Build and run iOS Simulator unit & offline UI test journeys
         run: |
+          eval "$(python3 - <<'PY'
+          import json, re, subprocess
+
+          payload = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          ios_runtimes = sorted(
+              [k for k in payload.get("devices", {}) if "SimRuntime.iOS-" in k],
+              key=lambda r: [int(x) for x in re.findall(r"\d+", r)],
+              reverse=True,
+          )
+          iphone_udid = ""
+          ipad_udid = ""
+          for rt in ios_runtimes:
+              devs = [d for d in payload["devices"][rt] if d.get("isAvailable")]
+              iphones = [d for d in devs if d.get("name", "").startswith("iPhone")]
+              ipads = [d for d in devs if d.get("name", "").startswith("iPad")]
+              if iphones and not iphone_udid:
+                  preferred = [d for d in iphones if "SE" not in d.get("name", "")]
+                  iphone_udid = (preferred[0] if preferred else iphones[0])["udid"]
+              if ipads and not ipad_udid:
+                  ipad_udid = ipads[0]["udid"]
+              if iphone_udid and ipad_udid:
+                  break
+          print(f'IPHONE_UDID="{iphone_udid}"')
+          print(f'IPAD_UDID="{ipad_udid}"')
+          PY
+          )"
+
+          if [ -z "$IPHONE_UDID" ]; then
+            echo "No available iOS Simulator device found on runner; falling back to generic build-for-testing" >&2
+            xcodebuild -project Finance.xcodeproj -scheme Finance \
+              -destination 'generic/platform=iOS Simulator' \
+              build-for-testing
+            exit 0
+          fi
+
+          DERIVED_DATA="${RUNNER_TEMP:-/tmp}/FinanceDerivedData"
           xcodebuild -project Finance.xcodeproj -scheme Finance \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build-for-testing
+            -derivedDataPath "$DERIVED_DATA" \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            build-for-testing
+
+          xcodebuild -project Finance.xcodeproj -scheme Finance \
+            -derivedDataPath "$DERIVED_DATA" \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -parallel-testing-enabled NO \
+            test-without-building
+
+          if [ -n "$IPAD_UDID" ]; then
+            xcodebuild -project Finance.xcodeproj -scheme Finance \
+              -derivedDataPath "$DERIVED_DATA" \
+              -destination "platform=iOS Simulator,id=$IPAD_UDID" \
+              -only-testing:FinanceUITests/FinanceLaunchUITests/testIPadUsesCenteredLimitedSingleColumnInLandscape \
+              test-without-building
+          fi
