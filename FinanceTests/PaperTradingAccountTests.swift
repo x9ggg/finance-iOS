@@ -352,6 +352,68 @@ final class PaperTradingAccountTests: XCTestCase {
         XCTAssertEqual(account.chronologicalFills.map(\.orderID), [firstBuy.id, secondBuy.id], "chronologicalFills must preserve execution order on identical timestamps")
     }
 
+    func testOrderSizingAccountsForFeesRoundLotsAndQuoteAbsence() throws {
+        // Exact gross cash for 1 lot (1,000.00) cannot cover the minimum ¥5 commission + ¥0.01 transfer fee.
+        XCTAssertEqual(
+            PaperOrderSizing.maximumQuantity(
+                side: .buy,
+                market: .sz,
+                limitPrice: 10.0,
+                availableCash: 1_000.0,
+                availablePositionShares: 0
+            ),
+            0
+        )
+        // Adding ¥5.01 covers 1 lot + minimum commission (¥5) + transfer fee (¥0.01).
+        XCTAssertEqual(
+            PaperOrderSizing.maximumQuantity(
+                side: .buy,
+                market: .sz,
+                limitPrice: 10.0,
+                availableCash: 1_005.01,
+                availablePositionShares: 0
+            ),
+            100
+        )
+        // Sell maximum rounds unlocked shares down to 100-share round lots.
+        XCTAssertEqual(
+            PaperOrderSizing.maximumQuantity(
+                side: .sell,
+                market: .sh,
+                limitPrice: 10.0,
+                availableCash: 0,
+                availablePositionShares: 550
+            ),
+            500
+        )
+
+        // Fractional sizing rounds down to 100-share lots with a 1-lot floor when affordable, or 0 when unaffordable.
+        XCTAssertEqual(PaperOrderSizing.sizedQuantity(for: .quarter, maximumQuantity: 0), 0)
+        XCTAssertEqual(PaperOrderSizing.sizedQuantity(for: .quarter, maximumQuantity: 100), 100)
+        XCTAssertEqual(PaperOrderSizing.sizedQuantity(for: .third, maximumQuantity: 1_000), 300)
+        XCTAssertEqual(PaperOrderSizing.sizedQuantity(for: .half, maximumQuantity: 1_000), 500)
+        XCTAssertEqual(PaperOrderSizing.sizedQuantity(for: .all, maximumQuantity: 1_000), 1_000)
+
+        let buyEstimate = try XCTUnwrap(
+            PaperOrderSizing.estimatedTotal(side: .buy, market: .sz, limitPrice: 10.0, quantity: 100)
+        )
+        let sellEstimate = try XCTUnwrap(
+            PaperOrderSizing.estimatedTotal(side: .sell, market: .sz, limitPrice: 10.0, quantity: 100)
+        )
+        XCTAssertEqual(buyEstimate, 1_005.01, accuracy: 1e-6)
+        XCTAssertEqual(sellEstimate, 994.49, accuracy: 1e-6)
+        XCTAssertEqual(PaperOrderSizing.adjustedLimitPrice(0.01, by: -0.05), 0.01)
+        XCTAssertEqual(PaperOrderSizing.adjustedLimitPrice(10.0, by: 0.01), 10.01)
+
+        // Absent or zero quote prices must never produce a synthetic PaperMarketSnapshot.
+        var missingQuote = Quote(security: security, name: "Ping An Bank")
+        XCTAssertNil(PaperMarketSnapshot(quote: missingQuote))
+        missingQuote.lastPrice = 0
+        XCTAssertNil(PaperMarketSnapshot(quote: missingQuote))
+        missingQuote.lastPrice = 10.25
+        XCTAssertEqual(PaperMarketSnapshot(quote: missingQuote)?.lastPrice, 10.25)
+    }
+
     private func makeAccount(
         now: Date,
         calendar: Calendar = Calendar(identifier: .gregorian)

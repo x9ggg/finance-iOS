@@ -82,15 +82,16 @@ for f in swift_files(*presentation_dirs):
     if re.search(r"https?://", txt):
         fail(f"[L1] {f} embeds an HTTP(S) URL literal in presentation code")
 
-for adapter, siblings in [
-    ("Finance/DataSources/EastmoneyProvider.swift", ["TencentProvider(", "YahooFinanceProvider("]),
-    ("Finance/DataSources/TencentProvider.swift", ["EastmoneyProvider(", "YahooFinanceProvider("]),
-    ("Finance/DataSources/YahooFinanceProvider.swift", ["EastmoneyProvider(", "TencentProvider("]),
+for adapter_glob, siblings in [
+    ("Finance/DataSources/Eastmoney*.swift", ["TencentProvider(", "YahooFinanceProvider("]),
+    ("Finance/DataSources/Tencent*.swift", ["EastmoneyProvider(", "YahooFinanceProvider("]),
+    ("Finance/DataSources/Yahoo*.swift", ["EastmoneyProvider(", "TencentProvider("]),
 ]:
-    txt = open(adapter, encoding="utf-8").read()
-    for sib in siblings:
-        if sib in txt:
-            fail(f"[L1] {adapter} constructs sibling provider '{sib}'")
+    for adapter in sorted(glob.glob(adapter_glob)):
+        txt = open(adapter, encoding="utf-8").read()
+        for sib in siblings:
+            if sib in txt:
+                fail(f"[L1] {adapter} constructs sibling provider '{sib}'")
 
 for f in swift_files("Finance/Models", "Finance/DataSources", "Finance/Services"):
     txt = open(f, encoding="utf-8").read()

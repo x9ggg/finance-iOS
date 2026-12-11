@@ -28,6 +28,10 @@
 		A02000000000000000000001 /* AppChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02000000000000000000002 /* AppChrome.swift */; };
 		A02000000000000000000003 /* PaperTradingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02000000000000000000004 /* PaperTradingView.swift */; };
 		BEC8A6EEF8F34CE17A772A4C /* EastmoneyProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1343FA0495346CA2AA9D2351 /* EastmoneyProvider.swift */; };
+		EC0100000000000000000001 /* EastmoneyCapitalSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0100000000000000000002 /* EastmoneyCapitalSupport.swift */; };
+		EC0100000000000000000003 /* PaperOrderSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0100000000000000000004 /* PaperOrderSizing.swift */; };
+		EC0100000000000000000005 /* PaperOrderTicketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0100000000000000000006 /* PaperOrderTicketView.swift */; };
+		EC0100000000000000000007 /* StockDetailSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0100000000000000000008 /* StockDetailSections.swift */; };
 		194E4EFEC0BF19C5DD3BF8A5 /* MarketDataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B809B448E53934EF82FFDA /* MarketDataProvider.swift */; };
 		6419E90ACF9C1D335AA644C4 /* TencentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2B60A64E91B53E0EB9E98F3 /* TencentProvider.swift */; };
 		B8C5B119E19836933451CBF1 /* YahooFinanceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19303C48BFE0149A502C1C40 /* YahooFinanceProvider.swift */; };
@@ -143,6 +147,10 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		A02000000000000000000002 /* AppChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppChrome.swift; sourceTree = "<group>"; };
 		A02000000000000000000004 /* PaperTradingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTradingView.swift; sourceTree = "<group>"; };
 		1343FA0495346CA2AA9D2351 /* EastmoneyProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EastmoneyProvider.swift; sourceTree = "<group>"; };
+		EC0100000000000000000002 /* EastmoneyCapitalSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EastmoneyCapitalSupport.swift; sourceTree = "<group>"; };
+		EC0100000000000000000004 /* PaperOrderSizing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperOrderSizing.swift; sourceTree = "<group>"; };
+		EC0100000000000000000006 /* PaperOrderTicketView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperOrderTicketView.swift; sourceTree = "<group>"; };
+		EC0100000000000000000008 /* StockDetailSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockDetailSections.swift; sourceTree = "<group>"; };
 		25B809B448E53934EF82FFDA /* MarketDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataProvider.swift; sourceTree = "<group>"; };
 		B2B60A64E91B53E0EB9E98F3 /* TencentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TencentProvider.swift; sourceTree = "<group>"; };
 		19303C48BFE0149A502C1C40 /* YahooFinanceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YahooFinanceProvider.swift; sourceTree = "<group>"; };
@@ -299,6 +307,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			isa = PBXGroup;
 			children = (
 				1343FA0495346CA2AA9D2351 /* EastmoneyProvider.swift */,
+				EC0100000000000000000002 /* EastmoneyCapitalSupport.swift */,
 				F62000000000000000000002 /* EastmoneyDiscoverySupport.swift */,
 				D900000000000000000000012 /* AShareToolkitParsers.swift */,
 				25B809B448E53934EF82FFDA /* MarketDataProvider.swift */,
@@ -318,6 +327,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				904129DB900D0E83080E5728 /* MarketContent.swift */,
 				B9E27F76F9DDAB14CA1D6ED5 /* Quote.swift */,
 				P30000000000000000000004 /* PaperTradingAccount.swift */,
+				EC0100000000000000000004 /* PaperOrderSizing.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -350,8 +360,10 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				51B4E6F00FE523E8472D5993 /* MeView.swift */,
 				F02A9195DB27FB958A768258 /* NewsView.swift */,
 				A02000000000000000000004 /* PaperTradingView.swift */,
+				EC0100000000000000000006 /* PaperOrderTicketView.swift */,
 				44DAC7783CE65C5D5328B79E /* SearchView.swift */,
 				6B866B6E0E6C7BFA6061F301 /* StockDetailView.swift */,
+				EC0100000000000000000008 /* StockDetailSections.swift */,
 				020F496DC4BC8107F96F1987 /* WatchlistView.swift */,
 			);
 			path = Views;
@@ -568,6 +580,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				0744ED3BDFF6F2AFF1111B80 /* SharedViews.swift in Sources */,
 				A01000000000000000000001 /* DesignSystem.swift in Sources */,
 				BEC8A6EEF8F34CE17A772A4C /* EastmoneyProvider.swift in Sources */,
+				EC0100000000000000000001 /* EastmoneyCapitalSupport.swift in Sources */,
 				D9B100000000000000000003 /* EastmoneyDiscoverySupport.swift in Sources */,
 				194E4EFEC0BF19C5DD3BF8A5 /* MarketDataProvider.swift in Sources */,
 				D40000000000000000000001 /* MarketSnapshotRouter.swift in Sources */,
@@ -578,6 +591,7 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				71AA435C3881E344E7DECFF8 /* MarketContent.swift in Sources */,
 				191413B6B7184874739DD909 /* Quote.swift in Sources */,
 				P30000000000000000000003 /* PaperTradingAccount.swift in Sources */,
+				EC0100000000000000000003 /* PaperOrderSizing.swift in Sources */,
 				BB28FE4B62F0A5A923D15E66 /* AppSettings.swift in Sources */,
 				E9A100000000000000000005 /* CapitalFundamentals.swift in Sources */,
 				D9B100000000000000000001 /* DiscoveryLoaders.swift in Sources */,
@@ -597,8 +611,10 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 				DACE675E87E3619567A99113 /* MeView.swift in Sources */,
 				9518CE13497AABD67D00D55D /* NewsView.swift in Sources */,
 				A02000000000000000000003 /* PaperTradingView.swift in Sources */,
+				EC0100000000000000000005 /* PaperOrderTicketView.swift in Sources */,
 				9E33739267CD82CE8A28BAC1 /* SearchView.swift in Sources */,
 				0B2EA644144A72DF08A9182B /* StockDetailView.swift in Sources */,
+				EC0100000000000000000007 /* StockDetailSections.swift in Sources */,
 				AB82E2E36AFF4A2582DD3B35 /* WatchlistView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
