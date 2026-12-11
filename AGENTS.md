@@ -1,13 +1,3 @@
-## Agent skills
-
-### Issue tracker
-
-Issues and specs use local Markdown under `.scratch/`. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Use the five default triage labels. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Use a single-context domain layout. See `docs/agents/domain.md`.
+- Never substitute `0`, placeholder prices, or synthetic series when market data or trade history is absent (`nil` / `"--"`).
+- Keep `Finance/Agent/Core` and `Finance/Agent/Resources/prompts*` unmodified.
+- Verify with `./Scripts/lint_architecture.sh` and `./Scripts/run_host_tests.sh`.
