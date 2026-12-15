@@ -90,8 +90,10 @@ final class FinanceLaunchUITests: FinanceUITestCase {
         app.launch()
 
         XCTAssertTrue(app.descendants(matching: .any)["header.root.home"].waitForExistence(timeout: 8))
-        scrollToStart(app)
         let launcherStrip = app.scrollViews["home.launcher.scroll"]
+        if !launcherStrip.exists {
+            scrollToStart(app, attempts: 2)
+        }
         XCTAssertTrue(launcherStrip.waitForExistence(timeout: 5))
         let routes = [
             (launcher: "打板雷达", label: "Limit-up Radar", header: "limit-up"),
@@ -138,7 +140,6 @@ final class FinanceLaunchUITests: FinanceUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["header.root.settings"].waitForExistence(timeout: 3))
         let settingsList = app.scrollViews["settings.list"]
         XCTAssertTrue(settingsList.waitForExistence(timeout: 3))
-        scrollToStart(settingsList)
 
         let routes = [
             (row: "data-source", header: "data-source"),
@@ -225,7 +226,6 @@ final class FinanceLaunchUITests: FinanceUITestCase {
         app.buttons["tab.settings"].tap()
         let settingsList = app.scrollViews["settings.list"]
         XCTAssertTrue(settingsList.waitForExistence(timeout: 3))
-        scrollToStart(settingsList)
         let unsupported = app.buttons["settings.row.unsupported"]
         XCTAssertTrue(revealForCoordinateTap(unsupported, bySwiping: settingsList, direction: .up))
         unsupported.tap()

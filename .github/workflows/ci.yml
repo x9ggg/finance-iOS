@@ -13,7 +13,7 @@ concurrency:
 jobs:
   verify-core-and-launch:
     name: Lints, Unit, iPad & Core Shell UI
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v5

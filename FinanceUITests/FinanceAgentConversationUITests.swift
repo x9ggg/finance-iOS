@@ -612,4 +612,109 @@ final class FinanceAgentConversationUITests: FinanceUITestCase {
         )
         XCTAssertFalse(blocked.label.contains("没有可用于分析"), blocked.label)
     }
+
+    func testConversationRetainsFollowUpAcrossBackNavigationAndReanalyzeResetsSession() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["UITEST_MARKET_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_AGENT_FIXTURES"] = "1"
+        app.launchEnvironment["UITEST_DETAIL"] = "sz.000001"
+        app.launch()
+
+        let capsule = app.descendants(matching: .any)["header.action.agent.stock"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8))
+        capsule.tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            app.buttons["agent.confirm.accept"].tap()
+        }
+
+        let page = app.descendants(matching: .any)["agent.conversation.page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 16))
+
+        let directionChip = app.buttons["agent.followup.chip.direction"]
+        XCTAssertTrue(
+            directionChip.waitForExistence(timeout: 3)
+                || revealForCoordinateTap(directionChip, bySwiping: page, direction: .up, attempts: 8)
+        )
+        directionChip.tap()
+
+        let assistantTurn = app.descendants(matching: .any)["agent.followup.assistant-message.turn-1"]
+        XCTAssertTrue(assistantTurn.waitForExistence(timeout: 10))
+        let input = followUpInput(in: app)
+        XCTAssertTrue(waitForEnabled(input, timeout: 10), "Follow-up stream must seal before navigating back")
+
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["header.detail.stock"].waitForExistence(timeout: 5))
+
+        capsule.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            assistantTurn.waitForExistence(timeout: 2)
+                || revealForCoordinateTap(assistantTurn, bySwiping: page, direction: .up, attempts: 6),
+            "Returning to AI diagnosis must restore the sealed session and follow-up turns"
+        )
+
+        let reanalyze = app.buttons["agent.conversation.reanalyze"]
+        XCTAssertTrue(reanalyze.waitForExistence(timeout: 3))
+        assertMinimumTouchTarget(reanalyze)
+        reanalyze.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 16))
+        XCTAssertFalse(
+            app.descendants(matching: .any)["agent.followup.user-bubble.turn-1"].exists,
+            "Explicit re-analyze must discard old follow-up turns and run a fresh session"
+        )
+    }
+
+    func testAgentHistorySheetInspectsReadOnlyDetailAndDeletesRecord() {
+        let app = launchPaperAgentJourney()
+        openPaperAgent(in: app)
+
+        app.buttons["agent.code.shortcut.000001"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["agent.code.match"].waitForExistence(timeout: 5))
+        app.buttons["agent.code.continue"].tap()
+        let confirmation = app.descendants(matching: .any)["agent.confirm.page"]
+        if confirmation.waitForExistence(timeout: 5) {
+            app.buttons["agent.confirm.accept"].tap()
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["agent.conversation.conclusion"].waitForExistence(timeout: 16))
+
+        let conversationHistory = app.buttons["agent.conversation.history"]
+        XCTAssertTrue(conversationHistory.waitForExistence(timeout: 3))
+        assertMinimumTouchTarget(conversationHistory)
+        conversationHistory.tap()
+
+        let historyPage = app.descendants(matching: .any)["agent.history.page"]
+        XCTAssertTrue(historyPage.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["agent.history.filter.current"].exists)
+        XCTAssertTrue(app.buttons["agent.history.filter.all"].exists)
+
+        let firstRow = app.buttons
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'agent.history.row.'"))
+            .firstMatch
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 5), "Completed run must appear in durable local history")
+        let targetRowIdentifier = firstRow.identifier
+        firstRow.tap()
+
+        let detailPage = app.descendants(matching: .any)["agent.history.detail.page"]
+        XCTAssertTrue(detailPage.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["agent.history.detail.readonly"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["agent.history.detail.comparison"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["agent.history.detail.diagnosis"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["agent.result.card"].exists)
+
+        let deleteButton = app.buttons["agent.history.detail.delete"]
+        XCTAssertTrue(
+            deleteButton.waitForExistence(timeout: 2)
+                || revealForCoordinateTap(deleteButton, bySwiping: detailPage, direction: .up, attempts: 6)
+        )
+        deleteButton.tap()
+
+        XCTAssertFalse(
+            app.buttons[targetRowIdentifier].waitForExistence(timeout: 1.5),
+            "Deleted trace record must disappear from history immediately"
+        )
+    }
 }
