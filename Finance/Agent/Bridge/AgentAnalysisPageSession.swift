@@ -283,7 +283,7 @@ final class AgentAnalysisPageSession {
         )
         let injected = dependencies
         let retryForClient = retry
-        let makeClient: () -> any LLMStreamingClient = {
+        let makeClient: @MainActor @Sendable () -> any LLMStreamingClient = {
             let base = injected.makeClient()
             if retryForClient?.boundary == .stage2, let stage1 = retryForClient?.acceptedStage1 {
                 return AgentStage2RetryClient(wrapped: base, stage1: stage1)
@@ -702,7 +702,7 @@ final class AgentAnalysisPageSession {
             state.withLock { $0 }
         }
 
-        func mutate(_ body: (inout AgentAnalysisPipelineProgress) -> Void) {
+        func mutate(_ body: @Sendable (inout AgentAnalysisPipelineProgress) -> Void) {
             let next = state.withLock { progress -> AgentAnalysisPipelineProgress in
                 body(&progress)
                 return progress

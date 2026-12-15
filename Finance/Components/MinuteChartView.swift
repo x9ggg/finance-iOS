@@ -21,6 +21,7 @@ struct ChartInspectionGestureOverlay: UIViewRepresentable {
         view.prioritizeSystemInteractivePop()
     }
 
+    @MainActor
     final class Coordinator: NSObject {
         var onUpdate: (CGPoint, UIGestureRecognizer.State) -> Void
 

@@ -335,11 +335,9 @@ for f in swift_files("FinanceTests"):
         fail(f"[L8] Behavioral test suite {f} reads production .swift source text instead of testing behavior")
 
 for f in swift_files("Finance", "FinanceTests", "FinanceUITests"):
-    if f.startswith("Finance/Agent/Core/"):
-        continue
     code_only = "\n".join(line.split("//", 1)[0] for line in open(f, encoding="utf-8").read().splitlines())
     if "@unchecked Sendable" in code_only:
-        fail(f"[L9] {f} uses '@unchecked Sendable' outside frozen Finance/Agent/Core")
+        fail(f"[L9] {f} uses '@unchecked Sendable' (zero exemptions repository-wide)")
 
 # L9: Project Identity, Universal Device Family, Signing Matrix & iPad Orientations
 ipad_orientations = set(plist.get("UISupportedInterfaceOrientations~ipad", []))
@@ -420,6 +418,8 @@ expected_matrix = [
 ]
 for tname in ("Finance", "FinanceTests", "FinanceUITests"):
     for cname in ("Debug", "Release"):
+        expected_matrix.append((tname, cname, "SWIFT_STRICT_CONCURRENCY", "complete"))
+        expected_matrix.append((tname, cname, "SWIFT_UPCOMING_FEATURE_INFER_SENDABLE_FROM_CAPTURES", "YES"))
         expected_matrix.append((tname, cname, "SWIFT_TREAT_WARNINGS_AS_ERRORS", "YES"))
         expected_matrix.append((tname, cname, "GCC_TREAT_WARNINGS_AS_ERRORS", "YES"))
 for tname, cname, key, expected in expected_matrix:

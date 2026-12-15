@@ -376,10 +376,10 @@ private final class SparklineVisibilityView: UIView {
         scrollObservations = ancestorScrollViews.flatMap { scrollView in
             [
                 scrollView.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
-                    self?.refreshVisibility()
+                    MainActor.assumeIsolated { self?.refreshVisibility() }
                 },
                 scrollView.observe(\.bounds, options: [.new]) { [weak self] _, _ in
-                    self?.refreshVisibility()
+                    MainActor.assumeIsolated { self?.refreshVisibility() }
                 },
             ]
         }

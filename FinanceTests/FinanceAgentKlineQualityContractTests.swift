@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import Finance
 
 final class FinanceAgentKlineQualityContractTests: XCTestCase {
@@ -931,7 +932,11 @@ private final class RecordingKlineRepository: MarketDataProvider {
     let name: String
     let cacheIdentity: String
     let result: Result<[KLineBar], Error>
-    private(set) var calls: [(security: SecurityID, period: KLinePeriod, count: Int, adjust: KLineAdjust)] = []
+    private let recordedCalls = OSAllocatedUnfairLock<[(security: SecurityID, period: KLinePeriod, count: Int, adjust: KLineAdjust)]>(initialState: [])
+
+    var calls: [(security: SecurityID, period: KLinePeriod, count: Int, adjust: KLineAdjust)] {
+        recordedCalls.withLock { $0 }
+    }
 
     init(
         name: String = "contract-repository",
@@ -949,7 +954,7 @@ private final class RecordingKlineRepository: MarketDataProvider {
         count: Int,
         adjust: KLineAdjust
     ) async throws -> [KLineBar] {
-        calls.append((security, period, count, adjust))
+        recordedCalls.withLock { $0.append((security, period, count, adjust)) }
         return try result.get()
     }
 

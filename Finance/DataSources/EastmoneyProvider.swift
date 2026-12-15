@@ -583,18 +583,24 @@ struct EastmoneyProvider: MarketDataProvider {
         var page = 2
         while page <= pageCount {
             let batch = Array(page...min(page + 7, pageCount))
-            let results = await withTaskGroup(of: [[String: Any]].self) { group -> [[[String: Any]]] in
+            let payloads = await withTaskGroup(of: Data?.self) { group -> [Data] in
                 for p in batch {
                     group.addTask {
-                        let json = try? await HTTPClient.getJSON(pageURL(p))
-                        return json?.dict("data")?.dictArray("diff") ?? []
+                        try? await HTTPClient.get(pageURL(p))
                     }
                 }
-                var collected: [[[String: Any]]] = []
-                for await rows in group { collected.append(rows) }
+                var collected: [Data] = []
+                for await payload in group {
+                    if let payload { collected.append(payload) }
+                }
                 return collected
             }
-            for rows in results { allRows.append(contentsOf: rows) }
+            for payload in payloads {
+                if let json = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
+                   let rows = json.dict("data")?.dictArray("diff") {
+                    allRows.append(contentsOf: rows)
+                }
+            }
             page += 8
         }
 

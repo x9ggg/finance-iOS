@@ -4,7 +4,7 @@ import Foundation
 
 /// 页面只依赖这一数据源：快照/搜索走三市场健康路由，其余能力按来源锁定或能力优先级
 /// 调用。每次尝试最多 2 秒，自动模式允许回退；手动锁源绝不偷偷混用其它来源。
-final class ResilientMarketDataProvider: MarketDataProvider {
+final class ResilientMarketDataProvider: MarketDataProvider, Sendable {
     let name: String
     let cacheIdentity: String
     private let mode: DataSourceKind
@@ -171,10 +171,10 @@ final class ResilientMarketDataProvider: MarketDataProvider {
         try await runGlobal(capability: "沪深港通") { try await $0.hsgtSummary() }
     }
 
-    private func run<T>(
+    private func run<T: Sendable>(
         for security: SecurityID,
         capability: String,
-        operation: @escaping (MarketDataProvider) async throws -> T
+        operation: @escaping @Sendable (MarketDataProvider) async throws -> T
     ) async throws -> T {
         try await runCandidates(
             sources(for: security.market),
@@ -183,9 +183,9 @@ final class ResilientMarketDataProvider: MarketDataProvider {
         )
     }
 
-    private func runGlobal<T>(
+    private func runGlobal<T: Sendable>(
         capability: String,
-        operation: @escaping (MarketDataProvider) async throws -> T
+        operation: @escaping @Sendable (MarketDataProvider) async throws -> T
     ) async throws -> T {
         let sources: [MarketDataSource]
         if mode == .automatic {
@@ -196,10 +196,10 @@ final class ResilientMarketDataProvider: MarketDataProvider {
         return try await runCandidates(sources, capability: capability, operation: operation)
     }
 
-    private func runCandidates<T>(
+    private func runCandidates<T: Sendable>(
         _ sources: [MarketDataSource],
         capability: String,
-        operation: @escaping (MarketDataProvider) async throws -> T
+        operation: @escaping @Sendable (MarketDataProvider) async throws -> T
     ) async throws -> T {
         var errors: [String] = []
         for source in sources {
@@ -240,10 +240,10 @@ final class ResilientMarketDataProvider: MarketDataProvider {
 }
 
 enum AsyncDeadline {
-    static func run<T>(
+    static func run<T: Sendable>(
         seconds: TimeInterval,
         provider: String,
-        operation: @escaping () async throws -> T
+        operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
         try await withThrowingTaskGroup(of: T.self) { group in
             group.addTask { try await operation() }

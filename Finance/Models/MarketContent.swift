@@ -3,7 +3,7 @@ import Foundation
 // MARK: - 排行榜
 
 /// 排行类型。
-enum RankingType: String, CaseIterable, Identifiable {
+enum RankingType: String, CaseIterable, Identifiable, Sendable {
     case gainers = "涨幅榜"
     case losers = "跌幅榜"
     case changeAmount = "涨跌额"
@@ -21,7 +21,7 @@ enum RankingType: String, CaseIterable, Identifiable {
 }
 
 /// 排行榜的市场范围
-enum RankingScope: String, CaseIterable, Identifiable {
+enum RankingScope: String, CaseIterable, Identifiable, Sendable {
     case shsz = "沪深A"
     case sh = "沪A"
     case sz = "深A"
@@ -34,7 +34,7 @@ enum RankingScope: String, CaseIterable, Identifiable {
 // MARK: - 板块
 
 /// 板块类型。
-enum BoardKind: String, CaseIterable, Identifiable {
+enum BoardKind: String, CaseIterable, Identifiable, Sendable {
     case industry = "行业"
     case concept = "概念"
     case region = "地域"
@@ -43,7 +43,7 @@ enum BoardKind: String, CaseIterable, Identifiable {
 }
 
 /// 板块条目。
-struct BoardItem: Identifiable {
+struct BoardItem: Identifiable, Sendable {
     let code: String           // 东财板块代码，如 BK0475
     let name: String
     var changePercent: Double?
@@ -57,7 +57,7 @@ struct BoardItem: Identifiable {
 // MARK: - 资讯
 
 /// 资讯/新闻条目。
-struct NewsItem: Identifiable {
+struct NewsItem: Identifiable, Sendable {
     let id: String
     let title: String
     let summary: String?
@@ -69,7 +69,7 @@ struct NewsItem: Identifiable {
 // MARK: - 搜索
 
 /// 搜索结果条目，支持股票代码、名称和拼音联想。
-struct SearchResult: Identifiable {
+struct SearchResult: Identifiable, Sendable {
     let security: SecurityID
     let name: String
     let typeName: String   // 沪A / 深A / 港股 / 指数 …
@@ -82,7 +82,7 @@ struct SearchResult: Identifiable {
 /// 个股概况与主要指标。
 /// 字段以东财(akshare stock_individual_info_em)能提供的为准；
 /// ⚠️ F10 深度数据（股东户数明细、分红送配、财务报表全表等）见 README 缺失标注。
-struct StockProfile {
+struct StockProfile: Sendable {
     var name: String?
     var industry: String?      // 所属行业
     var listingDate: String?   // 上市时间
@@ -104,7 +104,7 @@ struct StockProfile {
 
 /// 新股申购条目。
 /// 数据源：东财新股申购列表（akshare stock_xgsglb_em）。
-struct IPOItem: Identifiable {
+struct IPOItem: Identifiable, Sendable {
     let code: String          // 申购代码
     let name: String
     var market: String?       // 上市地
@@ -122,7 +122,7 @@ struct IPOItem: Identifiable {
 // MARK: - 涨跌统计
 
 /// 市场涨跌统计。
-struct MarketBreadth {
+struct MarketBreadth: Sendable {
     var riseCount = 0            // 上涨家数
     var fallCount = 0            // 下跌家数
     var flatCount = 0            // 平盘家数
@@ -140,7 +140,7 @@ struct MarketBreadth {
 // MARK: - 股池（涨停/炸板/跌停/强势）
 
 /// 股池类型，覆盖公开的涨停专题股池。
-enum StockPoolKind: String, CaseIterable, Identifiable {
+enum StockPoolKind: String, CaseIterable, Identifiable, Sendable {
     case limitUp = "涨停池"
     case broken = "炸板池"
     case limitDown = "跌停池"
@@ -154,7 +154,7 @@ enum StockPoolKind: String, CaseIterable, Identifiable {
 /// 个股当日资金流（主力/超大/大/中/小单净流入）。
 /// 个股资金流的基础字段。
 /// （DDX/BBD 等自研指标无公开数据源，见 README）。
-struct FundFlowToday {
+struct FundFlowToday: Sendable {
     var mainNet: Double?
     var ultraLargeNet: Double?
     var largeNet: Double?
@@ -168,7 +168,7 @@ struct FundFlowToday {
 }
 
 /// 资金流排行条目
-struct FundFlowRankItem: Identifiable {
+struct FundFlowRankItem: Identifiable, Sendable {
     let security: SecurityID
     let name: String
     var lastPrice: Double?
@@ -183,7 +183,7 @@ struct FundFlowRankItem: Identifiable {
 
 /// 龙虎榜列表级数据。
 /// 数据源：东财数据中心（akshare stock_lhb_detail_em）。
-struct DragonTigerItem: Identifiable {
+struct DragonTigerItem: Identifiable, Sendable {
     let id = UUID()
     let security: SecurityID
     let name: String
@@ -200,7 +200,7 @@ struct DragonTigerItem: Identifiable {
 
 // MARK: - Ticket 08 report period
 
-enum FinancialPeriodKind: String, Equatable {
+enum FinancialPeriodKind: String, Equatable, Sendable {
     case annual, quarterly, other
     var displayName: String {
         switch self {
@@ -214,7 +214,7 @@ enum FinancialPeriodKind: String, Equatable {
 // MARK: - F10 深度数据
 
 /// 十大流通股东条目（akshare stock_gdfx_free_top_10_em 同源）
-struct HolderItem: Identifiable {
+struct HolderItem: Identifiable, Sendable {
     let id = UUID()
     let rank: Int
     let name: String
@@ -225,7 +225,7 @@ struct HolderItem: Identifiable {
 }
 
 /// 分红送配条目（akshare 分红送配详情同源）
-struct DividendItem: Identifiable {
+struct DividendItem: Identifiable, Sendable {
     let id = UUID()
     var plan: String?
     var exDate: String?
@@ -236,7 +236,7 @@ struct DividendItem: Identifiable {
 }
 
 /// 主要财务指标（单报告期）
-struct FinancialPeriodItem: Identifiable {
+struct FinancialPeriodItem: Identifiable, Sendable {
     let id = UUID()
     var reportDate: String?
     var periodKind: FinancialPeriodKind = .other
@@ -255,7 +255,7 @@ struct FinancialPeriodItem: Identifiable {
 
 /// 可转债条目。
 /// 数据源：东财数据中心可转债列表。
-struct ConvertibleBond: Identifiable {
+struct ConvertibleBond: Identifiable, Sendable {
     let security: SecurityID
     let name: String
     var stockCode: String?
@@ -273,7 +273,7 @@ struct ConvertibleBond: Identifiable {
 // MARK: - AH 比价
 
 /// AH 股比价条目。
-struct AHPair: Identifiable {
+struct AHPair: Identifiable, Sendable {
     let id = UUID()
     let name: String
     var aSecurity: SecurityID?
@@ -292,7 +292,7 @@ struct AHPair: Identifiable {
 
 /// 资讯频道。
 /// 东财 getNewsByColumns 的多个 column 频道 + 7×24 快讯（getFastNewsList）。
-enum NewsChannel: String, CaseIterable, Identifiable {
+enum NewsChannel: String, CaseIterable, Identifiable, Sendable {
     case flash = "7×24"
     case headline = "要闻"
     case company = "公司"
@@ -318,7 +318,7 @@ enum NewsChannel: String, CaseIterable, Identifiable {
 /// 沪深港通资金概览。
 /// ⚠️ 2024-08 后北向（沪股通/深股通）净买入停止披露，仅剩当日成交额；
 /// 南向（港股通）仍披露买卖与净买入。
-struct HSGTSummary {
+struct HSGTSummary: Sendable {
     var date: String?
     var northTradeAmount: Double?
     var northNetBuy: Double? = nil
@@ -334,7 +334,7 @@ struct HSGTSummary {
 
 /// 涨停股池条目。
 /// 数据源：东财涨停池（akshare stock_zt_pool_em）。
-struct LimitUpItem: Identifiable {
+struct LimitUpItem: Identifiable, Sendable {
     let security: SecurityID
     let name: String
     var lastPrice: Double?
@@ -353,7 +353,7 @@ struct LimitUpItem: Identifiable {
 
 // MARK: - Ticket 08 fund-flow ranking sort
 
-enum FundFlowRankSort: String, CaseIterable, Identifiable {
+enum FundFlowRankSort: String, CaseIterable, Identifiable, Sendable {
     case mainNetDesc = "主力净流入"
     case mainRatioDesc = "主力净占比"
     case changePercentDesc = "涨跌幅"

@@ -60,6 +60,8 @@ xcrun swiftc \
     -sdk "$sdk_path" \
     -target arm64-apple-macosx14.0 \
     -DDEBUG \
+    -strict-concurrency=complete \
+    -enable-upcoming-feature InferSendableFromCaptures \
     -warnings-as-errors \
     -enable-testing \
     -parse-as-library \
@@ -132,6 +134,8 @@ xcrun swiftc \
     -sdk "$sdk_path" \
     -target arm64-apple-macosx14.0 \
     -DDEBUG \
+    -strict-concurrency=complete \
+    -enable-upcoming-feature InferSendableFromCaptures \
     -warnings-as-errors \
     -parse-as-library \
     -module-name FinanceHostTests \

@@ -392,7 +392,8 @@ final class MarketRoutingContractTests: XCTestCase {
             mode: .tencent,
             policy: .init(attemptTimeout: 2, totalTimeout: 2)
         )
-        let request = Task { try await router.quoteDetail(for: security) }
+        let targetSecurity = security
+        let request = Task { try await router.quoteDetail(for: targetSecurity) }
         request.cancel()
         do {
             _ = try await request.value
@@ -405,7 +406,7 @@ final class MarketRoutingContractTests: XCTestCase {
     func testConcurrentIdenticalRequestsShareOneFailureAndNegativeCache() async throws {
         let cache = ResponseCache()
         let calls = CallCounter()
-        let operation: () async throws -> Quote = {
+        let operation: @Sendable () async throws -> Quote = {
             await calls.increment()
             try await Task.sleep(for: .milliseconds(20))
             throw DataSourceError.badResponse("offline")
@@ -481,7 +482,7 @@ final class MarketRoutingContractTests: XCTestCase {
         let initial = Self.quote(security, source: .tencent)
         _ = try await cache.fetch("offline", ttl: 0.01) { initial } as Quote
         try await Task.sleep(for: .milliseconds(20))
-        let failing: () async throws -> Quote = {
+        let failing: @Sendable () async throws -> Quote = {
             throw DataSourceError.network(URLError(.notConnectedToInternet))
         }
 

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - 市场
 
-struct TradingSession: Equatable {
+struct TradingSession: Equatable, Sendable {
     let openMinute: Int
     let closeMinute: Int
 
@@ -21,7 +21,7 @@ struct TradingSession: Equatable {
 }
 
 /// 支持的市场，各自具有小数位、成交量单位和交易时段。
-enum Market: String, Codable, CaseIterable, Identifiable, Hashable {
+enum Market: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case sh   // 上海
     case sz   // 深圳
     case hk   // 香港
@@ -97,7 +97,7 @@ enum Market: String, Codable, CaseIterable, Identifiable, Hashable {
 /// 各数据源内部再转换为自己的符号格式：
 /// - 东方财富(akshare 底层): secid，如 1.600000 / 0.000001 / 116.00700
 /// - Yahoo(yfinance 底层): 600000.SS / 000001.SZ / 0700.HK / AAPL
-struct SecurityID: Hashable, Codable, Identifiable {
+struct SecurityID: Hashable, Codable, Identifiable, Sendable {
     let market: Market
     let code: String
 
@@ -274,7 +274,7 @@ struct SecurityID: Hashable, Codable, Identifiable {
 // MARK: - 行情快照
 
 /// 标准化后的公开行情来源。页面只读取该值，不依赖 Provider 的响应字段。
-enum MarketDataSource: String, Codable, Equatable, Hashable {
+enum MarketDataSource: String, Codable, Equatable, Hashable, Sendable {
     case eastmoney
     case tencent
     case yahoo
@@ -293,20 +293,20 @@ enum MarketDataSource: String, Codable, Equatable, Hashable {
 }
 
 /// 数据源声明的延迟口径。`bestEffort` 表示尽力实时，但不声称交易所授权实时。
-enum QuoteDelay: Equatable {
+enum QuoteDelay: Equatable, Sendable {
     case bestEffort
     case delayed(minutes: Int?)
     case unknown
 }
 
-enum ObservationFreshness: String, Equatable {
+enum ObservationFreshness: String, Equatable, Sendable {
     case fresh
     case stale
     case closed
     case unknown
 }
 
-enum MarketSessionStatus: String, Equatable {
+enum MarketSessionStatus: String, Equatable, Sendable {
     case preMarket
     case open
     case breakTime
@@ -314,7 +314,7 @@ enum MarketSessionStatus: String, Equatable {
     case unknown
 }
 
-enum ObservationConnectivity: String, Equatable {
+enum ObservationConnectivity: String, Equatable, Sendable {
     case online
     case staleCache
     case offlineCache
@@ -322,7 +322,7 @@ enum ObservationConnectivity: String, Equatable {
 
 /// 一次完整快照的来源与时间元数据。Quote 的核心字段共享同一份 observation，
 /// 因而不会出现价格、昨收和涨跌幅逐字段混源。
-struct SourceObservation: Equatable {
+struct SourceObservation: Equatable, Sendable {
     let source: MarketDataSource
     let market: Market
     let observedAt: Date?
@@ -396,7 +396,7 @@ enum MarketClock {
 }
 
 /// 行情快照。
-struct Quote: Identifiable {
+struct Quote: Identifiable, Sendable {
     let security: SecurityID
     var name: String
 
@@ -447,8 +447,8 @@ struct Quote: Identifiable {
 
 /// 买卖五档盘口数据。
 /// ⚠️ A 股由腾讯/新浪/东财公开字段提供；港美免费五档无源。
-struct OrderBook {
-    struct Level: Equatable {
+struct OrderBook: Sendable {
+    struct Level: Equatable, Sendable {
         let price: Double
         let volume: Double // 股
     }
@@ -460,7 +460,7 @@ struct OrderBook {
 
 // MARK: - K 线
 
-enum KLinePeriod: String, CaseIterable, Identifiable {
+enum KLinePeriod: String, CaseIterable, Identifiable, Sendable {
     case day = "日K"
     case week = "周K"
     case month = "月K"
@@ -483,7 +483,7 @@ enum KLinePeriod: String, CaseIterable, Identifiable {
 }
 
 /// 复权方式（仅日/周/月 K 有效）。
-enum KLineAdjust: String, CaseIterable, Identifiable {
+enum KLineAdjust: String, CaseIterable, Identifiable, Sendable {
     case qfq = "前复权"
     case none = "不复权"
     case hfq = "后复权"
@@ -492,7 +492,7 @@ enum KLineAdjust: String, CaseIterable, Identifiable {
 }
 
 /// 单根 K 线。
-struct KLineBar: Identifiable {
+struct KLineBar: Identifiable, Sendable {
     let date: Date
     let open: Double
     let high: Double
@@ -508,7 +508,7 @@ struct KLineBar: Identifiable {
 // MARK: - 分时
 
 /// 分时图单点。
-struct MinutePoint: Identifiable {
+struct MinutePoint: Identifiable, Sendable {
     let time: Date
     let price: Double
     let avgPrice: Double?  // 均价线（东财提供；Yahoo 不提供，由客户端按成交额累计估算）
@@ -518,7 +518,7 @@ struct MinutePoint: Identifiable {
 }
 
 /// 分时数据（含昨收，用于计算涨跌和着色）
-struct MinuteChart {
+struct MinuteChart: Sendable {
     var prevClose: Double
     var points: [MinutePoint]
     var market: Market
@@ -535,8 +535,8 @@ struct MinuteChart {
 
 /// 成交明细。
 /// ⚠️ 仅东方财富公开 details 覆盖 A 股；港美无可靠免费逐笔。
-struct TickTrade: Identifiable, Equatable {
-    enum Direction: Equatable { case buy, sell, neutral }
+struct TickTrade: Identifiable, Equatable, Sendable {
+    enum Direction: Equatable, Sendable { case buy, sell, neutral }
     let id: UUID
     let time: String
     let price: Double

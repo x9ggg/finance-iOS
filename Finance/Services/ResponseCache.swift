@@ -41,12 +41,12 @@ actor ResponseCache {
 
     private struct Entry {
         let expires: Date
-        let value: Any
+        let value: any Sendable
     }
 
     private struct Inflight {
         let id: UUID
-        let task: Task<Any, Error>
+        let task: Task<any Sendable, Error>
         var waiters: Set<UUID>
         let isBackgroundRefresh: Bool
     }
@@ -55,9 +55,9 @@ actor ResponseCache {
     private var inflight: [String: Inflight] = [:]
     private var failures: [String: Entry] = [:]
     private var failureCounts: [String: Int] = [:]
-    private let reportsOffline: () -> Bool
+    private let reportsOffline: @Sendable () -> Bool
 
-    init(reportsOffline: @escaping () -> Bool = { ConnectivityStatus.shared.isOffline }) {
+    init(reportsOffline: @escaping @Sendable () -> Bool = { ConnectivityStatus.shared.isOffline }) {
         self.reportsOffline = reportsOffline
     }
 
@@ -119,11 +119,11 @@ actor ResponseCache {
         }
     }
 
-    func fetch<T>(
+    func fetch<T: Sendable>(
         _ key: String,
         ttl: TimeInterval,
-        metadataSource: @escaping (T) -> MarketDataSource = { _ in .unknown },
-        operation: @escaping () async throws -> T
+        metadataSource: @escaping @Sendable (T) -> MarketDataSource = { _ in .unknown },
+        operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
         if let entry = entries[key], entry.expires > Date(), let value = entry.value as? T {
             return value
@@ -155,7 +155,7 @@ actor ResponseCache {
         }
         let taskID = UUID()
         let waiterID = UUID()
-        let task = Task<Any, Error> { try await operation() }
+        let task = Task<any Sendable, Error> { try await operation() }
         inflight[key] = Inflight(
             id: taskID,
             task: task,
@@ -197,11 +197,11 @@ actor ResponseCache {
         }
     }
 
-    private func waitForSharedTask<T>(
+    private func waitForSharedTask<T: Sendable>(
         key: String,
         taskID: UUID,
         waiterID: UUID,
-        task: Task<Any, Error>
+        task: Task<any Sendable, Error>
     ) async throws -> T {
         defer { releaseWaiter(key: key, taskID: taskID, waiterID: waiterID, cancelled: false) }
         return try await withTaskCancellationHandler {
@@ -238,13 +238,13 @@ actor ResponseCache {
 
     /// 过期但仍在容忍窗口内时立即返回带标记的旧值，并在后台刷新。
     /// 页面不需要等待不稳定公网；后台失败会进入负缓存，但不会销毁最后可信值。
-    func fetchStaleWhileRevalidate<T>(
+    func fetchStaleWhileRevalidate<T: Sendable>(
         _ key: String,
         ttl: TimeInterval,
         maxStale: TimeInterval,
-        metadataSource: @escaping (T) -> MarketDataSource = { _ in .unknown },
-        operation: @escaping () async throws -> T,
-        markStale: @escaping (T, Bool) -> T
+        metadataSource: @escaping @Sendable (T) -> MarketDataSource = { _ in .unknown },
+        operation: @escaping @Sendable () async throws -> T,
+        markStale: @escaping @Sendable (T, Bool) -> T
     ) async throws -> T {
         let now = Date()
         if let entry = entries[key], entry.expires > now, let value = entry.value as? T {
@@ -273,14 +273,14 @@ actor ResponseCache {
         )
     }
 
-    private func beginBackgroundRefresh<T>(
+    private func beginBackgroundRefresh<T: Sendable>(
         key: String,
         ttl: TimeInterval,
-        metadataSource: @escaping (T) -> MarketDataSource,
-        operation: @escaping () async throws -> T
+        metadataSource: @escaping @Sendable (T) -> MarketDataSource,
+        operation: @escaping @Sendable () async throws -> T
     ) {
         let taskID = UUID()
-        let task = Task<Any, Error> { try await operation() }
+        let task = Task<any Sendable, Error> { try await operation() }
         inflight[key] = Inflight(
             id: taskID,
             task: task,

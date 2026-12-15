@@ -11,14 +11,14 @@ enum AgentAnalysisPipeline {
         settings: AgentCoreSettings,
         cancel: CancelToken,
         callbacks: StreamCallbacks,
-        makeClient: () -> any LLMStreamingClient,
+        makeClient: @MainActor @Sendable () -> any LLMStreamingClient,
         traceDirectory: URL? = nil
     ) async -> AgentAnalysisSessionResult {
         switch loaded {
         case .failed(let failure):
             return .failed(failure)
         case .eligible(let snapshot, let closedBarCount, _):
-            let client = makeClient()
+            let client = await makeClient()
             let orchestrator: TwoStageOrchestrator
             if let traceDirectory {
                 orchestrator = TwoStageOrchestrator(client: client, traceDirectory: traceDirectory)

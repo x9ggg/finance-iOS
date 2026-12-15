@@ -907,6 +907,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         )
     }
 
+    @MainActor
     func testIndependentRunsRecomputeWhenModelOrStanceOrEntryChanges() async throws {
         let snapshot = try eligibleSnapshot()
         let counters = CallCounters()

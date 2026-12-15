@@ -485,7 +485,11 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
         let name = "routing-repository"
         let cacheIdentity = "routing-repository"
         let result: Result<[KLineBar], Error>
-        private(set) var calls: [(period: KLinePeriod, count: Int, adjust: KLineAdjust)] = []
+        private let recordedCalls = OSAllocatedUnfairLock<[(period: KLinePeriod, count: Int, adjust: KLineAdjust)]>(initialState: [])
+
+        var calls: [(period: KLinePeriod, count: Int, adjust: KLineAdjust)] {
+            recordedCalls.withLock { $0 }
+        }
 
         init(result: Result<[KLineBar], Error>) {
             self.result = result
@@ -497,7 +501,7 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
             count: Int,
             adjust: KLineAdjust
         ) async throws -> [KLineBar] {
-            calls.append((period, count, adjust))
+            recordedCalls.withLock { $0.append((period, count, adjust)) }
             return try result.get()
         }
 

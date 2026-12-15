@@ -10,7 +10,7 @@ import os
 final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
     private let shenzhen = SecurityID(market: .sz, code: "000001")
     private let calendar = CompositeTradingCalendar()
-    private var traceDirectory: URL!
+    private nonisolated(unsafe) var traceDirectory: URL!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -661,7 +661,7 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
             value.withLock { $0 }
         }
 
-        func update(_ mutate: (inout AgentCoreSettings) -> Void) {
+        func update(_ mutate: @Sendable (inout AgentCoreSettings) -> Void) {
             value.withLock { mutate(&$0) }
         }
     }

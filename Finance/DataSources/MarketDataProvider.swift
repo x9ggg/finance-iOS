@@ -69,7 +69,7 @@ enum DataSourceError: LocalizedError {
 ///
 /// ⚠️ 交易、账户、Level-2、资金流向推送等服务没有公开数据源可替代，
 /// 不在本协议范围内，详见项目 README「数据源缺失清单」。
-protocol MarketDataProvider {
+protocol MarketDataProvider: Sendable {
     var name: String { get }
     var cacheIdentity: String { get }
 

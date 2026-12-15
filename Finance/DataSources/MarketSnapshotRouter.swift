@@ -4,17 +4,17 @@ import Foundation
 
 /// 快照路由的窄接口。生产环境由各 `MarketDataProvider` 适配，测试可直接注入闭包，
 /// 因而能验证超时、坏响应、熔断和单源快照，而不依赖公网。
-struct MarketSnapshotEndpoint {
+struct MarketSnapshotEndpoint: Sendable {
     let source: MarketDataSource
     let supportedMarkets: Set<Market>
-    let detail: (SecurityID) async throws -> (Quote, OrderBook?)
-    let search: (String) async throws -> [SearchResult]
+    let detail: @Sendable (SecurityID) async throws -> (Quote, OrderBook?)
+    let search: @Sendable (String) async throws -> [SearchResult]
 
     init(
         source: MarketDataSource,
         supportedMarkets: Set<Market>,
-        detail: @escaping (SecurityID) async throws -> (Quote, OrderBook?),
-        search: @escaping (String) async throws -> [SearchResult]
+        detail: @escaping @Sendable (SecurityID) async throws -> (Quote, OrderBook?),
+        search: @escaping @Sendable (String) async throws -> [SearchResult]
     ) {
         self.source = source
         self.supportedMarkets = supportedMarkets
@@ -32,7 +32,7 @@ struct MarketSnapshotEndpoint {
     }
 }
 
-struct MarketRoutingPolicy {
+struct MarketRoutingPolicy: Sendable {
     let attemptTimeout: TimeInterval
     let totalTimeout: TimeInterval
     let circuitFailureThreshold: Int
@@ -118,8 +118,8 @@ private actor MarketRouteHealth {
     }
 }
 
-final class MarketSnapshotRouter {
-    private enum SearchOutcome {
+final class MarketSnapshotRouter: Sendable {
+    private enum SearchOutcome: Sendable {
         case success([SearchResult])
         case failure(String)
         case cancelled

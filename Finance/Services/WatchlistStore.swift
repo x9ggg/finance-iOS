@@ -3,7 +3,7 @@ import Combine
 import SwiftData
 import SwiftUI
 
-struct CacheMetadataEvent {
+struct CacheMetadataEvent: Sendable {
     let key: String
     let provider: MarketDataSource
     let storedAt: Date
