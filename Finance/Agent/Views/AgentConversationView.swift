@@ -69,6 +69,7 @@ struct AgentConversationView: View {
                     transcript(session, contentWidth: proxy.size.width)
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .background(DesignTokens.bg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

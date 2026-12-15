@@ -1722,10 +1722,11 @@ final class FinanceLaunchUITests: XCTestCase {
             let surface = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
             surface.tap()
         }
-        for _ in 0..<10 where !directionChip.waitForExistence(timeout: 1) {
+        for _ in 0..<10 {
+            if directionChip.exists && directionChip.isHittable { break }
             app.swipeUp()
         }
-        XCTAssertTrue(directionChip.waitForExistence(timeout: 3), "Unsent suggestion must return after streaming")
+        XCTAssertTrue(waitForHittable(directionChip, timeout: 3), "Unsent suggestion must return after streaming")
         directionChip.tap()
         let secondUser = app.descendants(matching: .any)["agent.followup.user-bubble.turn-2"]
         XCTAssertTrue(secondUser.waitForExistence(timeout: 4), "Suggestion must use the user bubble renderer")

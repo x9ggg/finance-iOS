@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct AgentFollowUpTranscript: View {
     @Environment(\.locale) private var locale
@@ -169,6 +172,7 @@ struct AgentFollowUpInputBar: View {
     var isEnabled: Bool
     var placeholder: LocalizedStringKey = "继续追问"
     var onSubmit: () -> Void
+    @FocusState private var isInputFocused: Bool
 
     private var canSend: Bool {
         isEnabled && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -182,16 +186,25 @@ struct AgentFollowUpInputBar: View {
         canSend ? "可用" : "不可用"
     }
 
+    private func submit() {
+        isInputFocused = false
+        #if canImport(UIKit)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+        onSubmit()
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             TextField(placeholder, text: $draft, axis: .vertical)
+                .focused($isInputFocused)
                 .font(DesignTypography.text(.body, weight: .regular))
                 .foregroundStyle(DesignTokens.fg)
                 .lineLimit(1...4)
                 .textInputAutocapitalization(.never)
                 .disableAutocorrection(true)
                 .submitLabel(.send)
-                .onSubmit(onSubmit)
+                .onSubmit(submit)
                 .disabled(!isEnabled)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -200,7 +213,7 @@ struct AgentFollowUpInputBar: View {
                 .accessibilityLabel(Text(inputAccessibilityLabel))
                 .accessibilityIdentifier("agent.followup.input")
 
-            Button(action: onSubmit) {
+            Button(action: submit) {
                 Image(systemName: "arrow.up")
                     .font(DesignTypography.text(.body, weight: .bold))
                     .foregroundStyle(DesignTokens.accInk)
