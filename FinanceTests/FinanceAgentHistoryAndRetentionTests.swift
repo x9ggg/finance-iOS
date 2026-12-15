@@ -17,12 +17,12 @@ final class FinanceAgentHistoryAndRetentionTests: XCTestCase {
         traceDirectory = root
     }
 
-    override func tearDown() async throws {
+    override func tearDownWithError() throws {
         AgentSessionRetentionStore.shared.clearAll()
         if let traceDirectory {
             try? FileManager.default.removeItem(at: traceDirectory)
         }
-        try await super.tearDown()
+        try super.tearDownWithError()
     }
 
     func testRetentionStoreRestoresSealedSessionAndFollowUpTurnsWithoutRecomputing() async throws {

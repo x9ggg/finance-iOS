@@ -96,7 +96,7 @@ jobs:
 
   verify-market-and-agent-ui:
     name: Market Discovery & AI Agent UI
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
