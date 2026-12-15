@@ -85,12 +85,19 @@ struct AgentOutboundConfirmationView: View {
         if let payload {
             switch payload {
             case .willSend(_, let messages):
-                Text(AgentOutboundPayloadBuilder.formattedPayload(messages))
-                    .font(DesignTypography.number(size: 11, weight: .regular))
-                    .foregroundStyle(DesignTokens.fg2)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("agent.confirm.payload")
+                let formatted = AgentOutboundPayloadBuilder.formattedPayload(messages)
+                let lines = formatted.components(separatedBy: "\n")
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(verbatim: line.isEmpty ? " " : line)
+                            .font(DesignTypography.number(size: 11, weight: .regular))
+                            .foregroundStyle(DesignTokens.fg2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: String(formatted.prefix(512))))
+                .accessibilityIdentifier("agent.confirm.payload")
             case .willNotSend(_, let reason):
                 Text(verbatim: AgentOutboundPayloadPresentation.noSendReason(reason, locale: locale))
                     .font(DesignTypography.text(size: 12, weight: .medium))

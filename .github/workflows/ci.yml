@@ -67,7 +67,16 @@ jobs:
           xcodebuild -project Finance.xcodeproj -scheme Finance \
             -derivedDataPath "$DERIVED_DATA" \
             -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -only-testing:FinanceTests \
             -parallel-testing-enabled NO \
+            test-without-building
+
+          xcodebuild -project Finance.xcodeproj -scheme Finance \
+            -derivedDataPath "$DERIVED_DATA" \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -only-testing:FinanceUITests \
+            -parallel-testing-enabled YES \
+            -parallel-testing-worker-count 2 \
             test-without-building
 
           if [ -n "$IPAD_UDID" ]; then

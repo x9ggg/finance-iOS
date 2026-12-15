@@ -54,6 +54,11 @@
 		AB82E2E36AFF4A2582DD3B35 /* WatchlistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020F496DC4BC8107F96F1987 /* WatchlistView.swift */; };
 		A10000000000000000000005 /* AppStartupSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* AppStartupSmokeTests.swift */; };
 		A10000000000000000000006 /* FinanceLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* FinanceLaunchUITests.swift */; };
+		A91000000000000000000001 /* FinanceUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91000000000000000000002 /* FinanceUITestSupport.swift */; };
+		A91000000000000000000003 /* FinanceMarketDiscoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91000000000000000000004 /* FinanceMarketDiscoveryUITests.swift */; };
+		A91000000000000000000005 /* FinancePaperAndSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91000000000000000000006 /* FinancePaperAndSettingsUITests.swift */; };
+		A91000000000000000000007 /* FinanceAgentEntryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91000000000000000000008 /* FinanceAgentEntryUITests.swift */; };
+		A91000000000000000000009 /* FinanceAgentConversationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9100000000000000000000A /* FinanceAgentConversationUITests.swift */; };
 		B20000000000000000000001 /* TencentAshareQuoteContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */; };
 		B20000000000000000000002 /* tencent-a-share-quote.txt in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* tencent-a-share-quote.txt */; };
 		B20000000000000000000006 /* MarketDataRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000007 /* MarketDataRoutingTests.swift */; };
@@ -125,6 +130,11 @@ E70000000000000000000001 /* AShareMarketToolkitTests.swift in Sources */ = {isa 
 		A10000000000000000000002 /* FinanceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FinanceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000003 /* AppStartupSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStartupSmokeTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* FinanceLaunchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceLaunchUITests.swift; sourceTree = "<group>"; };
+		A91000000000000000000002 /* FinanceUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceUITestSupport.swift; sourceTree = "<group>"; };
+		A91000000000000000000004 /* FinanceMarketDiscoveryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceMarketDiscoveryUITests.swift; sourceTree = "<group>"; };
+		A91000000000000000000006 /* FinancePaperAndSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinancePaperAndSettingsUITests.swift; sourceTree = "<group>"; };
+		A91000000000000000000008 /* FinanceAgentEntryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentEntryUITests.swift; sourceTree = "<group>"; };
+		A9100000000000000000000A /* FinanceAgentConversationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentConversationUITests.swift; sourceTree = "<group>"; };
 		B20000000000000000000003 /* TencentAshareQuoteContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TencentAshareQuoteContractTests.swift; sourceTree = "<group>"; };
 		B20000000000000000000004 /* tencent-a-share-quote.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "tencent-a-share-quote.txt"; sourceTree = "<group>"; };
 		B20000000000000000000007 /* MarketDataRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataRoutingTests.swift; sourceTree = "<group>"; };
@@ -427,7 +437,12 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 		A10000000000000000000008 /* FinanceUITests */ = {
 			isa = PBXGroup;
 			children = (
+				A91000000000000000000002 /* FinanceUITestSupport.swift */,
 				A10000000000000000000004 /* FinanceLaunchUITests.swift */,
+				A91000000000000000000004 /* FinanceMarketDiscoveryUITests.swift */,
+				A91000000000000000000006 /* FinancePaperAndSettingsUITests.swift */,
+				A91000000000000000000008 /* FinanceAgentEntryUITests.swift */,
+				A9100000000000000000000A /* FinanceAgentConversationUITests.swift */,
 			);
 			path = FinanceUITests;
 			sourceTree = "<group>";
@@ -656,7 +671,12 @@ E70000000000000000000002 /* AShareMarketToolkitTests.swift */ = {isa = PBXFileRe
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A91000000000000000000001 /* FinanceUITestSupport.swift in Sources */,
 				A10000000000000000000006 /* FinanceLaunchUITests.swift in Sources */,
+				A91000000000000000000003 /* FinanceMarketDiscoveryUITests.swift in Sources */,
+				A91000000000000000000005 /* FinancePaperAndSettingsUITests.swift in Sources */,
+				A91000000000000000000007 /* FinanceAgentEntryUITests.swift in Sources */,
+				A91000000000000000000009 /* FinanceAgentConversationUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
