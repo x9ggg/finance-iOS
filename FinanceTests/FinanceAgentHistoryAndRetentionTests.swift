@@ -18,7 +18,9 @@ final class FinanceAgentHistoryAndRetentionTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        AgentSessionRetentionStore.shared.clearAll()
+        MainActor.assumeIsolated {
+            AgentSessionRetentionStore.shared.clearAll()
+        }
         if let traceDirectory {
             try? FileManager.default.removeItem(at: traceDirectory)
         }
