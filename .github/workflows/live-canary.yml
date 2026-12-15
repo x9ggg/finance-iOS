@@ -1,0 +1,25 @@
+name: Live Provider Canary
+
+on:
+  schedule:
+    # Weekdays 08:25 UTC (16:25 CST, shortly after A-share & HK regular close).
+    - cron: '25 8 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  live-provider-contracts:
+    name: Headless Public Market Provider Probes
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Run opt-in live provider contract suite
+        env:
+          RUN_LIVE_PROVIDER_TESTS: "1"
+        run: ./Scripts/run_host_tests.sh FinanceTests/LiveProviderContractTests.swift
