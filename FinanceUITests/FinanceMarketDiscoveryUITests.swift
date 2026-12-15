@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 
+@MainActor
 final class FinanceMarketDiscoveryUITests: FinanceUITestCase {
     func testStockDetailShowsSourcedQuoteMetricsPeriodsAndPersistentActions() {
         let app = XCUIApplication()

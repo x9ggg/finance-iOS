@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 
+@MainActor
 final class FinancePaperAndSettingsUITests: FinanceUITestCase {
     func testPaperOrderTicketAdjustsPriceAndQuantityAndCreatesPendingOrder() {
         let app = XCUIApplication()

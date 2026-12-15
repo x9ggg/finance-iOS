@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 
+@MainActor
 class FinanceUITestCase: XCTestCase {
     func launchPaperAgentJourney(
         holdAnalysis: Bool = false,
@@ -107,6 +108,7 @@ class FinanceUITestCase: XCTestCase {
     }
 }
 
+@MainActor
 func assertDraftFieldIsEmpty(
     _ field: XCUIElement,
     secret: String,
@@ -129,6 +131,7 @@ func assertDraftFieldIsEmpty(
     )
 }
 
+@MainActor
 func edgeSwipeBack(
     in app: XCUIApplication,
     until destination: XCUIElement,
@@ -147,24 +150,28 @@ func edgeSwipeBack(
     }
 }
 
+@MainActor
 func waitForHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
     let predicate = NSPredicate(format: "exists == true AND hittable == true")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
     return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
 }
 
+@MainActor
 func waitForEnabled(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
     let predicate = NSPredicate(format: "exists == true AND enabled == true")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
     return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
 }
 
+@MainActor
 func waitForDisabled(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
     let predicate = NSPredicate(format: "exists == true AND enabled == false")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
     return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
 }
 
+@MainActor
 func waitForValue(
     _ element: XCUIElement,
     containing text: String,
@@ -175,6 +182,7 @@ func waitForValue(
     return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
 }
 
+@MainActor
 func assertMinimumTouchTarget(
     _ element: XCUIElement,
     file: StaticString = #filePath,
@@ -185,12 +193,13 @@ func assertMinimumTouchTarget(
     XCTAssertGreaterThanOrEqual(element.frame.height, 43.5, file: file, line: line)
 }
 
-enum SwipeDirection {
+enum SwipeDirection: Sendable {
     case up
     case down
     case left
 }
 
+@MainActor
 func reveal(
     _ element: XCUIElement,
     bySwiping container: XCUIElement,
@@ -209,10 +218,12 @@ func reveal(
     return false
 }
 
+@MainActor
 func scrollToStart(_ container: XCUIElement, attempts: Int = 5) {
     for _ in 0..<attempts { container.swipeDown() }
 }
 
+@MainActor
 func revealForCoordinateTap(
     _ element: XCUIElement,
     bySwiping container: XCUIElement,
@@ -231,6 +242,7 @@ func revealForCoordinateTap(
     return false
 }
 
+@MainActor
 func waitForVisibleFrame(
     _ element: XCUIElement,
     inside container: XCUIElement,
@@ -244,6 +256,7 @@ func waitForVisibleFrame(
         && visible.height >= frame.height * 0.5
 }
 
+@MainActor
 func tapCenter(of element: XCUIElement) {
     element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 }
@@ -251,6 +264,7 @@ func tapCenter(of element: XCUIElement) {
 /// The detail chart intentionally owns center-screen drags for long-press value
 /// inspection. Scroll down the page on the trailing gutter so this journey
 /// exercises the vertical viewport without stealing the chart gesture.
+@MainActor
 func revealByTrailingEdgeSwipes(
     _ element: XCUIElement,
     in scrollView: XCUIElement,

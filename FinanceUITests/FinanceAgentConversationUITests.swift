@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 
+@MainActor
 final class FinanceAgentConversationUITests: FinanceUITestCase {
     func testAgentConversationBasisDisclosureExpandsAndScrollsWideTableInsideContainer() {
         let app = XCUIApplication()

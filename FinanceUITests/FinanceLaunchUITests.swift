@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 
+@MainActor
 final class FinanceLaunchUITests: FinanceUITestCase {
     func testApplicationLaunchesToCustomFiveTabShell() {
         let app = XCUIApplication()

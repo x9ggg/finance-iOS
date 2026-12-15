@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 
+@MainActor
 final class FinanceAgentEntryUITests: FinanceUITestCase {
     func testAgentCapsulesAreReachableOnRootTabsExceptSettings() {
         let app = launchPaperAgentJourney()

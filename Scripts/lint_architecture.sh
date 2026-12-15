@@ -339,6 +339,17 @@ for f in swift_files("Finance", "FinanceTests", "FinanceUITests"):
     if "@unchecked Sendable" in code_only:
         fail(f"[L9] {f} uses '@unchecked Sendable' (zero exemptions repository-wide)")
 
+for f in swift_files("FinanceUITests"):
+    txt = open(f, encoding="utf-8").read()
+    for m in re.finditer(r"(?m)^(?:final\s+)?class\s+(\w+)\s*:", txt):
+        prefix = txt[:m.start()].rstrip().splitlines()
+        if not prefix or prefix[-1].strip() != "@MainActor":
+            fail(f"[L8] {f} UI test class '{m.group(1)}' must be @MainActor for XCUIAutomation strict concurrency")
+    for m in re.finditer(r"(?m)^func\s+(\w+)\s*\(", txt):
+        prefix = txt[:m.start()].rstrip().splitlines()
+        if not prefix or prefix[-1].strip() != "@MainActor":
+            fail(f"[L8] {f} top-level UI test helper '{m.group(1)}' must be @MainActor for XCUIAutomation strict concurrency")
+
 # L9: Project Identity, Universal Device Family, Signing Matrix & iPad Orientations
 ipad_orientations = set(plist.get("UISupportedInterfaceOrientations~ipad", []))
 for required_orientation in ("UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"):
