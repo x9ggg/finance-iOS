@@ -6,8 +6,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  verify-unit:
+    name: Lints, Host & Simulator Unit + iPad Gates
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -21,7 +26,7 @@ jobs:
       - name: Headless domain/Bridge compiler & host XCTest suite
         run: ./Scripts/run_host_tests.sh
 
-      - name: Build and run iOS Simulator unit & offline UI test journeys
+      - name: Build and run iOS Simulator unit & iPad layout gates
         run: |
           eval "$(python3 - <<'PY'
           import json, re, subprocess
@@ -61,28 +66,84 @@ jobs:
           DERIVED_DATA="${RUNNER_TEMP:-/tmp}/FinanceDerivedData"
           xcodebuild -project Finance.xcodeproj -scheme Finance \
             -derivedDataPath "$DERIVED_DATA" \
-            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
             build-for-testing
 
           xcodebuild -project Finance.xcodeproj -scheme Finance \
             -derivedDataPath "$DERIVED_DATA" \
-            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
             -only-testing:FinanceTests \
             -parallel-testing-enabled NO \
             test-without-building
 
-          xcodebuild -project Finance.xcodeproj -scheme Finance \
-            -derivedDataPath "$DERIVED_DATA" \
-            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
-            -only-testing:FinanceUITests \
-            -parallel-testing-enabled YES \
-            -parallel-testing-worker-count 2 \
-            test-without-building
-
           if [ -n "$IPAD_UDID" ]; then
+            xcrun simctl shutdown all || true
             xcodebuild -project Finance.xcodeproj -scheme Finance \
               -derivedDataPath "$DERIVED_DATA" \
-              -destination "platform=iOS Simulator,id=$IPAD_UDID" \
+              -destination "platform=iOS Simulator,arch=arm64,id=$IPAD_UDID" \
               -only-testing:FinanceUITests/FinanceLaunchUITests/testIPadUsesCenteredLimitedSingleColumnInLandscape \
+              -parallel-testing-enabled NO \
               test-without-building
           fi
+
+  verify-ui:
+    name: iPhone UI Shard (${{ matrix.shard.name }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: launch-and-discovery
+            targets: "-only-testing:FinanceUITests/FinanceLaunchUITests -only-testing:FinanceUITests/FinanceMarketDiscoveryUITests"
+          - name: paper-and-agent-entry
+            targets: "-only-testing:FinanceUITests/FinancePaperAndSettingsUITests -only-testing:FinanceUITests/FinanceAgentEntryUITests"
+          - name: agent-conversation
+            targets: "-only-testing:FinanceUITests/FinanceAgentConversationUITests"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build and run sharded iPhone UI test journeys
+        run: |
+          eval "$(python3 - <<'PY'
+          import json, re, subprocess
+
+          payload = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          ios_runtimes = sorted(
+              [k for k in payload.get("devices", {}) if "SimRuntime.iOS-" in k],
+              key=lambda r: [int(x) for x in re.findall(r"\d+", r)],
+              reverse=True,
+          )
+          iphone_udid = ""
+          for rt in ios_runtimes:
+              devs = [d for d in payload["devices"][rt] if d.get("isAvailable")]
+              iphones = [d for d in devs if d.get("name", "").startswith("iPhone")]
+              if iphones:
+                  preferred = [d for d in iphones if "SE" not in d.get("name", "")]
+                  iphone_udid = (preferred[0] if preferred else iphones[0])["udid"]
+                  break
+          print(f'IPHONE_UDID="{iphone_udid}"')
+          PY
+          )"
+
+          if [ -z "$IPHONE_UDID" ]; then
+            echo "No available iOS Simulator device found on runner; falling back to generic build-for-testing" >&2
+            xcodebuild -project Finance.xcodeproj -scheme Finance \
+              -destination 'generic/platform=iOS Simulator' \
+              build-for-testing
+            exit 0
+          fi
+
+          DERIVED_DATA="${RUNNER_TEMP:-/tmp}/FinanceDerivedData"
+          xcodebuild -project Finance.xcodeproj -scheme Finance \
+            -derivedDataPath "$DERIVED_DATA" \
+            -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
+            build-for-testing
+
+          # shellcheck disable=SC2086
+          xcodebuild -project Finance.xcodeproj -scheme Finance \
+            -derivedDataPath "$DERIVED_DATA" \
+            -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
+            ${{ matrix.shard.targets }} \
+            -parallel-testing-enabled NO \
+            test-without-building
