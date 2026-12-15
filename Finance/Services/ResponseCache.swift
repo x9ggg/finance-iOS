@@ -1,20 +1,20 @@
 import Foundation
 import Network
+import os
 
-private final class ConnectivityStatus: @unchecked Sendable {
+private final class ConnectivityStatus: Sendable {
     static let shared = ConnectivityStatus()
     private let monitor = NWPathMonitor()
-    private let lock = NSLock()
-    private var available = true
+    private let available = OSAllocatedUnfairLock(initialState: true)
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
-            self?.lock.withLock { self?.available = path.status == .satisfied }
+            self?.available.withLock { $0 = path.status == .satisfied }
         }
         monitor.start(queue: DispatchQueue(label: "com.nineofour.finance.connectivity"))
     }
 
-    var isOffline: Bool { lock.withLock { !available } }
+    var isOffline: Bool { available.withLock { !$0 } }
 }
 
 private struct ResponseCacheKey: Hashable {

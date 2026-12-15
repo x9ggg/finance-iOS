@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import Finance
 
 final class FinanceAgentFollowUpCacheTests: XCTestCase {
@@ -178,7 +179,7 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
 
         XCTAssertTrue(label.contains(reason))
         XCTAssertTrue(label.contains(nextStep))
-        XCTAssertFalse(label == String(localized: "分析失败说明"))
+        XCTAssertNotEqual(label, AgentViewsSemanticLocalizer.localized("分析失败说明"))
     }
 
     func testAnalysisAndFollowUpShareTypedBridgeFailureClassification() throws {
@@ -587,9 +588,18 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         XCTAssertEqual(diagnosis.cyclePosition, .normalChannel)
         XCTAssertEqual(diagnosis.direction, .bearish)
         XCTAssertEqual(diagnosis.marketPhase, .trending)
-        XCTAssertEqual(AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition), String(localized: "正常通道"))
-        XCTAssertEqual(AgentStage1DiagnosisPresentation.direction(diagnosis.direction), String(localized: "空头"))
-        XCTAssertEqual(AgentStage1DiagnosisPresentation.phase(try XCTUnwrap(diagnosis.marketPhase)), String(localized: "趋势中"))
+        let zhLocale = Locale(identifier: "zh-Hans")
+        let enLocale = Locale(identifier: "en")
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition, locale: zhLocale), "正常通道")
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.direction(diagnosis.direction, locale: zhLocale), "空头")
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.phase(try XCTUnwrap(diagnosis.marketPhase), locale: zhLocale), "趋势中")
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition, locale: enLocale), "Normal channel")
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.direction(diagnosis.direction, locale: enLocale), "Bearish")
+        XCTAssertEqual(AgentStage1DiagnosisPresentation.phase(try XCTUnwrap(diagnosis.marketPhase), locale: enLocale), "Trending")
+        XCTAssertEqual(
+            AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition),
+            AgentViewsSemanticLocalizer.localized("正常通道")
+        )
         XCTAssertFalse(AgentStage1DiagnosisPresentation.cycle(diagnosis.cyclePosition).contains("normal_channel"))
     }
 
@@ -1020,8 +1030,16 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         let system = client.recordedMessages[0].first { $0.role == "system" }?.content ?? ""
         XCTAssertTrue(system.contains("板块横截面"), system)
         XCTAssertEqual(
+            AgentFollowUpPresentation.crossSectionNotice(locale: Locale(identifier: "zh-Hans")),
+            "本次分析未纳入板块横截面数据。"
+        )
+        XCTAssertEqual(
+            AgentFollowUpPresentation.crossSectionNotice(locale: Locale(identifier: "en")),
+            "This analysis did not include sector cross-section data."
+        )
+        XCTAssertEqual(
             AgentFollowUpPresentation.crossSectionNotice,
-            String(localized: "本次分析未纳入板块横截面数据。")
+            AgentViewsSemanticLocalizer.localized("本次分析未纳入板块横截面数据。")
         )
     }
 
@@ -1145,26 +1163,38 @@ final class FinanceAgentFollowUpCacheTests: XCTestCase {
         return count
     }
 
-    private final class CallCounters: @unchecked Sendable {
-        var loads = 0
-        var constructed = 0
+    private final class CallCounters: Sendable {
+        private struct Counts: Sendable {
+            var loads = 0
+            var constructed = 0
+        }
+
+        private let storage = OSAllocatedUnfairLock(initialState: Counts())
+
+        var loads: Int {
+            get { storage.withLock { $0.loads } }
+            set { storage.withLock { $0.loads = newValue } }
+        }
+
+        var constructed: Int {
+            get { storage.withLock { $0.constructed } }
+            set { storage.withLock { $0.constructed = newValue } }
+        }
     }
 
-    private final class StreamChunkCollector: @unchecked Sendable {
-        private let lock = NSLock()
-        private var collected: [String] = []
+    private final class StreamChunkCollector: Sendable {
+        private let collected = OSAllocatedUnfairLock<[String]>(initialState: [])
 
         var values: [String] {
-            lock.lock(); defer { lock.unlock() }
-            return collected
+            collected.withLock { $0 }
         }
 
         func append(_ chunk: String) {
-            lock.lock(); collected.append(chunk); lock.unlock()
+            collected.withLock { $0.append(chunk) }
         }
     }
 
-    private final class ProviderCaptureClient: LLMStreamingClient, @unchecked Sendable {
+    private final class ProviderCaptureClient: LLMStreamingClient, Sendable {
         private let state = ProviderCaptureState()
         private let reply: String
 

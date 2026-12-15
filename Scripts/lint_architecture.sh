@@ -317,7 +317,7 @@ if "attemptTimeout: TimeInterval = 2" not in router_txt or "totalTimeout: TimeIn
 if "AsyncDeadline.run" not in resilient_txt or "seconds: 2" not in resilient_txt:
     fail("[L7] ResilientMarketDataProvider.swift missing 2s AsyncDeadline budget")
 
-# L8: Behavioral Unit Tests Must Not String-Grep Production Swift Source Files
+# L8: Behavioral Unit Tests Must Not String-Grep Production Swift Source Files or Rely on Unhosted Bundle.main Localization
 allowed_structural_test_files = {
     "FinalAcceptanceTests.swift",
     "FinanceAgentBasisCaliberTests.swift",
@@ -325,11 +325,21 @@ allowed_structural_test_files = {
     "FinanceAgentSettingsAndCredentialsTests.swift",
 }
 for f in swift_files("FinanceTests"):
+    txt = open(f, encoding="utf-8").read()
+    code_only = "\n".join(line.split("//", 1)[0] for line in txt.splitlines())
+    if re.search(r'(?<!")\bString\(\s*localized\s*:(?![^)]*\bbundle\s*:)', code_only):
+        fail(f"[L8] {f} calls String(localized:) without explicit bundle: (breaks unhosted xcrun xctest on non-zh-Hans runners)")
     if os.path.basename(f) in allowed_structural_test_files:
         continue
-    txt = open(f, encoding="utf-8").read()
     if re.search(r'Finance/[A-Za-z0-9_./-]+\.swift"', txt):
         fail(f"[L8] Behavioral test suite {f} reads production .swift source text instead of testing behavior")
+
+for f in swift_files("Finance", "FinanceTests", "FinanceUITests"):
+    if f.startswith("Finance/Agent/Core/"):
+        continue
+    code_only = "\n".join(line.split("//", 1)[0] for line in open(f, encoding="utf-8").read().splitlines())
+    if "@unchecked Sendable" in code_only:
+        fail(f"[L9] {f} uses '@unchecked Sendable' outside frozen Finance/Agent/Core")
 
 # L9: Project Identity, Universal Device Family, Signing Matrix & iPad Orientations
 ipad_orientations = set(plist.get("UISupportedInterfaceOrientations~ipad", []))
@@ -408,6 +418,10 @@ expected_matrix = [
     ("FinanceUITests", "Debug", "CODE_SIGNING_ALLOWED", "NO"),
     ("FinanceUITests", "Release", "CODE_SIGNING_ALLOWED", "NO"),
 ]
+for tname in ("Finance", "FinanceTests", "FinanceUITests"):
+    for cname in ("Debug", "Release"):
+        expected_matrix.append((tname, cname, "SWIFT_TREAT_WARNINGS_AS_ERRORS", "YES"))
+        expected_matrix.append((tname, cname, "GCC_TREAT_WARNINGS_AS_ERRORS", "YES"))
 for tname, cname, key, expected in expected_matrix:
     if tname not in targets_by_name:
         continue

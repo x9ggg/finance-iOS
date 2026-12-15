@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // Run-orchestration internals split from the retired run-state god file.
 // The file name carries the largest resident; the rest travel with it
@@ -46,11 +47,10 @@ struct AgentAnalysisRetryArtifacts: Sendable, Equatable {
 /// Supplies the previously accepted Stage-One contract on a Stage-Two retry.
 /// The normalizer and safety authority still run, but no Stage-One provider
 /// request is made.  The wrapped client owns the actual failed boundary.
-final class AgentStage2RetryClient: LLMStreamingClient, @unchecked Sendable {
+final class AgentStage2RetryClient: LLMStreamingClient, Sendable {
     private let wrapped: any LLMStreamingClient
     private let stage1JSON: String
-    private let lock = NSLock()
-    private var suppliedStage1 = false
+    private let suppliedStage1 = OSAllocatedUnfairLock(initialState: false)
 
     init(wrapped: any LLMStreamingClient, stage1: JSONValue) {
         self.wrapped = wrapped
@@ -64,9 +64,9 @@ final class AgentStage2RetryClient: LLMStreamingClient, @unchecked Sendable {
         onReasoning: @escaping @Sendable (String) -> Void,
         onContent: @escaping @Sendable (String) -> Void
     ) async throws -> AIReply {
-        let shouldSupply = lock.withLock {
-            guard !suppliedStage1 else { return false }
-            suppliedStage1 = true
+        let shouldSupply = suppliedStage1.withLock { supplied -> Bool in
+            guard !supplied else { return false }
+            supplied = true
             return true
         }
         guard shouldSupply else {

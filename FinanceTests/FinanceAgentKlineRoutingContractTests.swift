@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import Finance
 
 final class FinanceAgentKlineRoutingContractTests: XCTestCase {
@@ -471,8 +472,13 @@ final class FinanceAgentKlineRoutingContractTests: XCTestCase {
 
     private enum OutcomeError: Error { case unexpected }
 
-    private final class CallCounter: @unchecked Sendable {
-        var count = 0
+    private final class CallCounter: Sendable {
+        private let storage = OSAllocatedUnfairLock(initialState: 0)
+
+        var count: Int {
+            get { storage.withLock { $0 } }
+            set { storage.withLock { $0 = newValue } }
+        }
     }
 
     private final class RecordingKlineRepository: MarketDataProvider {

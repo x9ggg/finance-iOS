@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// One visit to the analysis page. The session owns the run orchestration for
 /// the base analysis and its follow-ups: Views construct it with the data and
@@ -689,9 +690,8 @@ final class AgentAnalysisPageSession {
         }
     }
 
-    private final class ProgressBox: @unchecked Sendable {
-        private let lock = NSLock()
-        private var progress = AgentAnalysisPipelineProgress.fresh()
+    private final class ProgressBox: Sendable {
+        private let state = OSAllocatedUnfairLock(initialState: AgentAnalysisPipelineProgress.fresh())
         private let onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)?
 
         init(onProgress: (@Sendable (AgentAnalysisPipelineProgress) -> Void)?) {
@@ -699,15 +699,14 @@ final class AgentAnalysisPageSession {
         }
 
         func snapshot() -> AgentAnalysisPipelineProgress {
-            lock.lock(); defer { lock.unlock() }
-            return progress
+            state.withLock { $0 }
         }
 
         func mutate(_ body: (inout AgentAnalysisPipelineProgress) -> Void) {
-            lock.lock()
-            body(&progress)
-            let next = progress
-            lock.unlock()
+            let next = state.withLock { progress -> AgentAnalysisPipelineProgress in
+                body(&progress)
+                return progress
+            }
             onProgress?(next)
         }
 

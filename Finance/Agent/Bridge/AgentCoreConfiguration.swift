@@ -3,7 +3,7 @@ import Foundation
 /// Runtime-only provider configuration consumed by the mechanically ported Core.
 /// `apiKey` is deliberately absent from CodingKeys: this type cannot persist or
 /// restore the plaintext credential. The keychain bridge is delivered separately.
-struct ProviderSettings: Codable, Equatable {
+struct ProviderSettings: Codable, Equatable, Sendable {
     var model: String = "deepseek-v4-flash"
     var baseURL: String = "https://api.deepseek.com"
     var apiKey: String = ""
@@ -20,7 +20,7 @@ struct ProviderSettings: Codable, Equatable {
     }
 }
 
-enum DecisionStance: String, Codable, CaseIterable {
+enum DecisionStance: String, Codable, CaseIterable, Sendable {
     case conservative, balanced, aggressive
     case extremeAggressive = "extreme_aggressive"
 
@@ -34,17 +34,17 @@ enum DecisionStance: String, Codable, CaseIterable {
     }
 }
 
-struct AgentGeneralSettings: Codable, Equatable {
+struct AgentGeneralSettings: Codable, Equatable, Sendable {
     var decisionStance: DecisionStance = .balanced
     var enableNextBarPrediction: Bool = false
 }
 
-struct AgentPromptSettings: Codable, Equatable {
+struct AgentPromptSettings: Codable, Equatable, Sendable {
     var stage2LoadFullStrategyLibrary: Bool = false
     var stage1InjectPatternBriefs: Bool = true
 }
 
-struct AgentValidationSettings: Codable, Equatable {
+struct AgentValidationSettings: Codable, Equatable, Sendable {
     var retryEnabled: Bool = true
     var retryMax: Int = 2
     var retryMaxSemantic: Int = 1
@@ -53,7 +53,7 @@ struct AgentValidationSettings: Codable, Equatable {
 
 /// Minimal settings aggregate at the port boundary. It intentionally owns no
 /// persistence and has no dependency on the app's existing global AppSettings.
-struct AgentCoreSettings: Codable, Equatable {
+struct AgentCoreSettings: Codable, Equatable, Sendable {
     var provider = ProviderSettings()
     var general = AgentGeneralSettings()
     var prompt = AgentPromptSettings()

@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import Finance
 
 final class FinanceAgentOrchestrationContractTests: XCTestCase {
@@ -854,38 +855,41 @@ final class FinanceAgentOrchestrationContractTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private struct SubmitResult {
+    private struct SubmitResult: Sendable {
         var outcome: AnalysisOutcome
         var eventNames: [String]
         var stage2Tokens: [String]
         var rounds: [AnalysisRound]
     }
 
-    private final class SubmitCapture: @unchecked Sendable {
-        private let lock = NSLock()
-        private var eventNames: [String] = []
-        private var stage2Tokens: [String] = []
-        private var rounds: [AnalysisRound] = []
+    private final class SubmitCapture: Sendable {
+        private struct State: Sendable {
+            var eventNames: [String] = []
+            var stage2Tokens: [String] = []
+            var rounds: [AnalysisRound] = []
+        }
+
+        private let state = OSAllocatedUnfairLock(initialState: State())
 
         func appendEvent(_ name: String) {
-            lock.withLock { eventNames.append(name) }
+            state.withLock { $0.eventNames.append(name) }
         }
 
         func appendStageTwoToken(_ chunk: String) {
-            lock.withLock { stage2Tokens.append(chunk) }
+            state.withLock { $0.stage2Tokens.append(chunk) }
         }
 
         func appendRound(_ round: AnalysisRound) {
-            lock.withLock { rounds.append(round) }
+            state.withLock { $0.rounds.append(round) }
         }
 
         func result(outcome: AnalysisOutcome) -> SubmitResult {
-            lock.withLock {
+            state.withLock { state in
                 SubmitResult(
                     outcome: outcome,
-                    eventNames: eventNames,
-                    stage2Tokens: stage2Tokens,
-                    rounds: rounds
+                    eventNames: state.eventNames,
+                    stage2Tokens: state.stage2Tokens,
+                    rounds: state.rounds
                 )
             }
         }

@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct AgentScriptedLLMReply: Sendable {
     var content: String = ""
@@ -9,23 +10,30 @@ struct AgentScriptedLLMReply: Sendable {
     var chunkDelayNanoseconds: UInt64 = 0
 }
 
-final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable {
-    private let lock = NSLock()
-    private var remaining: [AgentScriptedLLMReply]
-    private(set) var recordedMessages: [[ChatMessage]] = []
+final class AgentReplayStreamingClient: LLMStreamingClient, Sendable {
+    private struct State: Sendable {
+        var remaining: [AgentScriptedLLMReply]
+        var recordedMessages: [[ChatMessage]] = []
+    }
+
+    private let state: OSAllocatedUnfairLock<State>
 
     init(replies: [AgentScriptedLLMReply]) {
-        remaining = replies
+        state = OSAllocatedUnfairLock(initialState: State(remaining: replies))
+    }
+
+    var recordedMessages: [[ChatMessage]] {
+        state.withLock { $0.recordedMessages }
     }
 
     var callCount: Int {
-        lock.withLock { recordedMessages.count }
+        state.withLock { $0.recordedMessages.count }
     }
 
     func recordedUserTexts(at callIndex: Int) -> [String] {
-        lock.withLock {
-            guard recordedMessages.indices.contains(callIndex) else { return [] }
-            return recordedMessages[callIndex].filter { $0.role == "user" }.map(\.content)
+        state.withLock { state in
+            guard state.recordedMessages.indices.contains(callIndex) else { return [] }
+            return state.recordedMessages[callIndex].filter { $0.role == "user" }.map(\.content)
         }
     }
 
@@ -36,9 +44,9 @@ final class AgentReplayStreamingClient: LLMStreamingClient, @unchecked Sendable 
         onReasoning: @escaping @Sendable (String) -> Void,
         onContent: @escaping @Sendable (String) -> Void
     ) async throws -> AIReply {
-        let reply = lock.withLock {
-            recordedMessages.append(messages)
-            return remaining.isEmpty ? nil : remaining.removeFirst()
+        let reply = state.withLock { state -> AgentScriptedLLMReply? in
+            state.recordedMessages.append(messages)
+            return state.remaining.isEmpty ? nil : state.remaining.removeFirst()
         }
 
         if cancel.isCancelled { throw LLMError.cancelled }

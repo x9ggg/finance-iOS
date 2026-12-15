@@ -116,9 +116,18 @@ final class FinanceAgentBasisDisclosureTests: XCTestCase {
         for token in ["outside_bull", "bull_gap", "upper_third", "range_high", "leg_down"] {
             XCTAssertFalse(rendered.joined(separator: " ").contains(token))
         }
+        let unknownZone = AgentBasisSemanticIdentity(domain: .zone, machineCode: "future_token")
         XCTAssertEqual(
-            AgentBasisPresentation.semanticText(.init(domain: .zone, machineCode: "future_token")),
-            String(localized: "未知")
+            AgentBasisPresentation.semanticText(unknownZone, locale: Locale(identifier: "zh-Hans")),
+            "未知"
+        )
+        XCTAssertEqual(
+            AgentBasisPresentation.semanticText(unknownZone, locale: Locale(identifier: "en")),
+            "Unknown"
+        )
+        XCTAssertEqual(
+            AgentBasisPresentation.semanticText(unknownZone),
+            AgentViewsSemanticLocalizer.localized("未知")
         )
         let trace = AgentBasisPresentation.humanized(
             "normal_channel / range_high / output_normalization"

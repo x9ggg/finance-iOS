@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import Finance
 
 /// Session-level contract for the analysis page. The seam under test is the
@@ -633,66 +634,63 @@ final class FinanceAgentAnalysisPageSessionTests: XCTestCase {
         }
     }
 
-    private final class Counter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = 0
+    private final class Counter: Sendable {
+        private let value = OSAllocatedUnfairLock(initialState: 0)
 
         var count: Int {
-            lock.withLock { value }
+            value.withLock { $0 }
         }
 
         @discardableResult
         func increment() -> Int {
-            lock.withLock {
-                value += 1
-                return value
+            value.withLock { current in
+                current += 1
+                return current
             }
         }
     }
 
-    private final class MutableSettings: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value: AgentCoreSettings
+    private final class MutableSettings: Sendable {
+        private let value: OSAllocatedUnfairLock<AgentCoreSettings>
 
         init(_ value: AgentCoreSettings) {
-            self.value = value
+            self.value = OSAllocatedUnfairLock(initialState: value)
         }
 
         func get() -> AgentCoreSettings {
-            lock.withLock { value }
+            value.withLock { $0 }
         }
 
         func update(_ mutate: (inout AgentCoreSettings) -> Void) {
-            lock.withLock { mutate(&value) }
+            value.withLock { mutate(&$0) }
         }
     }
 
-    private final class FollowUpClientQueue: @unchecked Sendable {
-        private let lock = NSLock()
-        private var clients: [any LLMStreamingClient]
+    private final class FollowUpClientQueue: Sendable {
+        private let clients: OSAllocatedUnfairLock<[any LLMStreamingClient]>
 
         init(clients: [any LLMStreamingClient]) {
-            self.clients = clients
+            self.clients = OSAllocatedUnfairLock(initialState: clients)
         }
 
         func next() -> any LLMStreamingClient {
-            lock.withLock {
-                clients.isEmpty
+            clients.withLock { queue in
+                queue.isEmpty
                     ? AgentReplayStreamingClient(replies: [])
-                    : clients.removeFirst()
+                    : queue.removeFirst()
             }
         }
 
         func peek(_ index: Int) -> (any LLMStreamingClient)? {
-            lock.withLock { clients.indices.contains(index) ? clients[index] : nil }
+            clients.withLock { $0.indices.contains(index) ? $0[index] : nil }
         }
     }
 
     /// Replays scripted replies with optional per-call gates. A call parked on
     /// its gate can outlive its visit, and `lateChunkAfterGate` is delivered
     /// even after cancellation to prove late stream callbacks cannot land.
-    private final class GatedStreamingClient: LLMStreamingClient, @unchecked Sendable {
-        struct Call {
+    private final class GatedStreamingClient: LLMStreamingClient, Sendable {
+        struct Call: Sendable {
             var reply: AgentScriptedLLMReply = AgentScriptedLLMReply()
             var entered: AsyncSignal? = nil
             var gate: ReleaseGate? = nil
