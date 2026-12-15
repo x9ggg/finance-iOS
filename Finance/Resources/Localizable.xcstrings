@@ -1704,6 +1704,16 @@
         }
       }
     },
+    "事后涨跌": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post-hoc change"
+          }
+        }
+      }
+    },
     "二级多头回调": {
       "localizations": {
         "en": {
@@ -1877,6 +1887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "List-level public fields only: date, reason, net buy, etc. Broker-seat details have no reliable free source and are not shown."
+          }
+        }
+      }
+    },
+    "仅看当前标的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This security"
           }
         }
       }
@@ -2214,6 +2234,16 @@
         }
       }
     },
+    "全部标的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All securities"
+          }
+        }
+      }
+    },
     "全部网络请求必须使用 HTTPS 与系统默认证书校验；不存在全局 ATS 放行或证书绕过。": {
       "localizations": {
         "en": {
@@ -2530,6 +2560,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "分析依据"
+          }
+        }
+      }
+    },
+    "分析历史": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis history"
           }
         }
       }
@@ -3251,6 +3291,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "参考计划 · 不可执行 · 与模拟盘不联动"
+          }
+        }
+      }
+    },
+    "参考计划复盘": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference plan review"
           }
         }
       }
@@ -4135,6 +4185,16 @@
         }
       }
     },
+    "已取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        }
+      }
+    },
     "已基于 %lld 根现有已收盘日 K 继续分析": {
       "localizations": {
         "en": {
@@ -4147,6 +4207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已基于 %lld 根现有已收盘日 K 继续分析"
+          }
+        }
+      }
+    },
+    "已完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
           }
         }
       }
@@ -4799,6 +4869,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tools"
+          }
+        }
+      }
+    },
+    "快照收盘": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snapshot close"
           }
         }
       }
@@ -5557,6 +5637,16 @@
         }
       }
     },
+    "无参考计划": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reference plan"
+          }
+        }
+      }
+    },
     "无源功能目录": {
       "localizations": {
         "en": {
@@ -5847,6 +5937,16 @@
         }
       }
     },
+    "暂无本地分析记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local analysis history yet"
+          }
+        }
+      }
+    },
     "暂无概况数据": {
       "localizations": {
         "en": {
@@ -6089,6 +6189,16 @@
         }
       }
     },
+    "最新现价": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest price"
+          }
+        }
+      }
+    },
     "最近几根 K 线的逐棒几何怎么读？": {
       "localizations": {
         "en": {
@@ -6198,6 +6308,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "未取得 K 线"
+          }
+        }
+      }
+    },
+    "未完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete"
           }
         }
       }
@@ -9979,6 +10099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some securities have no available quote. Related current values are blank."
+          }
+        }
+      }
+    },
+    "重新分析": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-analyze"
           }
         }
       }

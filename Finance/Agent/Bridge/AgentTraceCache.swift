@@ -9,6 +9,9 @@ enum AgentTraceCache {
 
 enum AgentCacheMaintenance {
     static func clearUserCaches() async {
+        await MainActor.run {
+            AgentSessionRetentionStore.shared.clearAll()
+        }
         clearAll()
     }
 

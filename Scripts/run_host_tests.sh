@@ -111,6 +111,7 @@ default_suites=(
     FinanceTests/FinanceAgentDeterministicSummaryTests.swift
     FinanceTests/FinanceAgentFollowUpCacheTests.swift
     FinanceTests/FinanceAgentGoldenParityTests.swift
+    FinanceTests/FinanceAgentHistoryAndRetentionTests.swift
     FinanceTests/FinanceAgentKlineQualityContractTests.swift
     FinanceTests/FinanceAgentKlineRoutingContractTests.swift
     FinanceTests/FinanceAgentOrchestrationContractTests.swift

@@ -53,6 +53,31 @@ enum AgentSnapshotLoader {
             return .failed(.repository(failure))
         }
     }
+
+    /// Queries latest valid spot prices for post-hoc comparison on historical
+    /// trace records. Missing or non-positive prices stay omitted (`nil` / `"--"`),
+    /// never substituted with `0`.
+    static func latestReferencePrices(
+        for securities: [SecurityID],
+        repository: MarketDataProvider
+    ) async -> [SecurityID: Double] {
+        var unique: [SecurityID] = []
+        var seen = Set<SecurityID>()
+        for security in securities where seen.insert(security).inserted {
+            unique.append(security)
+        }
+        guard !unique.isEmpty,
+              let quotes = try? await repository.quotes(for: unique) else {
+            return [:]
+        }
+        var prices: [SecurityID: Double] = [:]
+        for quote in quotes {
+            if let price = quote.lastPrice, price.isFinite, price > 0 {
+                prices[quote.security] = price
+            }
+        }
+        return prices
+    }
 }
 
 enum AgentOutboundPayloadTechnicalFailure: String, Equatable, Sendable {

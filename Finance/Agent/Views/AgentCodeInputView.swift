@@ -38,6 +38,7 @@ struct AgentCodeInputView: View {
     @State private var matchGeneration = 0
     @State private var analysisTarget: AgentAnalysisTarget?
     @State private var showsSearchPicker = false
+    @State private var showsHistory = false
 
     var body: some View {
         ScrollView {
@@ -82,9 +83,31 @@ struct AgentCodeInputView: View {
             .padding(.vertical, 16)
         }
         .background(DesignTokens.bg)
-        .appDetailChrome(title: Text("输入股票代码"), subtitle: Text("智能分析"), identifier: "agent-code")
+        .appDetailChrome(title: Text("输入股票代码"), subtitle: Text("智能分析"), identifier: "agent-code") {
+            Button {
+                showsHistory = true
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(DesignTypography.text(size: 14, weight: .semibold))
+                    .foregroundStyle(DesignTokens.fg)
+                    .frame(width: 34, height: 34)
+                    .background(DesignTokens.raised)
+                    .clipShape(Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("分析历史"))
+            .accessibilityIdentifier("agent.code.history")
+        }
         .navigationDestination(item: $analysisTarget) { target in
             AgentAnalysisFlowView(security: target.security, name: target.name)
+        }
+        .sheet(isPresented: $showsHistory) {
+            AgentHistoryListView(initialSecurityFilter: nil) { security, label in
+                analysisTarget = AgentAnalysisTarget(security: security, name: label)
+            }
+            .environmentObject(settings)
         }
         .fullScreenCover(isPresented: $showsSearchPicker) {
             SearchView { security, name in

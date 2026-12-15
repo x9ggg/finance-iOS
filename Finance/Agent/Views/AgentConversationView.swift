@@ -5,8 +5,11 @@ struct AgentAnalysisFlowView: View {
     let name: String
 
     @Environment(\.locale) private var locale
+    @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var agentSettings: AgentSettingsStore
     @State private var confirmed: Bool
+    @State private var reanalyzeTrigger = 0
+    @State private var showsHistory = false
 
     init(security: SecurityID, name: String) {
         self.security = security
@@ -17,7 +20,11 @@ struct AgentAnalysisFlowView: View {
     var body: some View {
         Group {
             if confirmed {
-                AgentConversationView(security: security, name: name)
+                AgentConversationView(
+                    security: security,
+                    name: name,
+                    reanalyzeTrigger: reanalyzeTrigger
+                )
             } else {
                 AgentOutboundConfirmationView(security: security, name: name) {
                     AgentOutboundConfirmationStore.markConfirmed()
@@ -30,11 +37,55 @@ struct AgentAnalysisFlowView: View {
             title: headerTitle,
             subtitle: headerSubtitle,
             identifier: confirmed ? "agent-conversation" : "agent-confirm"
-        )
+        ) {
+            if confirmed {
+                HStack(spacing: 4) {
+                    headerActionButton(
+                        systemImage: "clock.arrow.circlepath",
+                        label: "分析历史",
+                        identifier: "agent.conversation.history"
+                    ) {
+                        showsHistory = true
+                    }
+                    headerActionButton(
+                        systemImage: "arrow.clockwise",
+                        label: "重新分析",
+                        identifier: "agent.conversation.reanalyze"
+                    ) {
+                        reanalyzeTrigger &+= 1
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showsHistory) {
+            AgentHistoryListView(initialSecurityFilter: security)
+                .environmentObject(settings)
+        }
         // The application shell keeps dense market tables at its product size. The
         // analysis destination is long-form content and must remain usable with the
         // user's larger Dynamic Type setting.
         .dynamicTypeSize(.xSmall ... .accessibility5)
+    }
+
+    private func headerActionButton(
+        systemImage: String,
+        label: LocalizedStringKey,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(DesignTypography.text(size: 14, weight: .semibold))
+                .foregroundStyle(DesignTokens.fg)
+                .frame(width: 34, height: 34)
+                .background(DesignTokens.raised)
+                .clipShape(Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(identifier)
     }
 
     private var headerTitle: Text {
@@ -56,6 +107,7 @@ struct AgentConversationView: View {
 
     let security: SecurityID
     let name: String
+    var reanalyzeTrigger: Int = 0
 
     @State private var session: AgentAnalysisPageSession?
     @State private var basisExpanded = false
@@ -84,29 +136,42 @@ struct AgentConversationView: View {
         .accessibilitySortPriority(0)
         .accessibilityIdentifier("agent.conversation.page")
         .task(id: security.id) {
-            // Every appearance of the page starts a fresh analysis; the
-            // session and its injected dependencies are rebuilt for a new
-            // security. A run-level restart also resets the disclosure and
-            // the composer draft, matching the pre-session behavior.
             basisExpanded = false
             followUpDraft = ""
-            if session?.security != security {
-                session = AgentAnalysisPageSession(
-                    security: security,
-                    dependencies: .live(
-                        security: security,
-                        appSettings: settings,
-                        agentSettings: agentSettings
-                    )
-                )
+            if let retained = AgentSessionRetentionStore.shared.retainedSession(
+                for: security,
+                providerKind: agentSettings.providerKind,
+                matching: agentSettings.coreSettings()
+            ) {
+                session = retained
+                return
             }
-            await session?.start()
+            let fresh = makeFreshSession()
+            session = fresh
+            await fresh.start()
+        }
+        .onChange(of: reanalyzeTrigger) { _, _ in
+            AgentSessionRetentionStore.shared.evict(security: security)
+            basisExpanded = false
+            followUpDraft = ""
+            session?.cancel()
+            let fresh = makeFreshSession()
+            session = fresh
+            Task { await fresh.start() }
         }
         .onDisappear {
-            // Leaving the page discards the session outright: the ticket's
-            // create-on-entry / drop-on-exit lifecycle. Cancelling first
-            // rejects late callbacks; a reappearing page builds a new session.
-            session?.cancel()
+            if let session {
+                if AgentSessionRetentionStore.shared.canRetain(session) {
+                    AgentSessionRetentionStore.shared.park(
+                        session,
+                        providerKind: agentSettings.providerKind,
+                        settings: agentSettings.coreSettings()
+                    )
+                } else {
+                    session.cancel()
+                    AgentSessionRetentionStore.shared.evict(security: security)
+                }
+            }
             session = nil
         }
         .sheet(isPresented: $showsAgentSettings) {
@@ -378,6 +443,17 @@ struct AgentConversationView: View {
         if AgentUITestFixtures.isEnabled { return true }
 #endif
         return agentSettings.credentialStatus.exists
+    }
+
+    private func makeFreshSession() -> AgentAnalysisPageSession {
+        AgentAnalysisPageSession(
+            security: security,
+            dependencies: .live(
+                security: security,
+                appSettings: settings,
+                agentSettings: agentSettings
+            )
+        )
     }
 
     private func submitFollowUpDraft() {
