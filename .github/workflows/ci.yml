@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify-unit:
-    name: Lints, Host & Simulator Unit + iPad Gates
+  verify-core-and-launch:
+    name: Lints, Unit, iPad & Core Shell UI
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -26,7 +26,7 @@ jobs:
       - name: Headless domain/Bridge compiler & host XCTest suite
         run: ./Scripts/run_host_tests.sh
 
-      - name: Build and run iOS Simulator unit & iPad layout gates
+      - name: Build and run Simulator unit, launch/paper UI & iPad gates
         run: |
           eval "$(python3 - <<'PY'
           import json, re, subprocess
@@ -76,6 +76,14 @@ jobs:
             -parallel-testing-enabled NO \
             test-without-building
 
+          xcodebuild -project Finance.xcodeproj -scheme Finance \
+            -derivedDataPath "$DERIVED_DATA" \
+            -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
+            -only-testing:FinanceUITests/FinanceLaunchUITests \
+            -only-testing:FinanceUITests/FinancePaperAndSettingsUITests \
+            -parallel-testing-enabled NO \
+            test-without-building
+
           if [ -n "$IPAD_UDID" ]; then
             xcrun simctl shutdown all || true
             xcodebuild -project Finance.xcodeproj -scheme Finance \
@@ -86,24 +94,14 @@ jobs:
               test-without-building
           fi
 
-  verify-ui:
-    name: iPhone UI Shard (${{ matrix.shard.name }})
+  verify-market-and-agent-ui:
+    name: Market Discovery & AI Agent UI
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard:
-          - name: launch-and-discovery
-            targets: "-only-testing:FinanceUITests/FinanceLaunchUITests -only-testing:FinanceUITests/FinanceMarketDiscoveryUITests"
-          - name: paper-and-agent-entry
-            targets: "-only-testing:FinanceUITests/FinancePaperAndSettingsUITests -only-testing:FinanceUITests/FinanceAgentEntryUITests"
-          - name: agent-conversation
-            targets: "-only-testing:FinanceUITests/FinanceAgentConversationUITests"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Build and run sharded iPhone UI test journeys
+      - name: Build and run market discovery & AI Agent UI test journeys
         run: |
           eval "$(python3 - <<'PY'
           import json, re, subprocess
@@ -140,10 +138,11 @@ jobs:
             -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
             build-for-testing
 
-          # shellcheck disable=SC2086
           xcodebuild -project Finance.xcodeproj -scheme Finance \
             -derivedDataPath "$DERIVED_DATA" \
             -destination "platform=iOS Simulator,arch=arm64,id=$IPHONE_UDID" \
-            ${{ matrix.shard.targets }} \
+            -only-testing:FinanceUITests/FinanceMarketDiscoveryUITests \
+            -only-testing:FinanceUITests/FinanceAgentEntryUITests \
+            -only-testing:FinanceUITests/FinanceAgentConversationUITests \
             -parallel-testing-enabled NO \
             test-without-building
