@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="470" viewBox="0 0 1200 470"
+     width="1200" height="500" viewBox="0 0 1200 500"
      role="img" aria-labelledby="flow-title flow-desc">
-  <title id="flow-title">Nine finance 数据路由与状态模型</title>
-  <desc id="flow-desc">四个公开数据提供方经过按能力路由的 Repository，输出带来源、观测时间和状态的报价、图表、资讯与本地模拟账户。</desc>
+  <title id="flow-title">Nine finance 数据路由、AI 诊断门禁与状态模型</title>
+  <desc id="flow-desc">四个公开数据提供方经过按能力路由的 Repository 与闭合 K 线质量门禁，输出带来源和状态的报价、图表、双阶段 AI 诊断历史与本地模拟账户。</desc>
 
   <defs>
     <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -10,87 +10,89 @@
     </marker>
   </defs>
 
-  <rect width="1200" height="470" rx="26" fill="#0A0B0D"/>
-  <rect x="1" y="1" width="1198" height="468" rx="25" fill="none" stroke="#2A3037"/>
+  <rect width="1200" height="500" rx="26" fill="#0A0B0D"/>
+  <rect x="1" y="1" width="1198" height="498" rx="25" fill="none" stroke="#2A3037"/>
 
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">
-    <text x="48" y="54" fill="#EDEFF2" font-size="30" font-weight="750">从来源到界面，每一步都留痕</text>
-    <text x="48" y="86" fill="#A5ACB5" font-size="20">真实数据进入统一边界；不可用能力保留明确状态，而不是补一组看起来合理的数字。</text>
+    <text x="48" y="54" fill="#EDEFF2" font-size="30" font-weight="750">从来源到界面与 AI 诊断，每一步都留痕</text>
+    <text x="48" y="86" fill="#A5ACB5" font-size="20">真实数据进入统一边界；缺失行情保持 nil / "--"，绝不用 0 或占位序列替代。</text>
 
     <g id="flow-sources">
-      <rect x="48" y="116" width="282" height="274" rx="18" fill="#131518" stroke="#30353D"/>
+      <rect x="48" y="116" width="282" height="304" rx="18" fill="#131518" stroke="#30353D"/>
       <text x="76" y="151" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">PUBLIC SOURCES</text>
 
-      <g transform="translate(76 171)">
+      <g transform="translate(76 174)">
         <circle cx="10" cy="13" r="6" fill="#4C9BF5"/>
         <text x="28" y="20" fill="#EDEFF2" font-size="21" font-weight="650">东方财富</text>
-        <text x="28" y="43" fill="#7A828B" font-size="18">快照 · 排行 · 图表 · 资讯</text>
+        <text x="28" y="44" fill="#7A828B" font-size="18">快照 · 排行 · 图表 · 资讯</text>
       </g>
-      <path d="M76 229H302" stroke="#2A3037"/>
-      <g transform="translate(76 241)">
+      <path d="M76 236H302" stroke="#2A3037"/>
+      <g transform="translate(76 250)">
         <circle cx="10" cy="13" r="6" fill="#7A828B"/>
         <text x="28" y="20" fill="#EDEFF2" font-size="21" font-weight="650">腾讯财经</text>
-        <text x="28" y="43" fill="#7A828B" font-size="18">快照 · 搜索 · 五档</text>
+        <text x="28" y="44" fill="#7A828B" font-size="18">快照 · 搜索 · 五档 · K 线</text>
       </g>
-      <path d="M76 299H302" stroke="#2A3037"/>
-      <g transform="translate(76 311)">
+      <path d="M76 312H302" stroke="#2A3037"/>
+      <g transform="translate(76 326)">
         <circle cx="10" cy="13" r="6" fill="#7A828B"/>
         <text x="28" y="20" fill="#EDEFF2" font-size="21" font-weight="650">Yahoo Finance</text>
-        <text x="28" y="43" fill="#7A828B" font-size="18">全球市场 · K 线 · 新闻</text>
+        <text x="28" y="44" fill="#7A828B" font-size="18">全球市场 · 美股前复权</text>
       </g>
-      <text x="76" y="376" fill="#E8B341" font-size="18" font-weight="600">新浪财经 · 窄能力回退</text>
+      <text x="76" y="400" fill="#E8B341" font-size="18" font-weight="600">新浪财经 · 窄能力回退</text>
     </g>
 
     <g id="flow-router">
-      <rect x="400" y="116" width="328" height="274" rx="18" fill="#182F4A" stroke="#4C9BF5" stroke-opacity="0.6"/>
-      <text x="432" y="151" fill="#A5ACB5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">UNIFIED BOUNDARY</text>
-      <text x="432" y="205" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" font-weight="700">AppSettings</text>
-      <text x="432" y="238" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" font-weight="700">.repository</text>
-      <text x="432" y="278" fill="#A5ACB5" font-size="20">按能力 / 市场 / 锁源路由</text>
-      <path d="M432 298H696" stroke="#4C9BF5" stroke-opacity="0.42"/>
-      <g transform="translate(432 320)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">
+      <rect x="396" y="116" width="332" height="304" rx="18" fill="#182F4A" stroke="#4C9BF5" stroke-opacity="0.6"/>
+      <text x="426" y="151" fill="#A5ACB5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">UNIFIED BOUNDARY</text>
+      <text x="426" y="198" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="26" font-weight="700">AppSettings</text>
+      <text x="426" y="230" fill="#EDEFF2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="26" font-weight="700">.repository</text>
+      <text x="426" y="264" fill="#A5ACB5" font-size="19">按能力 / 市场 / 锁源路由</text>
+      <path d="M426 282H698" stroke="#4C9BF5" stroke-opacity="0.42"/>
+      <text x="426" y="312" fill="#EDEFF2" font-size="20" font-weight="650">AgentSnapshotLoader</text>
+      <text x="426" y="338" fill="#A5ACB5" font-size="18">闭合 K 线质量门禁 + 出站确认</text>
+      <g transform="translate(426 362)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">
         <rect width="132" height="34" rx="17" fill="#4C9BF5"/>
         <text x="66" y="23" text-anchor="middle" fill="#06121F">2s / source</text>
-        <rect x="144" width="112" height="34" rx="17" fill="#2C2617"/>
-        <text x="200" y="23" text-anchor="middle" fill="#E8B341">6s / total</text>
+        <rect x="144" width="118" height="34" rx="17" fill="#2C2617"/>
+        <text x="203" y="23" text-anchor="middle" fill="#E8B341">6s / total</text>
       </g>
     </g>
 
     <g id="flow-outputs">
-      <rect x="798" y="116" width="354" height="274" rx="18" fill="#131518" stroke="#30353D"/>
-      <text x="830" y="151" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">PRODUCT SURFACES</text>
-      <g transform="translate(830 174)">
+      <rect x="794" y="116" width="358" height="304" rx="18" fill="#131518" stroke="#30353D"/>
+      <text x="824" y="151" fill="#4C9BF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" letter-spacing="1.2">PRODUCT SURFACES</text>
+      <g transform="translate(824 174)">
         <circle cx="9" cy="12" r="5" fill="#4C9BF5"/>
-        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">报价</text>
-        <text x="122" y="19" fill="#A5ACB5" font-size="18">来源 + 观测时间</text>
+        <text x="26" y="19" fill="#EDEFF2" font-size="20" font-weight="650">报价与图表</text>
+        <text x="144" y="19" fill="#A5ACB5" font-size="18">来源 + 分时 / K 线</text>
       </g>
-      <path d="M830 207H1120" stroke="#2A3037"/>
-      <g transform="translate(830 219)">
+      <path d="M824 207H1122" stroke="#2A3037"/>
+      <g transform="translate(824 220)">
         <circle cx="9" cy="12" r="5" fill="#4C9BF5"/>
-        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">图表</text>
-        <text x="122" y="19" fill="#A5ACB5" font-size="18">分时 + K 线</text>
+        <text x="26" y="19" fill="#EDEFF2" font-size="20" font-weight="650">盘口与资讯</text>
+        <text x="144" y="19" fill="#A5ACB5" font-size="18">五档 + 资金流 + 快讯</text>
       </g>
-      <path d="M830 252H1120" stroke="#2A3037"/>
-      <g transform="translate(830 264)">
-        <circle cx="9" cy="12" r="5" fill="#4C9BF5"/>
-        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">资讯</text>
-        <text x="122" y="19" fill="#A5ACB5" font-size="18">频道 + 原文链接</text>
-      </g>
-      <path d="M830 297H1120" stroke="#2A3037"/>
-      <g transform="translate(830 309)">
+      <path d="M824 253H1122" stroke="#2A3037"/>
+      <g transform="translate(824 266)">
         <circle cx="9" cy="12" r="5" fill="#E8B341"/>
-        <text x="27" y="19" fill="#EDEFF2" font-size="21" font-weight="650">模拟账户</text>
-        <text x="155" y="19" fill="#A5ACB5" font-size="18">本地委托 + 成交</text>
+        <text x="26" y="19" fill="#EDEFF2" font-size="20" font-weight="650">双阶段智能分析</text>
+        <text x="182" y="19" fill="#A5ACB5" font-size="18">追问 + 历史复盘</text>
       </g>
-      <text x="830" y="354" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">fresh · delayed · cached</text>
-      <text x="830" y="380" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">offline · unsupported</text>
+      <path d="M824 299H1122" stroke="#2A3037"/>
+      <g transform="translate(824 312)">
+        <circle cx="9" cy="12" r="5" fill="#E8B341"/>
+        <text x="26" y="19" fill="#EDEFF2" font-size="20" font-weight="650">本地模拟账户</text>
+        <text x="164" y="19" fill="#A5ACB5" font-size="18">整手税费 + 独立账本</text>
+      </g>
+      <text x="824" y="366" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">fresh · delayed · cached</text>
+      <text x="824" y="394" fill="#7A828B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">offline · nil / "--" (never 0)</text>
     </g>
 
-    <path d="M330 170C360 170 365 238 400 238" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
-    <path d="M330 244C360 244 365 250 400 250" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
-    <path d="M330 318C360 318 365 262 400 262" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
-    <path d="M728 238H798" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M330 184C360 184 364 246 396 246" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M330 262C360 262 364 258 396 258" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M330 340C360 340 364 270 396 270" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
+    <path d="M728 258H794" fill="none" stroke="#4C9BF5" stroke-opacity="0.78" stroke-width="2" marker-end="url(#flow-arrow)"/>
 
-    <text x="48" y="430" fill="#A5ACB5" font-size="18">自动模式可回退 · 手动锁源不混源 · 没有可靠来源就显示真实空态</text>
+    <text x="48" y="462" fill="#A5ACB5" font-size="18">自动模式可回退 · 手动锁源不混源 · AI 诊断结果仅作参考复盘且与模拟盘账本严格隔离</text>
   </g>
 </svg>

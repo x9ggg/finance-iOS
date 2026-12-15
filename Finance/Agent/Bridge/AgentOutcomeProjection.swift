@@ -231,11 +231,17 @@ enum AgentOutcomeProjection {
     }
 
     /// Structured replacement for the raw stage-2 JSON stream. Returns nil when
-    /// the sealed decision carried nothing readable. Only reached through
-    /// `conclusion(of:)`, which owns the success guard.
+    /// the sealed decision carried nothing readable.
     private static func analysisResult(from outcome: AnalysisOutcome) -> AgentAnalysisResultModel? {
-        let decision = outcome.stage2?["decision"] ?? .null
-        let plan = outcome.referencePlan
+        sealedResult(stage2: outcome.stage2 ?? .null, referencePlan: outcome.referencePlan)
+    }
+
+    static func sealedResult(
+        stage2: JSONValue,
+        referencePlan: ReferenceTradingPlan?
+    ) -> AgentAnalysisResultModel? {
+        let decision = stage2["decision"]
+        let plan = referencePlan
 
         var prices: [AgentResultPrice] = []
         if let plan {

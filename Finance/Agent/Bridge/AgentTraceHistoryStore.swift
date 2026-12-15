@@ -19,8 +19,11 @@ struct AgentTraceHistoryRecord: Equatable, Sendable, Identifiable {
     /// Latest closed daily bar close at snapshot time; `nil` when absent — never `0`.
     let snapshotClose: Double?
     let closedBarCount: Int
+    let providerID: String
     let diagnosis: AgentStage1DiagnosisModel?
     let planSummary: AgentTracePlanSummary
+    let resultModel: AgentAnalysisResultModel?
+    let strategyFiles: [String]
 }
 
 struct AgentTracePostHocComparison: Equatable, Sendable {
@@ -85,6 +88,34 @@ enum AgentTraceHistoryLoader {
         return records.count > limit ? Array(records.prefix(limit)) : records
     }
 
+    @discardableResult
+    static func deleteRecord(
+        runID: AnalysisRunID,
+        in directory: URL = AgentCorePaths.recordsPendingDir
+    ) -> Bool {
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return false
+        }
+
+        var removed = false
+        for url in urls where url.pathExtension.lowercased() == "json" {
+            guard let text = try? String(contentsOf: url, encoding: .utf8),
+                  let doc = try? JSONValue.parse(text),
+                  let record = parseRecord(from: doc),
+                  record.runID == runID else {
+                continue
+            }
+            if (try? FileManager.default.removeItem(at: url)) != nil {
+                removed = true
+            }
+        }
+        return removed
+    }
+
     private static func parseRecord(from doc: JSONValue) -> AgentTraceHistoryRecord? {
         guard doc["trace_schema_version"].stringValue == TraceSchemaVersion.current,
               hasValidIntegrityEnvelope(doc["integrity"]) else {
@@ -133,6 +164,27 @@ enum AgentTraceHistoryLoader {
         }
 
         let planSummary = extractPlanSummary(terminalStatus: terminalStatus, stage2JSON: stage2JSON)
+        let referencePlan: ReferenceTradingPlan?
+        if case .referencePlan(let plan) = planSummary {
+            referencePlan = plan
+        } else {
+            referencePlan = nil
+        }
+        let resultModel = terminalStatus == .succeeded
+            ? AgentOutcomeProjection.sealedResult(stage2: stage2JSON, referencePlan: referencePlan)
+            : nil
+        let providerID = (doc["meta"]["provider_id"].stringValue
+            ?? doc["analysis_snapshot"]["provenance"]["provider_id"].stringValue
+            ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawStrategies = doc["final_output"]["strategy_files_used"].arrayValue
+            ?? doc["strategy_files_used"].arrayValue
+            ?? []
+        let strategyFiles = rawStrategies.compactMap { item -> String? in
+            guard let s = item.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else {
+                return nil
+            }
+            return s
+        }
 
         return AgentTraceHistoryRecord(
             runID: AnalysisRunID(rawRunID),
@@ -144,8 +196,11 @@ enum AgentTraceHistoryLoader {
             decisionStance: stance,
             snapshotClose: snapshotClose,
             closedBarCount: max(0, barCount),
+            providerID: providerID,
             diagnosis: diagnosis,
-            planSummary: planSummary
+            planSummary: planSummary,
+            resultModel: resultModel,
+            strategyFiles: strategyFiles
         )
     }
 

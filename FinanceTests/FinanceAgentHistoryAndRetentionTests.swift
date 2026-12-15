@@ -223,6 +223,29 @@ final class FinanceAgentHistoryAndRetentionTests: XCTestCase {
         XCTAssertEqual(AgentHistoryPresentation.planBadge(szRecord.planSummary, locale: zh), "做多 · 突破单")
         XCTAssertEqual(AgentHistoryPresentation.planBadge(szRecord.planSummary, locale: en), "Long · Breakout order")
         XCTAssertEqual(AgentHistoryPresentation.planBadge(.noPlan, locale: en), "No reference plan")
+
+        // Read-only detail projection must preserve Stage-2 structured rationale & provenance without network calls.
+        XCTAssertFalse(szRecord.providerID.isEmpty)
+        let szDetail = try XCTUnwrap(szRecord.resultModel)
+        XCTAssertEqual(szDetail.direction, .long)
+        XCTAssertEqual(szDetail.orderType, .breakout)
+        XCTAssertFalse(szDetail.prices.isEmpty)
+        XCTAssertNotNil(szDetail.reasoning)
+        XCTAssertFalse(szDetail.keyFactors.isEmpty)
+
+        // Single-record deletion must remove only the matching sealed trace and leave siblings & foreign files intact.
+        XCTAssertFalse(
+            AgentTraceHistoryLoader.deleteRecord(runID: AnalysisRunID("nonexistent-run"), in: traceDirectory)
+        )
+        XCTAssertTrue(
+            AgentTraceHistoryLoader.deleteRecord(runID: szRecord.runID, in: traceDirectory)
+        )
+        let remaining = AgentTraceHistoryLoader.loadRecords(in: traceDirectory)
+        XCTAssertEqual(remaining.map(\.runID), [hkRecord.runID])
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: traceDirectory.appendingPathComponent("broken.json").path),
+            "Foreign non-trace files must never be deleted by deleteRecord(runID:)"
+        )
     }
 
     // MARK: - Fixtures

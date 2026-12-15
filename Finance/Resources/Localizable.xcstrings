@@ -2756,6 +2756,28 @@
         }
       }
     },
+    "删除此条记录": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete This Record"
+          }
+        }
+      }
+    },
+    "删除记录": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Record"
+          }
+        }
+      }
+    },
     "刷新": {
       "localizations": {
         "en": {
@@ -3259,6 +3281,17 @@
         }
       }
     },
+    "历史快照详情": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historical Snapshot Detail"
+          }
+        }
+      }
+    },
     "原因码 %@": {
       "localizations": {
         "en": {
@@ -3389,6 +3422,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only pending orders can be cancelled"
+          }
+        }
+      }
+    },
+    "只读历史快照 · 不发起模型请求": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only historical snapshot · No model request sent"
           }
         }
       }
@@ -5389,6 +5433,17 @@
         }
       }
     },
+    "数据来源": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data Source"
+          }
+        }
+      }
+    },
     "数据来源与限制": {
       "localizations": {
         "en": {
@@ -6251,6 +6306,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "High"
+          }
+        }
+      }
+    },
+    "有效K线": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed Bars"
           }
         }
       }
@@ -9153,6 +9219,17 @@
         }
       }
     },
+    "该次分析未生成阶段二结构化详情": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No structured Stage 2 detail was produced for this run"
+          }
+        }
+      }
+    },
     "该股日 K 的开高低收与成交量": {
       "localizations": {
         "en": {
@@ -9831,6 +9908,17 @@
         }
       }
     },
+    "运行状态": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Status"
+          }
+        }
+      }
+    },
     "近10棒十字内包占比": {
       "localizations": {
         "en": {
@@ -10109,6 +10197,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Re-analyze"
+          }
+        }
+      }
+    },
+    "重新进入该标的分析": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze This Security"
           }
         }
       }
