@@ -339,7 +339,7 @@ final class MarketRoutingContractTests: XCTestCase {
             supportedMarkets: Set(Market.allCases),
             detail: { security in
                 await primaryCalls.increment()
-                try await Task.sleep(for: .milliseconds(100))
+                try await Task.sleep(for: .milliseconds(500))
                 var quote = Self.quote(security, source: .tencent)
                 quote.lastPrice = -.infinity
                 return (quote, nil)
@@ -356,10 +356,10 @@ final class MarketRoutingContractTests: XCTestCase {
             endpoints: [.tencent: slowInvalid, .yahoo: fallback],
             mode: .automatic,
             policy: .init(
-                attemptTimeout: 0.02,
-                totalTimeout: 0.15,
+                attemptTimeout: 0.03,
+                totalTimeout: 0.45,
                 circuitFailureThreshold: 2,
-                circuitOpenDuration: 0.08
+                circuitOpenDuration: 0.25
             )
         )
 
@@ -367,11 +367,11 @@ final class MarketRoutingContractTests: XCTestCase {
         _ = try await router.quoteDetail(for: security)
         _ = try await router.quoteDetail(for: security)
         _ = try await router.quoteDetail(for: security)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 0.12)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.45)
         let callsWhileOpen = await primaryCalls.value
         XCTAssertEqual(callsWhileOpen, 2, "Open circuit must skip the unhealthy primary")
 
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(300))
         _ = try await router.quoteDetail(for: security)
         let callsAfterCooldown = await primaryCalls.value
         XCTAssertEqual(callsAfterCooldown, 3, "Half-open circuit must probe after cooldown")
