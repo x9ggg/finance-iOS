@@ -140,12 +140,11 @@ func edgeSwipeBack(
     let window = app.windows.firstMatch
     for attempt in 0..<attempts {
         // Search's history chips occupy the middle of the screen and can absorb
-        // a horizontal drag. Begin inside the 20pt system edge recognizer zone
-        // above that scroll view.
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.012, dy: 0.2))
+        // a horizontal drag. Begin on the real left edge above that scroll view.
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.2))
         let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.2))
         start.press(forDuration: 0.05, thenDragTo: end)
-        if destination.waitForExistence(timeout: attempt == attempts - 1 ? 0.5 : 1.5) {
+        if destination.waitForExistence(timeout: attempt == attempts - 1 ? 0.25 : 1) {
             return
         }
     }
